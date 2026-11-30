@@ -14,8 +14,8 @@ interface LoaderState {
   // must not self-dismiss on its own timer — the destination route calls
   // stopLoading() once it has authorized/rendered.
   isHandoff: boolean;
-  // Invoked by the loader once its completion moment has been shown for its
-  // minimum hold. This is when the caller should actually navigate.
+  // Invoked once the loader overlay covers the page. This is when the caller
+  // should navigate under it.
   onCelebrated: (() => void) | null;
   reason: LoaderReason;
   // Bumped on every startLoading(), so a late timer from an earlier load
@@ -28,8 +28,8 @@ interface LoaderState {
   // held for its minimum duration, and will not self-dismiss until
   // stopLoading() is called explicitly (by the destination).
   beginHandoff: (onCelebrated: () => void) => void;
-  // The destination is ready: the loader leaves once its minimum hold has
-  // passed (rather than vanishing mid-animation, as stopLoading would).
+  // The destination is ready: the loader leaves once its short minimum
+  // sequence has registered (rather than running through every render).
   finishLoading: () => void;
   stopLoading: () => void;
 }

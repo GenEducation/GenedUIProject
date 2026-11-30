@@ -1,22 +1,22 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { FunFactCard } from "../FunFactCard";
 import { COMPLETION_OBJECT, STUDY_OBJECTS } from "./studyObjects";
 
 const SIMULATED_CAP = 90;
 // One object per beat: quick enough to feel snappy, long enough to register.
-const OBJECT_INTERVAL_MS = 560;
-const REDUCED_INTERVAL_MS = 1000;
-// The deck always plays through once — every object gets its moment — and
-// the destination gets that long, at least, to load its 3D renders.
-export const FULL_CYCLE_MS = STUDY_OBJECTS.length * OBJECT_INTERVAL_MS;
+const OBJECT_INTERVAL_MS = 440;
+const REDUCED_INTERVAL_MS = 700;
+/** A quick visit shows three objects; a slow one stops swapping after five and waits on its last object. */
+export const MIN_RENDER_COUNT = 3;
+export const MAX_RENDER_COUNT = 5;
 // In a hand-off, navigate once the overlay has faded in and covers the page,
 // so the destination loads underneath while the deck plays.
 const NAVIGATE_AFTER_MS = 320;
 // How long the graduation cap + sparks hold before the loader leaves.
-const MIN_CELEBRATION_MS = 1200;
+const MIN_CELEBRATION_MS = 650;
 
 const SNAP_IN = { type: "spring", stiffness: 650, damping: 19, mass: 0.7 } as const;
 const SNAP_OUT = { duration: 0.11, ease: [0.4, 0, 1, 1] } as const;
@@ -25,7 +25,7 @@ const CAP_DROP = { type: "spring", stiffness: 420, damping: 13, mass: 0.8 } as c
 interface StudyDeckLoaderProps {
   isVisible: boolean;
   // With isHandoff: the work is done, navigate (onCelebrated). Without it:
-  // the destination is ready, so finish once the deck has played through.
+  // the destination is ready, so finish once the short minimum sequence has shown.
   isComplete: boolean;
   // True while a post-auth navigation is in flight; the destination calls
   // finishLoading() (isHandoff → false) once its visuals have loaded.
@@ -45,9 +45,9 @@ interface StudyDeckLoaderProps {
 
 /**
  * The student (default) full-screen loader: Blender-rendered clay study
- * objects snap onto a small stage one after another, then a graduation cap
- * drops in. It always plays the full deck, and leaves only once the
- * destination says it is ready (see AuthGuard / useLoaderStore.finishLoading).
+ * objects snap onto a small stage one after another, then a graduation cap drops in. A quick transition shows three
+ * objects; a slow transition shows at most five, then holds instead of cycling through every render. It leaves once
+ * the destination says it is ready (see AuthGuard / useLoaderStore.finishLoading).
  */
 export const StudyDeckLoader: React.FC<StudyDeckLoaderProps> = ({
   isVisible,
@@ -56,7 +56,7 @@ export const StudyDeckLoader: React.FC<StudyDeckLoaderProps> = ({
   onCelebrated,
   onFinished,
   factSubject,
-  minCycleMs = FULL_CYCLE_MS,
+  minCycleMs,
   completionWord,
 }) => {
   const reduceMotion = useReducedMotion();
@@ -64,7 +64,6 @@ export const StudyDeckLoader: React.FC<StudyDeckLoaderProps> = ({
   // Starts on a random object so sign-ins don't all open the same way; the
   // beat counter just keeps counting from there.
   const [start] = useState(() => Math.floor(Math.random() * STUDY_OBJECTS.length));
-  const [beat, setBeat] = useState(0);
   // Objects shown since the loader appeared, and whether the finale is on.
   const [shownBeats, setShownBeats] = useState(0);
   const [isDone, setIsDone] = useState(false);
@@ -72,9 +71,13 @@ export const StudyDeckLoader: React.FC<StudyDeckLoaderProps> = ({
   const celebratedRef = useRef(false);
 
   const interval = reduceMotion ? REDUCED_INTERVAL_MS : OBJECT_INTERVAL_MS;
-  // Ready to finish: the destination is ready and the deck has played through.
+  const minimumRenders = minCycleMs === undefined
+    ? MIN_RENDER_COUNT
+    : Math.max(1, Math.min(MAX_RENDER_COUNT, Math.ceil(minCycleMs / interval)));
+  const shownRenders = shownBeats + 1;
+  // Ready to finish: the destination is ready and the short minimum sequence has registered.
   const ready =
-    isVisible && isComplete && !isHandoff && shownBeats >= Math.ceil(minCycleMs / interval);
+    isVisible && isComplete && !isHandoff && shownRenders >= minimumRenders;
   // Read by the beat timer, so the finale lands on a beat: the last object
   // always gets its full moment instead of being cut off mid-pop.
   const readyRef = useRef(ready);
@@ -109,8 +112,8 @@ export const StudyDeckLoader: React.FC<StudyDeckLoaderProps> = ({
     return () => clearTimeout(raf);
   }, [isVisible, isDone]);
 
-  // The beat: next object, or — once ready — the finale. Keeps going no
-  // matter how long the destination takes.
+  // The beat: next object, or — once ready — the finale. A slow destination holds the fifth object instead of
+  // continuing through the whole asset deck.
   useEffect(() => {
     if (!isVisible || isDone) return;
 
@@ -119,8 +122,7 @@ export const StudyDeckLoader: React.FC<StudyDeckLoaderProps> = ({
         setIsDone(true);
         return;
       }
-      setBeat((prev) => prev + 1);
-      setShownBeats((prev) => prev + 1);
+      setShownBeats((prev) => Math.min(MAX_RENDER_COUNT - 1, prev + 1));
     }, interval);
 
     return () => clearInterval(id);
@@ -148,7 +150,11 @@ export const StudyDeckLoader: React.FC<StudyDeckLoaderProps> = ({
   }, [isDone, onFinished]);
 
   const finale = completionWord ? { ...COMPLETION_OBJECT, word: completionWord } : COMPLETION_OBJECT;
-  const current = isDone ? finale : STUDY_OBJECTS[(start + beat) % STUDY_OBJECTS.length];
+  const sequence = useMemo(
+    () => Array.from({ length: MAX_RENDER_COUNT }, (_, index) => STUDY_OBJECTS[(start + index) % STUDY_OBJECTS.length]),
+    [start],
+  );
+  const current = isDone ? finale : sequence[shownBeats];
 
   const enterFrom = reduceMotion
     ? { opacity: 0 }
@@ -170,12 +176,13 @@ export const StudyDeckLoader: React.FC<StudyDeckLoaderProps> = ({
           className="study-deck fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden"
           data-testid="study-deck-loader"
           data-loader-overlay=""
+          data-shown-renders={shownRenders}
         >
           <style>{styles}</style>
 
           {/* Keeps every render decoded so a swap never waits on the image. */}
           <div aria-hidden="true" className="sd-warm">
-            {[...STUDY_OBJECTS, COMPLETION_OBJECT].map((o) => (
+            {[...sequence, COMPLETION_OBJECT].map((o) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img key={o.id} src={o.src} alt="" />
             ))}

@@ -14,7 +14,7 @@ export { LOADER_RESUME_KEY };
  *     canvas cover before anything else, so the home page never flashes;
  *  4. GlobalLoader picks the flag up (resumeLoaderAfterReload), restarts the
  *     deck, and finishes once the home page's visuals have loaded and the deck
- *     has played through.
+ *     has shown its short minimum sequence.
  */
 // Long enough for the overlay to fade in and the first object to pop.
 const LEAVE_AFTER_MS = 450;

@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 describe("hero scenes", () => {
-  it("gives English, Mathematics and Science their own scene, and the rest the tide", () => {
+  it("gives only English, Mathematics and Science a rendered scene", () => {
     expect(heroScene("English")?.key).toBe("english");
     expect(heroScene("Mathematics")?.key).toBe("mathematics");
     expect(heroScene("Science")?.key).toBe("science");
@@ -47,14 +47,17 @@ describe("ContinueLearningCard", () => {
     expect(Number.parseFloat(layer.style.width)).toBeGreaterThan(0);
   });
 
-  it("keeps the tide for other subjects, with no progress layer", async () => {
+  it("uses the media-free hero for other subjects", async () => {
     observeBox(1200, 340);
     const { container } = render(
       <ContinueLearningCard session={{ ...session, vis: { label: "History", color: "#000" } }} subject="History" onStart={() => {}} />,
     );
     await act(async () => {});
-    expect(container.querySelector("img")?.getAttribute("src")).toContain("/student/hero/tide-1440.webp");
+    expect(screen.getByTestId("hero-lightweight")).toBeTruthy();
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("video")).toBeNull();
     expect(screen.queryByTestId("hero-progress")).toBeNull();
+    expect(screen.getByRole("progressbar", { name: /bottle of dew progress/i })).toHaveAttribute("aria-valuenow", "10");
   });
 
   it("shows the journey finished, whatever the student's progress, once the intro has played", async () => {

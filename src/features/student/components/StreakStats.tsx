@@ -9,12 +9,7 @@ import {
   CAMP_FIRE_ART,
   CAMP_HOURGLASS_ART,
   CAMP_SUMMIT_ART,
-  CHAPTERS_ART,
-  LONGEST_ART,
-  STREAK_ART,
-  TIME_ART,
   type CampArt,
-  type LayeredArt,
 } from "../theme/progressArt";
 
 /**
@@ -52,39 +47,27 @@ export function studyTimeParts(minutes: number): { n: number; u: string }[] {
   return m ? [{ n: h, u: "h" }, { n: m, u: "m" }] : [{ n: h, u: "h" }];
 }
 
-/**
- * Each render is fitted to its 512px frame by its longest side, so a tall trophy fills the frame and a flat chain looks
- * small. These even them out: scaled to the same visual weight (the square root of the drawn area, measured from each
- * render's pixels) and moved so they all stand on one line, 82% down the box, centred.
- */
-const FIT: Record<string, string> = {
-  currentStreak: "translate(-0.2%, 13.2%) scale(1.174)",
-  chaptersCompleted: "translate(-0.6%, 7%) scale(0.987)",
-  longestStreak: "translate(1.4%, 0.2%) scale(0.864)",
-  timeSpent: "translate(-0.1%, 2%) scale(0.875)",
-};
-
 export function StreakStats({
   data,
   isLoading,
-  variant = "card",
+  variant = "strip",
   totalMinutes,
   chapters,
   chaptersLoading,
 }: {
   data: StreakStatsData | null;
   isLoading?: boolean;
-  variant?: "card" | "strip" | "camp";
+  variant?: "strip" | "camp";
   /** Camp variant: the chapters count is still loading (its card pulses rather than showing "—"). */
   chaptersLoading?: boolean;
   /**
-   * Card variant only. When passed, a fourth "Time Spent" card is shown:
+   * Camp variant only. When passed, a "Time learning" card is shown:
    * a number of minutes, `null` if it couldn't be loaded (shows "—"), or
    * `undefined` to leave the card out.
    */
   totalMinutes?: number | null;
   /**
-   * Card variant only. When passed, a "Chapters Completed" card (completed / total, as the report card counts them) sits
+   * Camp variant only. When passed, a "Chapters finished" card (completed / total, as the report card counts them) sits
    * after the current streak: `null` if it couldn't be loaded (shows "—"), or `undefined` to leave the card out.
    */
   chapters?: { completed: number; total: number } | null;
@@ -134,132 +117,7 @@ export function StreakStats({
     return <CampProgress data={data} isLoading={isLoading} totalMinutes={totalMinutes} chapters={chapters} chaptersLoading={chaptersLoading} />;
   }
 
-  const showTime = totalMinutes !== undefined;
-  const showChapters = chapters !== undefined;
-  type Card = {
-    key: string;
-    label: string;
-    parts: { n: number; u: string }[] | null;
-    of?: number;
-    /** The card's 3D model and a line saying what the number means. */
-    art: LayeredArt;
-    caption: string;
-  };
-  const current = data?.currentStreak ?? 0;
-  const best = data?.longestStreak ?? 0;
-  const days = (n: number) => [{ n, u: n === 1 ? "Day" : "Days" }];
-  const cards: Card[] = [
-    {
-      key: "currentStreak",
-      label: STRINGS.streak.dayStreak,
-      parts: days(current),
-      art: STREAK_ART,
-      caption: "Days in a row you've learned. Keep it going!",
-    },
-    ...(showChapters
-      ? [{
-          key: "chaptersCompleted",
-          label: STRINGS.streak.chaptersCompleted,
-          parts: chapters == null ? null : [{ n: chapters.completed, u: "" }],
-          of: chapters?.total,
-          art: CHAPTERS_ART,
-          caption: "Chapters you've finished",
-        }]
-      : []),
-    {
-      key: "longestStreak",
-      label: STRINGS.streak.longestStreak,
-      parts: days(best),
-      art: LONGEST_ART,
-      caption: "Your record run of days",
-    },
-    ...(showTime
-      ? [{
-          key: "timeSpent",
-          label: STRINGS.streak.timeSpent,
-          parts: totalMinutes == null ? null : studyTimeParts(totalMinutes),
-          art: TIME_ART,
-          caption: "Time spent learning",
-        }]
-      : []),
-  ];
-
-  const cardStyle: React.CSSProperties = {
-    background: STUDENT_COLORS.card,
-    border: `1px solid ${STUDENT_COLORS.border}`,
-    padding: "0 clamp(12px, 1.4vw, 18px) clamp(14px, 1.6vw, 18px)",
-    boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
-  };
-  /** The picture's box: every icon gets the same one. */
-  const well: React.CSSProperties = {
-    width: "clamp(104px, 11vw, 150px)",
-    aspectRatio: "1 / 1",
-  };
-
-  return (
-    <div
-      className={cards.length === 4 ? "grid grid-cols-2 lg:grid-cols-4" : cards.length === 3 ? "grid grid-cols-3" : "grid grid-cols-2"}
-      style={{ gap: "clamp(8px, 1.2vw, 14px)" }}
-    >
-      {isLoading
-        ? cards.map((c) => (
-            <div key={c.key} className="rounded-[22px] animate-pulse flex flex-col items-center" style={cardStyle}>
-              <div className="rounded-full" style={{ ...well, background: STUDENT_COLORS.border + "30", transform: "scale(0.7)" }} />
-              <div className="rounded" style={{ background: STUDENT_COLORS.border + "60", height: 22, width: 68 }} />
-              <div className="rounded mt-2" style={{ background: STUDENT_COLORS.border + "40", height: 11, width: 84 }} />
-            </div>
-          ))
-        : cards.map((s) => (
-            <div key={s.key} className="group rounded-[22px] flex flex-col items-center text-center min-w-0" style={cardStyle}>
-              {/* The paper, and its lime part on top: on hover only the lime moves (see .stat-accent in globals.css). */}
-              <div aria-hidden="true" className="relative select-none" style={{ ...well, marginBottom: -4 }}>
-                {/* One soft ground shadow, the same under every icon (the renders carry none of their own). */}
-                <div
-                  className="absolute rounded-[50%]"
-                  style={{ left: "24%", right: "24%", top: "78.5%", height: "7%", background: "rgba(29,99,21,0.13)", filter: "blur(5px)" }}
-                />
-                {/* Fitted so every icon carries the same weight and stands on the same line (see FIT). */}
-                <div className="absolute inset-0" style={{ transform: FIT[s.key] ?? undefined }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- a fixed 512px WebP, served as is */}
-                  <img src={s.art.base} alt="" width={512} height={512} draggable={false} className="absolute inset-0 h-full w-full object-contain" />
-                  {/* eslint-disable-next-line @next/next/no-img-element -- a fixed 512px WebP, served as is */}
-                  <img src={s.art.accent} alt="" width={512} height={512} draggable={false} className={`stat-accent stat-accent--${s.key} absolute inset-0 h-full w-full object-contain`} />
-                </div>
-              </div>
-
-              {/* Value, with its unit carried in the value as the design does */}
-              <div
-                className="font-extrabold leading-none"
-                style={{
-                  color: STUDENT_COLORS.text,
-                  fontFamily: "var(--font-display)",
-                  fontSize: "clamp(22px, 2.4vw, 30px)",
-                }}
-              >
-                {s.parts === null
-                  ? "—"
-                  : s.parts.map((p, i) => (
-                      <span key={i} style={{ marginLeft: i ? 6 : 0 }}>
-                        {p.n}
-                        {p.u && (
-                          <span style={{ fontSize: "0.6em", marginLeft: p.u.length > 1 ? 4 : 1 }}>{p.u}</span>
-                        )}
-                      </span>
-                    ))}
-                {s.parts !== null && s.of != null && (
-                  <span style={{ fontSize: "0.6em", marginLeft: 5, color: STUDENT_COLORS.textMuted }}>/ {s.of}</span>
-                )}
-              </div>
-              <div className="font-bold mt-1.5" style={{ color: STUDENT_COLORS.textMid, fontSize: "clamp(12px, 1.1vw, 14px)" }}>
-                {s.label}
-              </div>
-              <div className="mt-0.5" style={{ color: STUDENT_COLORS.textMuted, fontSize: "clamp(10px, 0.95vw, 12px)", lineHeight: 1.35, maxWidth: "24ch" }}>
-                {s.caption}
-              </div>
-            </div>
-          ))}
-    </div>
-  );
+  return null;
 }
 
 /** How far each camp diorama rises above its card's top edge (the art breaks out of the card, like the subjects). */
