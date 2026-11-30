@@ -37,7 +37,7 @@
  */
 const BASE = "/student/moments";
 /** Bumped on every re-render: the files keep their names, so this is what makes browsers fetch the new ones. */
-const V = "?v=sage1";
+const V = "?v=sage2";
 
 export interface MomentArtSrc {
   src: string;
@@ -103,6 +103,31 @@ export const INVITE_PARENT_ART = layered("invite-parent", 512, 512, [["card"], [
 export const TIMES_UP_ART = layered("times-up", 512, 512, [["accent", "48% 40.7%"]]);
 export const UNANSWERED_ART = layered("unanswered", 640, 512, [["accent"]]);
 export const NO_SUBJECTS_ART = layered("no-subjects", 512, 512, [["accent", "47.9% 19.1%"]]);
+
+// Onboarding (first visit): three small moves for its stops.
+/** A paper camp gate swings open, its lime sign swaying. */
+export const ONBOARD_GATE_ART = animated("onboard-gate", 360, 22);
+/** A little paper loudspeaker; lime sound rings pop out and spread. */
+export const ONBOARD_VOICE_ART = animated("onboard-voice", 360, 20);
+/** A lime flag drops onto a small paper summit, plants and settles. */
+export const ONBOARD_SUMMIT_ART = animated("onboard-summit", 360, 22);
+/** Meet your tutor: a paper speech bubble with ink hello lines; a lime hand pops up behind it and waves twice. */
+export const ONBOARD_GREET_ART = animated("onboard-greet", 360, 22);
+
+/** The onboarding level map's tokens: a grassy paper plinth per stop, one shared frame (same camera, base at the same
+ *  height), one lime part each. */
+export const ONBOARD_LEVEL_ART = {
+  /** The camp gate, its lime sign. */
+  welcome: art("onboard-level-welcome", 320, 320),
+  /** A luggage name tag on a little post, its lime eyelet. */
+  name: art("onboard-level-name", 320, 320),
+  /** The greeting: a paper speech bubble, the lime hand waving above it. */
+  tutor: art("onboard-level-tutor", 320, 320),
+  /** Three stepping posts rising, a lime marble on the first. */
+  test: art("onboard-level-test", 320, 320),
+  /** A small summit, the lime flag on top. */
+  ready: art("onboard-level-ready", 320, 320),
+} as const;
 
 export const RESULT_ART = {
   above: art("result-above", 512, 512),

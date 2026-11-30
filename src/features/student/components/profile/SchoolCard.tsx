@@ -5,7 +5,6 @@ import { Link2, Loader2, School } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useStudentStore } from "../../store/useStudentStore";
-import { useTutorialStore } from "@/features/tutorial/store/useTutorialStore";
 import type { PartnerAssociationStatus } from "@/features/student/services/studentService";
 import { CardHeading, ProfileCard, StatusPill } from "./ProfileCard";
 
@@ -26,7 +25,6 @@ export function SchoolCard({ index }: { index: number }) {
     sendPartnerRequest,
     partnerRequestStatus,
   } = useStudentStore();
-  const { completeAction } = useTutorialStore();
   const [picking, setPicking] = useState(false);
   const [selected, setSelected] = useState("");
 
@@ -37,7 +35,6 @@ export function SchoolCard({ index }: { index: number }) {
   const handleSend = async () => {
     if (!selected) return;
     await sendPartnerRequest(selected);
-    completeAction("send_admin_request");
     setSelected("");
     setPicking(false);
   };

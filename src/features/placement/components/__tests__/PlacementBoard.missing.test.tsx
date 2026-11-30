@@ -4,7 +4,7 @@ import { PLACEMENT_ITEMS } from "@/test/msw/handlers/placement";
 import { usePlacementStore } from "../../store/usePlacementStore";
 import type { PlacementBlockContent } from "../../types/placement";
 
-import { PlacementBoard } from "../PlacementBoard";
+import { PlacementContent as PlacementBoard } from "../PlacementContent";
 
 // mcq, multi_select, true_false: Q1–Q3.
 const block = (overrides: Partial<PlacementBlockContent> = {}): PlacementBlockContent => ({

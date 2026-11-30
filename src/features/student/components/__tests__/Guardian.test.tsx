@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import { server } from "@/test/msw/server";
@@ -8,7 +8,7 @@ import { seedAuthLocalStorage } from "@/test/helpers/auth";
 import { autoResetStore } from "@/test/helpers/resetStores";
 import { useStudentStore } from "../../store/useStudentStore";
 import { usePlacementStore } from "@/features/placement/store/usePlacementStore";
-import { useTutorialStore } from "@/features/tutorial/store/useTutorialStore";
+import { useOnboardingStore } from "@/features/onboarding/store/useOnboardingStore";
 import { GuardianCard } from "../profile/GuardianCard";
 import { GuardianInvitePopup, PARENT_SIGN_UP } from "../guardian/GuardianInvitePopup";
 import { createNextNavigationMock } from "@/test/helpers/nextNavigation";
@@ -44,7 +44,7 @@ beforeEach(() => {
   seedAuthLocalStorage("student", { profile: { user_id: "s1" } });
   useStudentStore.getState().setStudentProfile({ user_id: "s1", username: "ada", email: "", role: "STUDENT", name: "Ada" });
   usePlacementStore.setState({ phase: "unavailable" });
-  useTutorialStore.setState({ isActive: false });
+  useOnboardingStore.setState({ users: {}, welcomed: false });
 });
 
 describe("GuardianCard — reads the real connection", () => {
@@ -171,5 +171,15 @@ describe("GuardianInvitePopup — after onboarding", () => {
     render(<GuardianInvitePopup />);
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("waits for the arrival screen too, then shows", async () => {
+    status(NO_ACCOUNT);
+    useOnboardingStore.setState({ users: { s1: { inProgress: true } } });
+    render(<GuardianInvitePopup />);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    act(() => useOnboardingStore.getState().finishArrival("s1"));
+    expect(await screen.findByRole("dialog", { name: "Invite your parent to Zoovi" })).toBeInTheDocument();
   });
 });

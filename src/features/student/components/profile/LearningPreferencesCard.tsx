@@ -24,17 +24,20 @@ function Row({
   description,
   control,
   footnote,
+  hint,
 }: {
   icon: React.ReactNode;
   title: string;
   description: string;
   control: React.ReactNode;
   footnote?: React.ReactNode;
+  /** A first-visit page hint points here (onboarding/hints/pageHints.ts). */
+  hint?: string;
 }) {
   return (
     // Side by side only when the card itself has room (it sits in a 2-up grid on wide screens, so the screen's width
     // says nothing about the card's); otherwise the control drops under the text.
-    <div className="flex flex-col gap-3 py-5 first:pt-0 last:pb-0 @[460px]/prefs:flex-row @[460px]/prefs:items-center">
+    <div data-hint={hint} className="flex flex-col gap-3 py-5 first:pt-0 last:pb-0 @[460px]/prefs:flex-row @[460px]/prefs:items-center">
       <div className="flex min-w-0 flex-1 items-start gap-4">
         <CardIcon size={44}>{icon}</CardIcon>
         <div className="min-w-0 pt-0.5">
@@ -97,6 +100,7 @@ export function LearningPreferencesCard({ index }: { index: number }) {
         <Row
           icon={<Mic size={20} strokeWidth={2} />}
           title="Tutor voice"
+          hint="voice"
           description="Choose the voice for your AI tutor. It applies from your next voice lesson."
           control={<TutorVoiceControl persist={persistProfile} />}
         />

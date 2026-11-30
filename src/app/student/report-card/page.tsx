@@ -81,12 +81,14 @@ function ReportCardPageInner() {
       <SidebarToggle />
 
       <div className="flex-1 min-w-0 flex flex-col h-full bg-[var(--surface-page)] overflow-hidden font-sans">
-        <PageHeader
-          icon={<ClipboardList size={16} />}
-          title="Report Card"
-          onBack={() => router.push("/student")}
-          sidebarOpen={sidebarOpen}
-        />
+        <div data-hint="report">
+          <PageHeader
+            icon={<ClipboardList size={16} />}
+            title="Report Card"
+            onBack={() => router.push("/student")}
+            sidebarOpen={sidebarOpen}
+          />
+        </div>
 
         <div className="flex-1 overflow-y-auto">
           <StudentReportCard />

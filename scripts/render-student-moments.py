@@ -30,6 +30,13 @@ possible -- no books, bags or clocks, just a shape that carries the feeling:
     no-subjects          a signpost, one lime arm pointing ahead
     streak-up            a paper chain; its newest lime link swings in and snaps on (animated)
     streak-record        a paper trophy; its lime ribbon drops on and ties tight, it hops (animated)
+    onboard-gate         a paper camp gate swings open, its lime sign swaying (animated)
+    onboard-voice        a little paper loudspeaker; lime sound rings pop out and spread (animated)
+    onboard-summit       a lime flag drops onto a small paper summit and plants, its cloth settling (animated)
+    onboard-greet        a paper speech bubble, ink hello lines; a lime hand pops up behind it and waves (animated)
+    onboard-level-*      five level tokens for the onboarding map, each a grassy octagonal plinth carrying its stop:
+                         welcome (the gate, lime sign), name (a luggage tag, lime eyelet), tutor (the greeting
+                         bubble, lime waving hand), test (stepping posts, a lime marble), ready (a summit, the lime flag)
 
 and the dashboard (public/student/dashboard):
 
@@ -1093,6 +1100,323 @@ def build_streak_record(c, p):
     bpy.context.scene.frame_set(1)
 
 
+# ---------------------------------------------------------------- onboarding
+# The first-visit journey's stops: three small moves (the gate in, picking a voice, reaching the summit).
+def _gate_frame(c, p, w=1.1, h=1.0, post=0.13):
+    """Two square paper posts with pyramid caps and a crossbar: a camp gate's frame, centred on x=0."""
+    for s in (-1, 1):
+        box(c, p, paper(), (post, post, h), loc=(s * w / 2, 0, h / 2), bevel=0.012)
+        cone(c, p, paper(), post * 0.78, 0.0, post * 0.9, loc=(s * w / 2, 0, h + post * 0.45), rot=(0, 0, 45), verts=4)
+    box(c, p, paper(), (w + post * 1.4, post * 0.8, post * 0.7), loc=(0, 0, h - post * 0.6), bevel=0.01)
+
+
+def _gate_leaf(c, p, w, h, side):
+    """A picket leaf hung from its hinge at the origin, reaching `side` (+1 right, -1 left) across x."""
+    n = 3
+    for i in range(n):
+        x = side * (0.07 + (w - 0.12) * (i + 0.5) / n)
+        box(c, p, paper(), (0.09, 0.04, h), loc=(x, 0, h / 2 + 0.08), bevel=0.008)
+        cone(c, p, paper(), 0.064, 0.0, 0.07, loc=(x, 0, h + 0.115), rot=(0, 0, 45), verts=4)
+    for z in (0.26, h - 0.02):
+        box(c, p, paper(), (w - 0.04, 0.035, 0.07), loc=(side * w / 2, -0.035, z), bevel=0.006)
+
+
+def _flag(c, p, m, pole=0.9, r=0.02, size=0.34):
+    """A pennant on its pole, the pole's foot at the origin: the cloth on its own empty (it flutters)."""
+    rod(c, p, paper(), (0, 0, 0), (0, 0, pole), r=r, verts=10)
+    ball(c, p, paper(), r * 1.7, loc=(0, 0, pole + r))
+    cloth = _empty(c, p, "cloth", loc=(0, 0, pole - 0.02))
+    pts = [(0.0, 0.0), (size, -size * 0.18), (size * 0.78, -size * 0.38), (size, -size * 0.6), (0.0, -size * 0.6)]
+    slab(c, cloth, m, pts, 0.03, loc=(r * 0.5, 0.015, 0), rot=(90, 0, 0), bevel=0.005)
+    return cloth
+
+
+def _mound(c, p, r=0.9, h=1.0, loc=(0, 0, 0)):
+    """A folded paper peak: a low-poly cone and a smaller shoulder beside it. Returns the tip."""
+    x, y, z = loc
+    for o in (cone(c, p, paper(), r, 0.0, h, loc=(x, y, z + h / 2), rot=(0, 0, 12), verts=6),
+              cone(c, p, paper(), r * 0.62, 0.0, h * 0.58, loc=(x - r * 0.7, y + r * 0.35, z + h * 0.29), rot=(0, 0, 40), verts=5)):
+        for f in o.data.polygons:
+            f.use_smooth = False                         # crisp folds, not a smooth cone
+    return (x, y, z + h)
+
+
+def _speaker(c, p, s=1.0):
+    """A little paper loudspeaker on a stand, its horn's mouth facing +x. Returns the mouth's centre."""
+    mouth_x, z = 0.38 * s, 0.62 * s
+    cone(c, p, paper(), 0.1 * s, 0.34 * s, 0.62 * s, loc=(mouth_x - 0.31 * s, 0, z), rot=(0, 90, 0), verts=32)
+    ring(c, p, paper(), 0.34 * s, 0.03 * s, loc=(mouth_x, 0, z), rot=(0, 90, 0))
+    cyl(c, p, paper(), 0.16 * s, 0.2 * s, loc=(-0.32 * s, 0, z), rot=(0, 90, 0), verts=24, bevel=0.01 * s)   # the driver
+    cyl(c, p, paper(), 0.045 * s, z - 0.12 * s, loc=(-0.12 * s, 0, (z - 0.12 * s) / 2), verts=12)          # the stand
+    cyl(c, p, paper(), 0.26 * s, 0.05 * s, loc=(-0.12 * s, 0, 0.025 * s), verts=32, bevel=0.008 * s)
+    return Vector((mouth_x, 0, z))
+
+
+def build_onboard_gate(c, p):
+    """A paper camp gate swings open on a little path, its lime sign swaying from the crossbar: come on in
+    (animated; the last frame is the still)."""
+    W, H = 1.1, 1.0
+    _ground(c, p, 1.9, 1.5, y=0.15)
+    # the path in, running through the gate and away
+    box(c, p, tint("wood"), (0.5, 1.5, 0.02), loc=(0, 0.15, 0.035), bevel=0.004)
+    for gx, gy in ((-0.72, -0.4), (0.72, 0.6), (-0.72, 0.6)):
+        for j in range(3):
+            cone(c, p, tint("teal"), 0.026, 0.0, 0.16 + 0.04 * j, loc=(gx + 0.035 * j, gy, 0.1), rot=(10 - 10 * j, -12 + 12 * j, 0))
+    _gate_frame(c, p, W, H)
+    # the sign hangs from the crossbar on two cords; it sways as the gate opens
+    sign = _empty(c, p, "sign", loc=(0, -0.06, H - 0.1))
+    for x in (-0.18, 0.18):
+        rod(c, sign, ink(), (x, 0, 0), (x, 0, -0.1), r=0.008, verts=6)
+    box(c, sign, accent(), (0.52, 0.04, 0.2), loc=(0, 0, -0.2), bevel=0.01)
+    # the two leaves, hinged at the posts, swinging away from us
+    lw = W / 2 - 0.08
+    leaves = []
+    for s in (-1, 1):
+        h = _empty(c, p, "hinge", loc=(s * (W / 2 - 0.07), 0, 0))
+        _gate_leaf(c, h, lw, 0.6, -s)
+        leaves.append((h, s))
+    _bound(c, p, (-0.95, -0.6, 0.0))
+    _bound(c, p, (0.95, 0.9, H + 0.15))
+    # the move, 22 frames at 24fps: a beat, both leaves swing in (the right one a touch behind), overshoot, settle
+    for h, s in leaves:
+        lag = 1 if s > 0 else 0
+        for f, ang in ((1, 0), (3 + lag, 0), (12 + lag, 86), (16 + lag, 74), (19 + lag, 79), (22, 78)):
+            _key(h, "rotation_euler", f, (0, 0, math.radians(-s * ang)), index=2)
+    for f, ang in ((1, 0), (5, 0), (10, 9), (14, -6), (18, 3), (22, 0)):
+        _key(sign, "rotation_euler", f, (math.radians(ang), 0, 0), index=0)
+    bpy.context.scene.frame_set(1)
+
+
+def build_onboard_voice(c, p):
+    """A little paper loudspeaker; lime sound rings pop out of its mouth one after another and spread: pick a voice
+    (animated; the last frame is the still)."""
+    p.rotation_euler = (0, 0, math.radians(AZIMUTH))     # the horn points straight across the frame
+    _ground(c, p, 1.2, 1.0, x=-0.15)
+    body = _empty(c, p, "body")
+    mouth = _speaker(c, body)
+    rings = []
+    for i, (r, span) in enumerate(((0.3, 52), (0.52, 46), (0.74, 40))):
+        e = _empty(c, p, f"wave{i}", loc=tuple(mouth))
+        a0, a1 = math.radians(-span), math.radians(span)
+        _curve(c, e, accent(), lambda t, r=r, a0=a0, a1=a1: (r * math.cos(a0 + (a1 - a0) * t), 0,
+                                                              r * math.sin(a0 + (a1 - a0) * t)), n=28, r=0.034)
+        rings.append(e)
+    _bound(c, p, (mouth.x + 0.82, 0, mouth.z + 0.6))
+    _bound(c, p, (mouth.x + 0.82, 0, mouth.z - 0.6))
+    # the move, 20 frames: the horn gives a little push, then each ring pops out, overshoots and settles
+    for f, k in ((1, 1.0), (2, 0.94), (4, 1.06), (6, 1.0)):
+        _key(body, "scale", f, (k, k, k))
+    for i, e in enumerate(rings):
+        f0 = 3 + 4 * i
+        for f, k in ((1, 0.001), (f0, 0.001), (f0 + 1, 0.45), (f0 + 4, 1.12), (f0 + 6, 0.97), (min(f0 + 8, 20), 1.0)):
+            _key(e, "scale", f, (k, k, k))
+    bpy.context.scene.frame_set(1)
+
+
+def build_onboard_summit(c, p):
+    """A lime flag drops onto a small paper summit, plants with a wobble and its cloth settles: you made it
+    (animated; the last frame is the still)."""
+    _ground(c, p, 2.3, 1.8, y=0.15)
+    tip = _mound(c, p, r=0.95, h=1.05, loc=(0.05, 0.1, 0.03))
+    for gx, gy in ((-0.9, -0.55), (0.85, -0.45)):
+        for j in range(3):
+            cone(c, p, tint("teal"), 0.026, 0.0, 0.15 + 0.04 * j, loc=(gx + 0.035 * j, gy, 0.1), rot=(10 - 10 * j, -12 + 12 * j, 0))
+    plant = _empty(c, p, "plant", loc=(tip[0], tip[1], tip[2] - 0.08))
+    cloth = _flag(c, plant, accent(), pole=0.95, r=0.026, size=0.54)
+    _bound(c, p, (tip[0] + 0.6, tip[1], tip[2] + 1.05))
+    _bound(c, p, (tip[0] - 0.4, tip[1], tip[2] + 1.05))
+    # the move, 22 frames: drop in tilted, plant (frame 9), wobble upright; the cloth swings and settles
+    for f, dz, tilt in ((1, 0.9, -24), (8, 0.06, -6), (9, -0.03, 5), (11, 0.0, -4), (14, 0.0, 2), (17, 0.0, 0)):
+        _key(plant, "location", f, (tip[0], tip[1], tip[2] - 0.08 + dz))
+        _key(plant, "rotation_euler", f, (0, math.radians(tilt), 0))
+    for f, ang in ((1, -30), (9, -30), (12, 26), (15, -14), (18, 7), (20, -2), (22, 0)):
+        _key(cloth, "rotation_euler", f, (0, 0, math.radians(ang)), index=2)
+    bpy.context.scene.frame_set(1)
+
+
+def _stadium(w, l, steps=10):
+    """A capsule outline (CCW) from (0, 0) up to (0, l), w wide: a finger."""
+    r = w / 2
+    pts = [(r * math.cos(math.pi + math.pi * i / steps), r * math.sin(math.pi + math.pi * i / steps)) for i in range(steps + 1)]
+    pts += [(r * math.cos(math.pi * i / steps), l + r * math.sin(math.pi * i / steps)) for i in range(steps + 1)]
+    return pts
+
+
+def _rounded_rect(w, h, r, steps=6, tail=None):
+    """A rounded rectangle outline (CCW) centred on the origin; tail=(x0, x1, tip) adds a speech-bubble tail on the
+    bottom edge between x0 and x1, pointing down to tip."""
+    pts = []
+    for cx, cy, a0 in ((-w / 2 + r, -h / 2 + r, 180), (w / 2 - r, -h / 2 + r, 270), (w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90)):
+        for i in range(steps + 1):
+            a = math.radians(a0 + 90 * i / steps)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+        if a0 == 180 and tail:
+            x0, x1, tip = tail
+            pts += [(x0, -h / 2), tip, (x1, -h / 2)]
+    return pts
+
+
+def _hand_outline(steps=8):
+    """An open hand's silhouette (CCW), the wrist's bottom centre at the origin: four spread fingers and a thumb, one
+    outline so it reads as one clean shape."""
+    def finger(cx, by, ang, L, w):
+        a = math.radians(ang)
+        d, n = Vector((-math.sin(a), math.cos(a))), Vector((math.cos(a), math.sin(a)))
+        c = Vector((cx, by))
+        out = [tuple(c + n * w / 2)]
+        tip = c + d * L
+        a0 = math.atan2(n.y, n.x)
+        out += [(tip.x + w / 2 * math.cos(a0 + math.pi * i / steps), tip.y + w / 2 * math.sin(a0 + math.pi * i / steps))
+                for i in range(steps + 1)]
+        out.append(tuple(c - n * w / 2))
+        return out
+    pts = [(-0.12, 0.0), (0.12, 0.0), (0.19, 0.22), (0.2, 0.32)]
+    for f in ((0.158, 0.33, -12, 0.16, 0.072), (0.064, 0.36, -4, 0.23, 0.078), (-0.03, 0.36, 3, 0.26, 0.078),
+              (-0.124, 0.34, 10, 0.22, 0.076)):
+        pts += finger(*f)
+    pts += [(-0.19, 0.28)]
+    pts += finger(-0.19, 0.17, 58, 0.15, 0.084)                                         # the thumb
+    pts += [(-0.17, 0.08)]
+    return pts
+
+
+def _hand(c, p, m, T=0.06):
+    """A flat open hand drawn upright in XZ, the wrist at the origin, facing -y."""
+    slab(c, p, m, _hand_outline(), T, loc=(0, T / 2, 0), rot=(90, 0, 0), bevel=0.008)
+
+
+def _greeting(c, p, s=1.0, z0=0.0):
+    """A paper speech bubble standing on its foot, three ink 'hello' wave lines on it, facing the camera; and the lime
+    hand behind its top right corner (returned: its wrist empty, at rest raised above the bubble)."""
+    g = _empty(c, p, "greet", loc=(0, 0, z0), rot=(0, 0, AZIMUTH))
+    g.scale = (s, s, s)
+    W, H, T, zb = 1.2, 0.78, 0.08, 0.36                      # the bubble's size, thickness, and its bottom's height
+    zc = zb + H / 2
+    slab(c, g, paper(), _rounded_rect(W, H, 0.22, tail=(-0.36, -0.12, (-0.42, -H / 2 - zb + 0.06))), T,
+         loc=(0, 0, zc), rot=(90, 0, 0), bevel=0.014)
+    box(c, g, paper(), (0.05, 0.3, 0.42), loc=(0.2, 0.17, 0.26), rot=(28, 0, 0), bevel=0.008)   # a strut behind
+    for i, (x0, x1) in enumerate(((-0.38, 0.36), (-0.38, 0.24), (-0.38, 0.06))):
+        zz = zc + 0.17 - i * 0.17
+        _curve(c, g, ink(), lambda t, x0=x0, x1=x1, zz=zz: (x0 + (x1 - x0) * t, -T - 0.012,
+                                                           zz + 0.022 * math.sin(t * (x1 - x0) / 0.2 * 2 * math.pi)), n=40, r=0.017)
+    wrist = _empty(c, g, "wrist", loc=(0.34, 0.08, zb + H - 0.06))
+    hand = _empty(c, wrist, "hand")
+    hand.scale = (1.35, 1.35, 1.35)
+    _hand(c, hand, accent())
+    return g, wrist, zb + H
+
+
+def build_onboard_greet(c, p):
+    """A paper speech bubble with three ink 'hello' lines; a lime hand pops up from behind it and waves: meet your
+    tutor (animated; the last frame is the still)."""
+    _ground(c, p, 1.7, 1.15, y=0.05)
+    g, wrist, top = _greeting(c, p)
+    base = tuple(wrist.location)
+    bpy.context.view_layer.update()
+    for dz in (0.0, 0.95):                                   # frame for the raised, waving hand
+        for dx in (-0.25, 0.45):
+            _bound(c, p, tuple(p.matrix_world.inverted() @ (g.matrix_world @ Vector((base[0] + dx, base[1], base[2] + dz)))))
+    # the move, 22 frames: hidden behind the bubble, it pops up with a little overshoot, then waves twice and rests
+    for f, dz in ((1, -0.8), (3, -0.8), (7, 0.08), (9, -0.03), (11, 0.0)):
+        _key(wrist, "location", f, (base[0], base[1], base[2] + dz))
+    for f, k in ((1, 0.001), (3, 0.001), (4, 1.0)):                   # tucked away until it pops
+        _key(wrist, "scale", f, (k, k, k))
+    for f, ang in ((1, 0), (9, 0), (12, -22), (15, 16), (18, -18), (21, 6), (22, 0)):
+        _key(wrist, "rotation_euler", f, (0, math.radians(ang), 0), index=1)
+    bpy.context.scene.frame_set(1)
+
+
+# ---------------------------------------------------------------- onboarding level map
+# Five little level tokens for the onboarding map, one per stop: a chunky octagonal grassy plinth (the camp family)
+# carrying the stop's landmark, one lime part each. They share one fixed frame box (bounds only), so the camera,
+# the scale and the base's height are identical in all five and they read as one set on the map.
+LEVEL_BOX = (0.84, 1.5)              # the shared frame: a prism round the plinth (radius) and its height
+
+
+def _level_token(c, p):
+    """The shared base and frame. Returns the plinth's top."""
+    p["bounds_only"] = True
+    br, bh = LEVEL_BOX
+    for k in range(16):
+        a = 2 * math.pi * k / 16
+        for z in (0.0, bh):
+            _bound(c, p, (br * math.cos(a), br * math.sin(a), z))
+    r = 0.82
+    cyl(c, p, paper(), r, 0.22, loc=(0, 0, 0.11), rot=(0, 0, 22.5), verts=8, bevel=0.02)
+    cyl(c, p, mat("grass"), r - 0.08, 0.06, loc=(0, 0, 0.25), rot=(0, 0, 22.5), verts=8, bevel=0.01)
+    _tufts(c, p, r - 0.2, 0.25, n=4, seed=2.2)
+    return 0.28
+
+
+def build_level_welcome(c, p):
+    """The camp gate standing open, its lime sign hanging from the crossbar."""
+    z = _level_token(c, p)
+    g = _empty(c, p, "gate", loc=(0, 0.05, z))
+    _gate_frame(c, g, w=0.86, h=0.9, post=0.13)
+    for s in (-1, 1):
+        h = _empty(c, g, "hinge", loc=(s * 0.37, 0, 0), rot=(0, 0, -s * 92))
+        _gate_leaf(c, h, 0.32, 0.46, -s)
+    for x in (-0.15, 0.15):
+        rod(c, g, ink(), (x, -0.06, 0.82), (x, -0.06, 0.74), r=0.009, verts=6)
+    box(c, g, accent(), (0.5, 0.05, 0.2), loc=(0, -0.06, 0.64), bevel=0.012)
+
+
+def build_level_name(c, p):
+    """A blank luggage tag hanging from a little post's arm, its lime eyelet."""
+    z = _level_token(c, p)
+    t = _empty(c, p, "name", loc=(0.0, 0.1, z), rot=(0, 0, AZIMUTH))      # the tag faces the camera
+    box(c, t, paper(), (0.1, 0.1, 1.05), loc=(-0.34, 0, 0.525), bevel=0.012)
+    box(c, t, paper(), (0.62, 0.08, 0.08), loc=(-0.06, 0, 1.0), bevel=0.01)
+    rod(c, t, ink(), (0.12, 0, 0.96), (0.12, 0, 0.82), r=0.01, verts=6)
+    tag = _empty(c, t, "tag", loc=(0.12, -0.02, 0.82), rot=(0, 0, -8))
+    plate = slab(c, tag, paper(), [(-0.12, 0.0), (-0.22, -0.1), (-0.22, -0.62), (0.22, -0.62), (0.22, -0.1), (0.12, 0.0)],
+                 0.04, rot=(90, 0, 0), bevel=0.008)
+    hole = cyl(c, tag, None, 0.035, 0.3, loc=(0, 0, -0.08), rot=(90, 0, 0))
+    subtract(plate, hole)
+    ring(c, tag, accent(), 0.055, 0.022, loc=(0, -0.045, -0.08), rot=(90, 0, 0))
+    for zz in (-0.3, -0.4, -0.5):
+        box(c, tag, paper(), (0.28, 0.012, 0.014), loc=(0, -0.045, zz), bevel=0)
+
+
+def build_level_tutor(c, p):
+    """The greeting: a paper speech bubble with its ink hello lines, the lime hand waving above it."""
+    z = _level_token(c, p)
+    g, wrist, top = _greeting(c, p, s=0.74, z0=z)
+    wrist.rotation_euler = (0, math.radians(-14), 0)          # mid-wave
+    wrist.location.x -= 0.06
+
+
+def build_level_test(c, p):
+    """Three stepping posts rising, a lime marble waiting on the first."""
+    z = _level_token(c, p)
+    s = _empty(c, p, "steps", loc=(0, 0, z), rot=(0, 0, AZIMUTH))
+    for i, h in enumerate((0.3, 0.6, 0.9)):
+        x, y = -0.46 + i * 0.46, 0.08 * i
+        box(c, s, paper(), (0.34, 0.34, 0.06), loc=(x, y, h), bevel=0.012)
+        cyl(c, s, paper(), 0.045, h - 0.03, loc=(x, y, (h - 0.03) / 2), verts=12)
+        if i == 0:
+            ball(c, s, accent(), 0.13, loc=(x, y, h + 0.03 + 0.13))
+
+
+def build_level_ready(c, p):
+    """A small paper summit, the lime flag on top."""
+    z = _level_token(c, p)
+    top = _mound(c, p, r=0.6, h=0.82, loc=(0.05, 0.08, z - 0.02))
+    fl = _empty(c, p, "flag", loc=(top[0], top[1], top[2] - 0.04))
+    cloth = _flag(c, fl, accent(), pole=0.52, r=0.02, size=0.4)
+    fl.rotation_euler = (0, 0, math.radians(AZIMUTH))                      # the cloth flies across the frame
+
+
+# Stills, all in one shared frame box: slot -> (builder, size, elevation, margin, line weight)
+LEVELS = {
+    "onboard-level-welcome": (build_level_welcome, (320, 320), 24, 0.04, 1.6),
+    "onboard-level-name": (build_level_name, (320, 320), 24, 0.04, 1.6),
+    "onboard-level-tutor": (build_level_tutor, (320, 320), 24, 0.04, 1.6),
+    "onboard-level-test": (build_level_test, (320, 320), 24, 0.04, 1.6),
+    "onboard-level-ready": (build_level_ready, (320, 320), 24, 0.04, 1.6),
+}
+
+
 # Pop-ups and confirmations, rendered as layers (into public/student/moments): slot -> (builder, size, elevation, margin)
 POPUPS = {
     "profile-start": (build_profile_start, (512, 512), 30, 0.08),
@@ -2138,6 +2462,10 @@ ANIMATED = {
     "link-failed": (build_link_failed, (420, 336), 30, 0.08, 1.3, 22),
     "device-paired": (build_device_paired, (360, 360), 20, 0.08, 1.3, 22),
     "device-empty": (build_device_empty, (360, 360), 26, 0.08, 1.3, 20),
+    "onboard-gate": (build_onboard_gate, (360, 360), 24, 0.08, 1.3, 22),
+    "onboard-voice": (build_onboard_voice, (360, 360), 12, 0.08, 1.3, 20),
+    "onboard-summit": (build_onboard_summit, (360, 360), 16, 0.08, 1.3, 22),
+    "onboard-greet": (build_onboard_greet, (360, 360), 14, 0.08, 1.3, 22),
 }
 # Subject hover moves, rendered as frame grids (into public/student/subjects): slot -> (builder, frame size,
 # elevation, margin, line weight, frames, grid columns). The still is the first frame: the card at rest.
@@ -2149,12 +2477,16 @@ SUBJECT_MOVES = {
     "maths-move": (build_maths_c, (704, 704), 18, 0.04, 0.85, 36, 6),
     "science-move": (build_science_a, (704, 704), 18, 0.04, 0.85, 48, 8),
 }
-SETS = {"moments": "moments", "dashboard": "dashboard", "popups": "moments", "animated": "moments", "subjects": "subjects", "subject_moves": "subjects", "camp": "camp", "camp_moves": "camp"}     # set -> folder under public/student
+SETS = {"levels": "moments", "moments": "moments", "dashboard": "dashboard", "popups": "moments", "animated": "moments", "subjects": "subjects", "subject_moves": "subjects", "camp": "camp", "camp_moves": "camp"}     # set -> folder under public/student
 
 FIT = 2.4
 
 
 def _points(coll):
+    bounds = [o.matrix_world.translation.copy() for o in coll.all_objects if o.name.startswith("bound")]
+    root = next((o for o in coll.all_objects if o.name.endswith("_root")), None)
+    if root is not None and root.get("bounds_only") and bounds:
+        return bounds                  # a shared frame box: the same scale and camera whatever the scene holds
     dg = bpy.context.evaluated_depsgraph_get()
     pts = []
     for o in coll.all_objects:
@@ -2443,6 +2775,7 @@ def main():
     jobs += [("dashboard", slot, *spec) for slot, spec in DASHBOARD.items()]
     jobs += [("popups", slot, fn, size, el, margin, 1.0) for slot, (fn, size, el, margin) in POPUPS.items()]
     jobs += [("animated", slot, fn, size, el, margin, weight) for slot, (fn, size, el, margin, weight, _n) in ANIMATED.items()]
+    jobs += [("levels", slot, *spec) for slot, spec in LEVELS.items()]
     # Subject dioramas render only when asked for by name (--only), so a full run does not re-render the candidates.
     jobs += [("subjects", slot, *spec) for slot, spec in SUBJECTS.items() if slot in ONLY]
     jobs += [("camp", slot, *spec) for slot, spec in CAMP.items() if slot in ONLY]

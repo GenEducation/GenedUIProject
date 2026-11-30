@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, LogOut, Menu, PlayCircle, UserRound } from "lucide-react";
+import { ArrowLeft, Lightbulb, LogOut, Menu, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useStudentStore, type StudentProfile as StudentProfileType } from "../store/useStudentStore";
 import { useSidebarStore } from "../store/useSidebarStore";
-import { useTutorialStore } from "@/features/tutorial/store/useTutorialStore";
+import { useOnboardingStore } from "@/features/onboarding/store/useOnboardingStore";
 import { getStudentDisplayName, titleCase } from "../utils/displayName";
 import { useDebouncedResize } from "@/hooks/useDebouncedResize";
 import { useChaptersCompleted } from "../hooks/useChaptersCompleted";
@@ -29,7 +29,8 @@ export function StudentProfile() {
   } = useStudentStore();
   const { sidebarOpen, setSidebarOpen, applyResponsive } = useSidebarStore();
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
-  const startTutorial = useTutorialStore((s) => s.startTutorial);
+  const resetHints = useOnboardingStore((s) => s.resetHints);
+  const [tipsReset, setTipsReset] = useState(false);
   const chapters = useChaptersCompleted(studentProfile?.user_id);
 
   useDebouncedResize(() => applyResponsive(window.innerWidth >= 1024));
@@ -153,7 +154,7 @@ export function StudentProfile() {
                   <CardHeading
                     icon={<UserRound size={24} strokeWidth={1.9} />}
                     title="Account"
-                    description="Watch the quick tour again, or sign out from Zoovi."
+                    description={tipsReset ? "Page tips are back: each page shows its tip again the next time you open it." : "Bring back the page tips, or sign out from Zoovi."}
                   />
                 </div>
                 {/* Side by side at every width: on a phone they share the row under the text instead of stacking. */}
@@ -161,11 +162,11 @@ export function StudentProfile() {
                   <Button
                     variant="secondary"
                     size="md"
-                    onClick={() => startTutorial()}
-                    leadingIcon={<PlayCircle size={16} />}
+                    onClick={() => { if (studentProfile?.user_id) resetHints(studentProfile.user_id); setTipsReset(true); }}
+                    leadingIcon={<Lightbulb size={16} />}
                     className="flex-1 whitespace-nowrap rounded-full px-5 sm:flex-none"
                   >
-                    Watch the quick tour
+                    Show page tips again
                   </Button>
                   <Button
                     variant="destructive"

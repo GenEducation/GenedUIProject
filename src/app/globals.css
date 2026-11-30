@@ -512,17 +512,15 @@ label:has(input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabl
 
 
 /* ── Placement form theme ────────────────────────────────────────────────
-   Deep Ocean + Citron, scoped to the placement (onboarding) surface only —
-   matching the vendored SVG asset pack's own palette (see
-   `public/placement/icons/`), rather than the app's default emerald/navy
-   brand, so these live on a class rather than :root. Light theme by
+   Brand green + citron, scoped to the placement (onboarding) surface, so
+   these live on a class rather than :root. Light theme by
    design — there is no dark variant.
 
    The --btn-* overrides retarget the shared Button component inside this
    scope, the same mechanism legacyBrandOverride.ts uses at the call site,
    but declared once here because every button in the flow wants it. */
 .placement-theme {
-  --pl-primary: #287624;          /* deep ocean — headings, selected state, CTA fill */
+  --pl-primary: #287624;          /* brand green — headings, selected state, CTA fill */
   --pl-primary-hover: #22661F;
   --pl-primary-active: #1B521A;
   --pl-accent: #A6CF08;           /* citron — progress fill, highlights, correct marks */
@@ -530,12 +528,12 @@ label:has(input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabl
   --pl-surface: #E8F0CC;          /* soft surface — rails, chips, answered ticks */
   --pl-card: #FFFFFF;
   --pl-ink: #1D6315;              /* body text */
-  --pl-ink-mid: rgb(18 45 48 / 0.66);
-  --pl-ink-faint: rgb(18 45 48 / 0.34);
-  --pl-border: rgb(7 94 99 / 0.14);
-  --pl-primary-soft: rgb(7 94 99 / 0.08);
-  --pl-primary-wash: rgb(7 94 99 / 0.14);
-  --pl-ring: rgb(7 94 99 / 0.32);
+  --pl-ink-mid: rgb(29 99 21 / 0.72);
+  --pl-ink-faint: rgb(29 99 21 / 0.38);
+  --pl-border: rgb(29 99 21 / 0.14);
+  --pl-primary-soft: rgb(40 118 36 / 0.08);
+  --pl-primary-wash: rgb(40 118 36 / 0.14);
+  --pl-ring: rgb(40 118 36 / 0.32);
   --pl-danger: #B42318;           /* unanswered questions: 6.5:1 on white */
   --pl-danger-soft: rgb(180 35 24 / 0.08);
 
@@ -554,7 +552,7 @@ label:has(input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabl
 }
 
 /* Secondary/outline/tertiary Buttons inside the flow read --primary for their
-   ink and border; without this they would sit emerald on a deep-ocean sheet. */
+   ink and border; without this they would take the page's button colours, not the sheet's. */
 .placement-theme :is(.pl-btn-quiet) {
   --btn-bg: transparent;
   --btn-bg-hover: var(--pl-primary-soft);
@@ -1147,3 +1145,8 @@ html[data-loader-resume] body::after {
 @keyframes dash-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .dash-rise { animation: dash-rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
 @media (prefers-reduced-motion: reduce) { .dash-rise { animation: none; } }
+
+/* Onboarding level map: the current level's island bobs gently. */
+@keyframes level-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+.level-bob { animation: level-bob 2.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .level-bob { animation: none; } }

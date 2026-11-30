@@ -132,9 +132,6 @@ export function RegisterForm() {
           plan: authResponse.plan,
           plan_expires_at: authResponse.plan_expires_at,
         });
-        // The quick tour plays once the student has named themselves and their tutor (CompleteProfileBanner),
-        // so it can call the tutor by the name they chose.
-        localStorage.setItem("gened_new_user", "true");
       }
 
       // A parent who arrived from their invitation link goes back to it (the confirmation screen); the

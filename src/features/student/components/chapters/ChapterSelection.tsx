@@ -133,14 +133,14 @@ export function ChapterSelection({ subject }: { subject: string }) {
               </div>
             ) : (
               <div className="space-y-9">
-                {books.map((book) => (
+                {books.map((book, bookIndex) => (
                   <section key={book} aria-label={books.length > 1 ? book : undefined}>
                     {books.length > 1 && (
                       <h3 className="citron-eyebrow m-0 mb-3.5 flex items-center gap-2 text-[13px] font-bold uppercase tracking-[0.12em] text-[var(--text-muted)]">
                         <BookOpen size={14} strokeWidth={2.2} aria-hidden /> {book}
                       </h3>
                     )}
-                    <div className={GRID}>
+                    <div className={GRID} data-hint={bookIndex === 0 ? "chapters" : undefined}>
                       {chapters
                         .filter((c) => c.book_title === book)
                         .map((chapter, i) => (

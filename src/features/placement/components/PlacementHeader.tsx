@@ -5,9 +5,8 @@ import { ClipboardList } from "lucide-react";
 /**
  * The icon + title + subtitle every placement screen (intro, in-progress,
  * complete) shares. Factored out rather than left duplicated once a third
- * screen needed it. The icon is lucide-sourced deliberately — it isn't part
- * of the vendored `public/placement/icons/` asset pack, which only covers
- * subject icons, illustrations, and metric/step glyphs.
+ * screen needed it. Its icon chip is the same one every placement icon uses
+ * (PlacementIcon).
  */
 export function PlacementHeader() {
   return (

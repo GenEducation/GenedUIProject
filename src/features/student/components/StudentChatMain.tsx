@@ -17,7 +17,6 @@ import { ChatMessageBubble } from "./ChatMessageBubble";
 import { KaraokeRenderer } from "./KaraokeRenderer";
 import { StudentChatInput } from "./StudentChatInput";
 import { RateLimitPrompt } from "@/features/billing/components/RateLimitPrompt";
-import { useTutorialStore } from "@/features/tutorial/store/useTutorialStore";
 import { useSessionHeartbeat } from "@/hooks/useSessionHeartbeat";
 import { STRINGS } from "../constants/strings";
 import { getSubjectConfig } from "@/constants/subjectConfig";
@@ -374,8 +373,6 @@ export function StudentChatMain({
   );
 
   const isNewChat = messages.length === 0 && !isHistoryLoading;
-
-  useTutorialStore();
 
   const chapterPct = typeof activeChat.chapter_completion_percentage === "number"
     ? Math.round(activeChat.chapter_completion_percentage)

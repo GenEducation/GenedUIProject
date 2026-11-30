@@ -1,8 +1,9 @@
 "use client";
 
 import { Button } from "@/components/ui/Button";
+import { ArrowRight, type LucideIcon } from "lucide-react";
+import { PLACEMENT_GLYPHS, PlacementIcon } from "./PlacementIcon";
 import { PlacementHeader } from "./PlacementHeader";
-import { PlacementStepper } from "./PlacementStepper";
 import { MomentArt } from "@/components/shared/MomentArt";
 import { PLACEMENT_COMPLETE_ART } from "@/features/student/theme/momentArt";
 
@@ -56,10 +57,7 @@ export function PlacementCompleteView({
 
   return (
     <div className="px-6 sm:px-10 py-7 flex flex-col h-full">
-      <div className="space-y-4">
-        <PlacementHeader />
-        <PlacementStepper currentStep={3} />
-      </div>
+      <PlacementHeader />
 
       <div className="flex-1 flex flex-col items-center justify-center text-center py-6">
         {/* The marble come to rest on its own step: we found your level. */}
@@ -77,10 +75,10 @@ export function PlacementCompleteView({
         </p>
 
         <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 w-full max-w-[560px]">
-          <Metric icon="subjects-icon" label="Subjects" value={String(subjectCount)} caption="assessed" />
-          <Metric icon="questions-icon" label="Total Questions" value={String(totalItems)} />
-          <Metric icon="time-icon" label="Time Taken" value={elapsed ?? "—"} />
-          <Metric icon="status-icon" label="Status" value="Completed" caption={completedOn ? `on ${completedOn}` : undefined} />
+          <Metric icon={PLACEMENT_GLYPHS.subjects} label="Subjects" value={String(subjectCount)} caption="assessed" />
+          <Metric icon={PLACEMENT_GLYPHS.questions} label="Total Questions" value={String(totalItems)} />
+          <Metric icon={PLACEMENT_GLYPHS.time} label="Time Taken" value={elapsed ?? "—"} />
+          <Metric icon={PLACEMENT_GLYPHS.status} label="Status" value="Completed" caption={completedOn ? `on ${completedOn}` : undefined} />
         </div>
       </div>
 
@@ -92,8 +90,7 @@ export function PlacementCompleteView({
             fullWidth
             onClick={onContinue}
             trailingIcon={
-              // eslint-disable-next-line @next/next/no-img-element -- a small vendored decorative SVG, not a page asset next/image needs to optimize.
-              <img src="/placement/icons/arrow-right.png" alt="" className="w-4 h-4" />
+              <ArrowRight size={18} strokeWidth={2.4} />
             }
           >
             Start Learning
@@ -119,7 +116,7 @@ function Metric({
   value,
   caption,
 }: {
-  icon: string;
+  icon: LucideIcon;
   label: string;
   value: string;
   caption?: string;
@@ -129,8 +126,7 @@ function Metric({
       className="rounded-xl p-3 text-left"
       style={{ background: "var(--pl-surface)" }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element -- a small vendored decorative SVG, not a page asset next/image needs to optimize. */}
-      <img src={`/placement/icons/${icon}.png`} alt="" className="w-7 h-7 mb-2" />
+      <PlacementIcon icon={icon} size={30} className="mb-2 bg-white" />
       <p className="m-0 text-[11px] font-bold uppercase tracking-wide" style={{ color: "var(--pl-ink-faint)" }}>
         {label}
       </p>
