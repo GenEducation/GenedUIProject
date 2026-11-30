@@ -42,7 +42,8 @@ export async function runParents() {
   const area = (poly) => poly.reduce((acc, [x, y], i) => { const [x2, y2] = poly[(i + 1) % poly.length]; return acc + x * y2 - x2 * y; }, 0);
   const wind = (poly) => (area(poly) < 0 ? poly.reverse() : poly);
   const pathOf = (poly) => 'M' + poly.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L') + 'Z';
-  const disc = ([cx, cy], r) => Array.from({ length: 16 }, (_, i) => [cx + r * Math.cos(i / 16 * 2 * Math.PI), cy + r * Math.sin(i / 16 * 2 * Math.PI)]);
+  // the stroke's round ends: 10 points is round enough at highlighter size, and keeps the clip path short
+  const disc = ([cx, cy], r) => Array.from({ length: 10 }, (_, i) => [cx + r * Math.cos(i / 10 * 2 * Math.PI), cy + r * Math.sin(i / 10 * 2 * Math.PI)]);
   // the stroke between two lengths along the path, as one clip-path
   function strokeBetween(from, to, half) {
     const polys = [];
@@ -56,13 +57,20 @@ export async function runParents() {
     }
     return polys.length ? `path('${polys.map(pathOf).join(' ')}')` : "path('M0 0Z')";
   }
+  // Rebuilt only when the stroke has moved a visible step (1/600 of its length), and written only when it changed:
+  // each write repaints the whole section.
+  let lastStep = -1, lastOurs = '', lastHl = '';
+  const clip = (el, v, prev) => { if (v !== prev) el.style.clipPath = v; return v; };
   function scribble(p) {
     if (!SEG.length) layoutScribble();
-    if (p <= 0) { ours.style.clipPath = hl.style.clipPath = "path('M0 0Z')"; return; }
-    if (p >= 1) { ours.style.clipPath = 'none'; hl.style.clipPath = "path('M0 0Z')"; return; }
-    const upto = LEN * p;
-    ours.style.clipPath = strokeBetween(0, upto, HALF);
-    hl.style.clipPath = strokeBetween(Math.max(0, upto - TRAIL), upto, HALF * 1.02);
+    const stepNo = p <= 0 ? -1 : p >= 1 ? 601 : Math.round(p * 600);
+    if (stepNo === lastStep) return;
+    lastStep = stepNo;
+    if (p <= 0) { lastOurs = clip(ours, "path('M0 0Z')", lastOurs); lastHl = clip(hl, "path('M0 0Z')", lastHl); return; }
+    if (p >= 1) { lastOurs = clip(ours, 'none', lastOurs); lastHl = clip(hl, "path('M0 0Z')", lastHl); return; }
+    const upto = LEN * (stepNo / 600);
+    lastOurs = clip(ours, strokeBetween(0, upto, HALF), lastOurs);
+    lastHl = clip(hl, strokeBetween(Math.max(0, upto - TRAIL), upto, HALF * 1.02), lastHl);
   }
 
   /* ---------- the journey stage ---------- */
@@ -129,12 +137,12 @@ export async function runParents() {
     if (shown !== f) { shown = f; stage.show(f); }
     if (k !== lastF) { lastF = k; qs.forEach((li, j) => li.classList.toggle('on', j === k)); }
   });
-  const storyST = ScrollTrigger.create({ trigger: '#story', start: 'top top', end: 'bottom bottom', scrub: 0.6, animation: tl });
+  const storyST = ScrollTrigger.create({ trigger: '#story', start: 'top top', end: 'bottom bottom', scrub: true, animation: tl });
 
   // the reveal: the plain card and its text settle in and hold; the highlighter sweeps the whole section over to the
   // Parent Dashboard (text and tablet together), then it holds
   const rv = { p: 0 };
-  const revealTl = gsap.timeline({ scrollTrigger: { trigger: '#reveal', start: 'top top', end: 'bottom bottom', scrub: 0.5, invalidateOnRefresh: true } });
+  const revealTl = gsap.timeline({ scrollTrigger: { trigger: '#reveal', start: 'top top', end: 'bottom bottom', scrub: true, invalidateOnRefresh: true } });
   revealTl
     .fromTo('.rv-before .rv-text', { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: .06 }, 0)
     .fromTo('.rv-before .rv-card', { autoAlpha: 0, y: 40, rotate: -2 }, { autoAlpha: 1, y: 0, rotate: 0, duration: .08 }, 0)
@@ -154,7 +162,7 @@ export async function runParents() {
     ],
   }));
 
-  const resetScribble = () => { SEG = []; };
+  const resetScribble = () => { SEG = []; lastStep = -2; lastOurs = lastHl = ''; };
   ScrollTrigger.addEventListener('refreshInit', resetScribble);
   life.undo.push(() => ScrollTrigger.removeEventListener('refreshInit', resetScribble));
   ScrollTrigger.refresh();

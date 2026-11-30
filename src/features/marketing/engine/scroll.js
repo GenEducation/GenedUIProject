@@ -36,9 +36,20 @@ export function htmlState() {
   return () => html.classList.remove('rm', 'speech-mode');
 }
 
+/** Pause the tablet screens' looping CSS animations while they're off screen (they run forever otherwise). */
+function pauseOffscreenLoops() {
+  if (typeof IntersectionObserver !== 'function') return () => {};
+  const io = new IntersectionObserver((es) => es.forEach((e) => e.target.toggleAttribute('data-off', !e.isIntersecting)), { rootMargin: '100px' });
+  document.querySelectorAll('.zv-site .tab-screen').forEach((el) => { el.setAttribute('data-off', ''); io.observe(el); });
+  return () => io.disconnect();
+}
+
 export function initScroll() {
-  if (reduced) return { gsap, ScrollTrigger, lenis: null, destroy: killScroll };
-  const lenis = new Lenis({ lerp: 0.1, smoothWheel: true });
+  const unpause = pauseOffscreenLoops();
+  if (reduced) return { gsap, ScrollTrigger, lenis: null, destroy: () => { unpause(); killScroll(); } };
+  // lerp .14: a touch snappier than Lenis' default; the stories follow this position directly (scrub: true), so there is
+  // one smoothing, not two, and the animations turn the moment the scroll does
+  const lenis = new Lenis({ lerp: 0.14, smoothWheel: true });
   lenis.on('scroll', ScrollTrigger.update);
   const raf = (t) => lenis.raf(t * 1000);
   gsap.ticker.add(raf);
@@ -46,7 +57,7 @@ export function initScroll() {
   // A reload mid-page should land on the right beat.
   const refresh = () => ScrollTrigger.refresh();
   addEventListener('load', refresh);
-  const destroy = () => { removeEventListener('load', refresh); gsap.ticker.remove(raf); gsap.ticker.lagSmoothing(500, 33); lenis.destroy(); killScroll(); };
+  const destroy = () => { unpause(); removeEventListener('load', refresh); gsap.ticker.remove(raf); gsap.ticker.lagSmoothing(500, 33); lenis.destroy(); killScroll(); };
   return { gsap, ScrollTrigger, lenis, destroy };
 }
 
@@ -61,10 +72,11 @@ export function killScroll() {
 export function growOnScroll(root = document) {
   const el = root.querySelector('.grow');
   if (!el || reduced) return;
-  // plays on a clock once the heading is well in view (not tied to scroll speed), and resets when you scroll back above it
+  // plays on a clock once the heading is well in view (not tied to scroll speed), once: scrolling back above it leaves
+  // it grown rather than resetting it to replay
   const p = { v: 0 };
-  const draw = (to, d) => gsap.to(p, { v: to, duration: d, ease: to ? 'power1.inOut' : 'none', overwrite: true, onUpdate: () => el.style.setProperty('--p', p.v.toFixed(3)) });
-  ScrollTrigger.create({ trigger: el, start: 'top 75%', onEnter: () => draw(1, 2.6), onLeaveBack: () => draw(0, .2) });
+  const draw = () => gsap.to(p, { v: 1, duration: 2.6, ease: 'power1.inOut', overwrite: true, onUpdate: () => el.style.setProperty('--p', p.v.toFixed(3)) });
+  ScrollTrigger.create({ trigger: el, start: 'top 75%', once: true, onEnter: draw });
 }
 
 /** Educators: the point nearest the middle of the screen is active and its iPad screen shows; points are also clickable. */

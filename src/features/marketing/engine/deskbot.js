@@ -221,7 +221,10 @@ export async function createStage(canvas, opts = {}) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const mobile = matchMedia('(max-width: 700px)').matches;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
+  // 1.5x is sharp for a soft, shaded device and draws ~44% fewer pixels than 2x on high-density screens
+  renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.25 : 1.5));
+  // the shadow only changes when the device moves: it is redrawn then, not every frame (see loop)
+  renderer.shadowMap.autoUpdate = false;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, .05, 400);
@@ -287,15 +290,27 @@ export async function createStage(canvas, opts = {}) {
   let visible = true, last = performance.now(), raf = 0;
   const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { threshold: 0 });
   io.observe(canvas);
+  // Draw only what changed: the face animates at 30fps (its blinks and glances don't need 60), and the scene is
+  // re-rendered when the face has a new frame or the device has moved (pose, colour, size); a still device on a
+  // still page costs nothing. The shadow map is redrawn only when the device moves.
+  let faceClock = 0, lastSig = '', lastOpacity = null;
   function loop(now) {
     raf = requestAnimationFrame(loop);
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     if (!visible) return;
-    screen.update(dt); faceTex.needsUpdate = true;
+    faceClock += dt;
+    let faceNew = false;
+    if (faceClock >= 1 / 30) { screen.update(faceClock); faceClock = 0; faceTex.needsUpdate = true; faceNew = true; }
     if (bodyMat && bodyTarget) bodyMat.color.lerp(bodyTarget, 1 - Math.exp(-dt * 3.5));
     if (keyframes) interp(stage.t);
+    const sig = `${pose.rotX.toFixed(4)},${pose.rotY.toFixed(4)},${pose.dist.toFixed(4)},${pose.shiftX.toFixed(4)},${pose.shiftY.toFixed(4)},`
+      + `${pose.scale.toFixed(4)},${pose.lift.toFixed(4)},${bodyMat ? bodyMat.color.getHex() : 0},${renderer.domElement.width}x${renderer.domElement.height}`;
+    const moved = sig !== lastSig;
+    if (pose.opacity !== lastOpacity) { canvas.style.opacity = pose.opacity; lastOpacity = pose.opacity; }
+    if (!moved && !faceNew) return;
+    lastSig = sig;
     apply();
-    canvas.style.opacity = pose.opacity;
+    if (moved) renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
   }
   raf = requestAnimationFrame(loop);
@@ -314,7 +329,7 @@ export async function createStage(canvas, opts = {}) {
     /** Show a story screen ('ask' | 'understand' | 'practise' | 'explore') or a face state ('idle', 'happy'…). */
     show: (key) => screen.show(key),
     /** Ease the device's shell to a colour (a CSS colour string). */
-    bodyColor(c) { if (bodyMat) bodyTarget = new THREE.Color(c); },
+    bodyColor(c) { if (bodyMat) (bodyTarget ??= new THREE.Color()).set(c); },
     screen,
     setKeyframes(k) { keyframes = k ? k.slice().sort((x, y) => x.at - y.at) : null; },
     progress(t) { stage.t = t; },
@@ -410,21 +425,43 @@ export function flipTextOverDevice(stage, selector = '.beat') {
     return { el, twin };
   });
   const poly = (pts, ox, oy) => 'M' + pts.map(([x, y]) => `${(x - ox).toFixed(1)},${(y - oy).toFixed(1)}`).join('L') + 'Z';
+  // Is a beat showing? GSAP's autoAlpha writes opacity and visibility inline, so read those (no style recalculation);
+  // only before GSAP has touched a beat does it fall back to the stylesheet.
+  const showing = (el) => {
+    const st = el.style;
+    const op = st.opacity !== '' ? +st.opacity : +getComputedStyle(el).opacity;
+    const vis = st.visibility !== '' ? st.visibility !== 'hidden' : getComputedStyle(el).visibility !== 'hidden';
+    return vis && op >= .01;
+  };
+  const HIDE = 'inset(100%)';
+  const last = new Map();   // twin → the clip-path it has, so an unchanged frame writes nothing
+  const set = (twin, clip) => { if (last.get(twin) !== clip) { last.set(twin, clip); twin.style.clipPath = clip; } };
+  let raf = 0, on = false;
   function tick() {
-    if (stage.disposed) return;
-    requestAnimationFrame(tick);
-    let face = null;
-    for (const { el, twin } of pairs) {
-      const op = +getComputedStyle(el).opacity, vis = getComputedStyle(el).visibility !== 'hidden';
-      if (!vis || op < .01) { twin.style.clipPath = 'inset(100%)'; continue; }
-      face = face || stage.faceOutline();
-      if (!face) return;
-      const cr = canvas.getBoundingClientRect(), tr = twin.getBoundingClientRect();
+    raf = 0;
+    if (stage.disposed || !on) return;
+    raf = requestAnimationFrame(tick);
+    // read everything first, then write: one layout per frame at most, instead of one per beat
+    const live = pairs.filter(({ el }) => showing(el));
+    const face = live.length ? stage.faceOutline() : null;
+    const cr = face ? canvas.getBoundingClientRect() : null;
+    const clips = pairs.map(({ el, twin }) => {
+      if (!face || !live.some((p) => p.el === el)) return HIDE;
+      const tr = twin.getBoundingClientRect();
       const ox = tr.left - cr.left, oy = tr.top - cr.top;
-      twin.style.clipPath = `path(evenodd, "${poly(face.outer, ox, oy)} ${poly(face.inner, ox, oy)}")`;
-    }
+      return `path(evenodd, "${poly(face.outer, ox, oy)} ${poly(face.inner, ox, oy)}")`;
+    });
+    pairs.forEach(({ twin }, i) => set(twin, clips[i]));
   }
-  requestAnimationFrame(tick);
+  // only while the device is on screen: past the story (the page's tail) the loop sleeps
+  const io = new IntersectionObserver(([e]) => {
+    on = e.isIntersecting && !stage.disposed;
+    if (on && !raf) raf = requestAnimationFrame(tick);
+    if (!on) pairs.forEach(({ twin }) => set(twin, HIDE));
+  });
+  io.observe(canvas);
+  const dispose = stage.dispose.bind(stage);
+  stage.dispose = () => { on = false; io.disconnect(); if (raf) cancelAnimationFrame(raf); dispose(); };
 }
 
 /**
@@ -452,14 +489,21 @@ export function bodyColours(stage, caption) {
  * The shell colour at story time t. keys: [[t, token], ...] in time order; between two keys the colour
  * holds, then blends into the next over `blend` units just before it (smoothstep), so changes land on the beats.
  */
+// The token colours, read from the stylesheet once each (called on every scroll tick: reading computed styles there
+// forced a style recalculation per frame).
+const tokenColours = new Map();
+const tokenColour = (k) => {
+  let c = tokenColours.get(k);
+  if (!c) { c = new THREE.Color(getComputedStyle(tokenRoot()).getPropertyValue(`--${k}`).trim()); tokenColours.set(k, c); }
+  return c;
+};
+const shellMix = new THREE.Color();
 export function shellAt(keys, t, blend = .45) {
-  const css = getComputedStyle(tokenRoot());
-  const col = (k) => new THREE.Color(css.getPropertyValue(`--${k}`).trim());
   let i = 0; while (i < keys.length - 1 && t >= keys[i + 1][0]) i++;
-  const cur = col(keys[i][1]);
+  shellMix.copy(tokenColour(keys[i][1]));
   const next = keys[i + 1];
-  if (next && t > next[0] - blend) { let u = (t - (next[0] - blend)) / blend; u = u * u * (3 - 2 * u); cur.lerp(col(next[1]), u); }
-  return '#' + cur.getHexString();
+  if (next && t > next[0] - blend) { let u = (t - (next[0] - blend)) / blend; u = u * u * (3 - 2 * u); shellMix.lerp(tokenColour(next[1]), u); }
+  return '#' + shellMix.getHexString();
 }
 
 export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;

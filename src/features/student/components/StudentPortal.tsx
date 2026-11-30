@@ -1,17 +1,15 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { StudentChatView } from "./StudentChatView";
 import { StudentHome } from "./StudentHome";
 import { StudentProfile } from "./StudentProfile";
 import { AssessmentsPage } from "@/features/student/components/AssessmentsPage";
-import dynamic from "next/dynamic";
-
 
 /**
  * StudentPortal renders the correct sub-view based on the current URL path.
- * The default view is the Chat Hub, with dedicated routes for Profile and Analytics.
+ * The default view is the dashboard (StudentHome); Profile, Practice and Chat have their own paths.
  */
 export function StudentPortal() {
   const pathname = usePathname();
@@ -30,6 +28,7 @@ export function StudentPortal() {
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -20 }}
+            className="h-full"
           >
             <StudentProfile />
           </motion.div>

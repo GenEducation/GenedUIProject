@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { useHydrated } from "@/hooks/useHydrated";
 import { safeRedirect, withRedirect } from "@/features/auth/usePostAuthRedirect";
 import { EDUCATOR_INVITE_HREF, INVITE_HREF, ROUTES, SKIP_INTRO_KEY, type SitePage } from "../routes";
@@ -16,8 +16,9 @@ function Arrow() {
 /**
  * The marketing pages' top nav (navBar() in the prototypes' content.js): logo, Home, For Parents, For Educators,
  * About, FAQs, Log in, Get an Invite. The logo goes home through the Zoovi loader; the Home link goes straight to the hero.
- * It picks up a paper ground once the page scrolls. Its classes are set by hand, never by React, because the
- * Home story hides it (.hidden) until the opening loader has played.
+ * It looks the same at every scroll position (a full-width bar on a solid paper ground: no change as the page
+ * scrolls, so nothing re-lays-out or re-blurs while the scroll stories run). Its classes are set by hand, never by
+ * React, because the Home story hides it (.hidden) until the opening loader has played.
  *
  * Links are plain anchors on purpose: each marketing page runs its own scroll and WebGL engines, and a full page
  * load between them (and out to the app) starts every page clean.
@@ -29,15 +30,6 @@ export function NavBar({ current }: { current: SitePage }) {
   // say); Log in carries it on. Read after hydration only, so server and first client render agree.
   const authRedirect = hydrated ? safeRedirect(new URLSearchParams(window.location.search).get("redirect")) : null;
   const loginHref = withRedirect("/login", authRedirect);
-
-  useEffect(() => {
-    const nav = ref.current;
-    if (!nav) return;
-    const on = () => nav.classList.toggle("scrolled", window.scrollY > 8);
-    on();
-    window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
-  }, []);
 
   const here = (page: SitePage) => (current === page ? ({ "aria-current": "page" } as const) : {});
   const skipIntro = () => {

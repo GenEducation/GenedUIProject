@@ -76,7 +76,7 @@ export function runEducators() {
   const phTl = gsap.timeline({ paused: true, onUpdate: () => turn(PH.f) });
   phTl.to({}, { duration: .5 });
   for (let k = 1; k < STEPS; k++) phTl.to(PH, { f: k, duration: 1, ease: 'power2.inOut' }).to({}, { duration: .6 });
-  const phST = ScrollTrigger.create({ trigger: '#philosophy', start: 'top top', end: 'bottom bottom', scrub: .4, animation: phTl });
+  const phST = ScrollTrigger.create({ trigger: '#philosophy', start: 'top top', end: 'bottom bottom', scrub: true, animation: phTl });
   // stops: the closed folder, each open spread in the middle of its hold (flip k ends at .5 + (k - 1) * 1.6 + 1, then
   // holds .6), and the section's end
   const PH_STOPS = [0, ...Array.from({ length: STEPS - 1 }, (_, k) => .5 + k * 1.6 + 1 + .3), phTl.duration()];
@@ -124,7 +124,7 @@ export function runEducators() {
   tl.set({}, {}, 9.6);
   // a step back from the start rewinds the portal too
   tl.call(() => setTeacherPanel(tabRoot, 0), [], 4.5);
-  const labST = ScrollTrigger.create({ trigger: '#at-work', start: 'top top', end: 'bottom bottom', scrub: .6, animation: tl });
+  const labST = ScrollTrigger.create({ trigger: '#at-work', start: 'top top', end: 'bottom bottom', scrub: true, animation: tl });
   life.undo.push(snapToStops(labST, tl, lenis, LAB_STOPS));
   // ↓ / the down button: the hero, the folder's spreads, the lab's beats (the same stops the scroll snaps to), then the
   // sections below.
@@ -170,7 +170,19 @@ function snapToStops(st, tl, lenis, stops) {
     release = setTimeout(done, 1400);
     lenis.scrollTo(yAt(to), { duration: .9, easing: (x) => 1 - (1 - x) ** 3, onComplete: done });
   };
-  const onScroll = () => { if (snapping) return; clearTimeout(timer); timer = setTimeout(settle, 160); };
+  // wait for the scroll to really rest (trackpad momentum pauses briefly), and give way the moment the visitor scrolls
+  // again, either way: a glide in progress never holds their input back
+  const onScroll = () => { if (snapping) return; clearTimeout(timer); timer = setTimeout(settle, 300); };
+  const takeOver = () => {
+    clearTimeout(timer);
+    if (!snapping) return;
+    snapping = false; clearTimeout(release); settled = scrollY;   // Lenis itself drops the glide for the new input
+  };
   lenis.on('scroll', onScroll);
-  return () => { lenis.off?.('scroll', onScroll); clearTimeout(timer); clearTimeout(release); };
+  addEventListener('wheel', takeOver, { passive: true });
+  addEventListener('touchstart', takeOver, { passive: true });
+  return () => {
+    lenis.off?.('scroll', onScroll); clearTimeout(timer); clearTimeout(release);
+    removeEventListener('wheel', takeOver); removeEventListener('touchstart', takeOver);
+  };
 }

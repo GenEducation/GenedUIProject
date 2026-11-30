@@ -65,8 +65,9 @@
   .zv-site:where([data-page="parents"]) .rv-after .tab::after { display: none; }
   .zv-site:where([data-page="parents"]) .rv-shadow { position: absolute; left: 6%; right: 6%; bottom: -3%; height: 6%; border-radius: 50%; z-index: -1;
     background: radial-gradient(closest-side, color-mix(in srgb, var(--ink) 28%, transparent), transparent); }
-  /* the highlighter itself: a translucent yellow wash at the head of the stroke, fading out behind it */
-  .zv-site:where([data-page="parents"]) .rv-hl { position: absolute; inset: 0; z-index: 4; pointer-events: none; background: color-mix(in srgb, var(--yellow) 62%, transparent); mix-blend-mode: multiply; clip-path: path('M0 0Z'); }
+  /* the highlighter itself: a translucent yellow wash at the head of the stroke, fading out behind it (a plain
+     translucent fill, not mix-blend-mode: a blend made the browser re-composite the whole section on every frame) */
+  .zv-site:where([data-page="parents"]) .rv-hl { position: absolute; inset: 0; z-index: 4; pointer-events: none; background: color-mix(in srgb, var(--yellow) 48%, transparent); clip-path: path('M0 0Z'); }
 
   @media (max-width: 1100px) and (min-width: 701px) {
     .zv-site:where([data-page="parents"]) .orbit li { --rx: 30vw; --gap: min(19vh, 156px); width: 280px; }

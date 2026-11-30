@@ -41,11 +41,12 @@ export async function runAbout() {
   } else {
     drawPaths(0);
     const draw = { p: 0 };
-    gsap.to(draw, { p: 1, ease: 'none', onUpdate: () => drawPaths(draw.p), scrollTrigger: { trigger: '.ab-prob-grid', start: 'top 65%', end: 'bottom 70%', scrub: .6 } });
+    gsap.to(draw, { p: 1, ease: 'none', onUpdate: () => drawPaths(draw.p), scrollTrigger: { trigger: '.ab-prob-grid', start: 'top 65%', end: 'bottom 70%', scrub: true } });
     if (quote && note) {
       gsap.set(quote, { '--sweep': '0%' });
       gsap.set(note, { '--w': 0 });
-      gsap.timeline({ scrollTrigger: { trigger: '.ab-quote', start: 'top 72%', toggleActions: 'play none none reverse' } })
+      // plays once: scrolling back above it no longer un-draws the highlight and the note (to draw them again later)
+      gsap.timeline({ scrollTrigger: { trigger: '.ab-quote', start: 'top 72%', once: true } })
         .to(quote, { '--sweep': '100%', duration: .9, ease: 'power2.inOut' })
         .to(note, { '--w': 1, duration: 1.3, ease: 'power1.inOut' }, '-=.2');
     }

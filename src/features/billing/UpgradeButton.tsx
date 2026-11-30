@@ -10,6 +10,8 @@ interface UpgradeButtonProps {
   userEmail?: string;
   billingCycle?: "monthly" | "annual";
   onSuccess?: (expiresAt: string) => void;
+  /** Shown to the student when payment can't start or fails; defaults to a browser alert. */
+  onError?: (message: string) => void;
   className?: string;
   children?: React.ReactNode;
 }
@@ -20,6 +22,7 @@ export const UpgradeButton: React.FC<UpgradeButtonProps> = ({
   userEmail,
   billingCycle = "monthly",
   onSuccess,
+  onError,
   className = "",
   children,
 }) => {
@@ -32,7 +35,7 @@ export const UpgradeButton: React.FC<UpgradeButtonProps> = ({
       userEmail,
       billingCycle,
       onSuccess,
-      onError: (err) => alert(err),
+      onError: (err) => (onError ? onError(String(err)) : alert(err)),
     });
   };
 

@@ -18,9 +18,6 @@ export const STUDY_OBJECTS: readonly StudyObject[] = [
   obj("ruler", "measuring"),
   obj("atom", "exploring"),
   obj("globe", "travelling"),
-  obj("flask", "experimenting"),
-  obj("bulb", "imagining"),
-  obj("abacus", "counting"),
 ];
 
 /** Shown once loading completes. */

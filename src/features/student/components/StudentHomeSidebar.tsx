@@ -1,9 +1,10 @@
 "use client";
 
 import { FEATURES } from "@/constants/features";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useStudentStore } from "../store/useStudentStore";
+import { AUTO_OPEN_MIN, useIsMobile } from "../store/useSidebarStore";
 import { getStudentDisplayName, titleCase } from "../utils/displayName";
 import { STUDENT_COLORS } from "../theme/colors";
 import { STRINGS } from "../constants/strings";
@@ -28,7 +29,6 @@ const C = {
   sidebarActiveBg: STUDENT_COLORS.sidebarLightActiveBg,
   sidebarBorder: STUDENT_COLORS.sidebarLightBorder,
   sidebarHover: STUDENT_COLORS.sidebarLightHover,
-  sidebarName: STUDENT_COLORS.sidebarLightName,
 };
 
 /**
@@ -48,19 +48,15 @@ function NavIcon({ icon: Icon, active }: { icon: LucideIcon; active: boolean }) 
 }
 
 /* ═══ NAV ITEM ═══ */
-function NavItem({
-  icon,
-  label,
-  active,
-  onClick,
-}: {
+const NavItem = React.forwardRef<HTMLButtonElement, {
   icon: LucideIcon;
   label: string;
   active: boolean;
   onClick: () => void;
-}) {
+}>(function NavItem({ icon, label, active, onClick }, ref) {
   return (
     <button
+      ref={ref}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className="w-full flex items-center gap-3 rounded-2xl border-none cursor-pointer transition-all text-left"
@@ -91,7 +87,7 @@ function NavItem({
       )}
     </button>
   );
-}
+});
 
 interface StudentHomeSidebarProps {
   isOpen: boolean;
@@ -126,25 +122,37 @@ export const StudentHomeSidebar = React.memo(function StudentHomeSidebar({
 
   const activeNav = getActiveNav();
 
-  const [isMobile, setIsMobile] = useState(false);
+  const isMobile = useIsMobile();
+  const [upgradeError, setUpgradeError] = useState<string | null>(null);
+  const firstNavRef = useRef<HTMLButtonElement>(null);
+
+  // The phone drawer: Escape closes it, and focus moves into it when it opens. (onClose through a ref: callers pass
+  // a fresh arrow each render, which would otherwise re-run this and pull focus back on every render.)
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
   useEffect(() => {
-    const handle = () => setIsMobile(window.innerWidth < 768);
-    handle();
-    window.addEventListener("resize", handle);
-    return () => window.removeEventListener("resize", handle);
-  }, []);
+    if (!isMobile || !isOpen) return;
+    firstNavRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCloseRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isMobile, isOpen]);
 
   const navigate = (path: string) => {
-    if (path === "/student") {
-      window.location.href = path;
-    } else {
-      router.push(path);
-    }
-    if (window.innerWidth < 1024) onClose();
+    router.push(path);
+    if (window.innerWidth < AUTO_OPEN_MIN) onClose();
+  };
+
+  /** A payment that couldn't start: said in the upgrade card (opening the sidebar from the rail so it shows). */
+  const showUpgradeError = (message: string) => {
+    setUpgradeError(message || "Payment couldn't start. Try again in a moment.");
+    if (!isOpen) onOpen();
   };
 
   const sidebarW = isOpen ? 264 : RAIL_W;
-  const mobileWidth = Math.min(264, 300);
+  const mobileWidth = 264;
 
   const navItems = [
     { icon: HomeIcon,     label: STRINGS.nav.home,       key: "home",     path: "/student" },
@@ -158,6 +166,7 @@ export const StudentHomeSidebar = React.memo(function StudentHomeSidebar({
     <>
       {isMobile && isOpen && (
         <div
+          aria-hidden="true"
           className="fixed inset-0 z-30"
           style={{ background: "rgba(29,99,21,0.35)" }}
           onClick={onClose}
@@ -205,8 +214,9 @@ export const StudentHomeSidebar = React.memo(function StudentHomeSidebar({
 
           {/* Nav */}
           <nav className="flex flex-col gap-1">
-            {navItems.map((item) => (
+            {navItems.map((item, i) => (
               <NavItem
+                ref={i === 0 ? firstNavRef : undefined}
                 key={item.key}
                 icon={item.icon}
                 label={item.label}
@@ -218,7 +228,7 @@ export const StudentHomeSidebar = React.memo(function StudentHomeSidebar({
 
           {/* Upgrade — the sidebar's single call to action. Anchored at the
               bottom, where it is the only thing in the empty space, on a deep
-              ocean card so the citron button gets the strongest contrast we
+              green card so the citron button gets the strongest contrast we
               have. Student name/avatar are already in every page header, so
               they no longer repeat here. Hidden entirely for PRO. */}
           {!isPro && studentProfile?.user_id && (
@@ -226,8 +236,8 @@ export const StudentHomeSidebar = React.memo(function StudentHomeSidebar({
               className="mt-auto relative overflow-hidden rounded-2xl"
               style={{
                 padding: "16px 14px 14px",
-                background: `linear-gradient(160deg, ${STUDENT_COLORS.primary} 0%, #22661F 100%)`,
-                boxShadow: "0 12px 26px -16px rgb(7 94 99 / 0.7)",
+                background: `linear-gradient(160deg, ${STUDENT_COLORS.primary} 0%, ${STUDENT_COLORS.ink} 100%)`,
+                boxShadow: "0 12px 26px -16px rgb(29 99 21 / 0.7)",
               }}
             >
               <div
@@ -244,8 +254,14 @@ export const StudentHomeSidebar = React.memo(function StudentHomeSidebar({
                 userName={getStudentDisplayName(studentProfile)}
                 userEmail={studentProfile.email}
                 billingCycle="monthly"
+                onError={showUpgradeError}
                 className="relative w-full justify-center text-[13px] py-2.5 rounded-xl"
               />
+              {upgradeError && (
+                <p role="alert" className="relative mt-2 mb-0 text-[12px] leading-snug text-white">
+                  {upgradeError}
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -271,6 +287,8 @@ export const StudentHomeSidebar = React.memo(function StudentHomeSidebar({
                   key={item.key}
                   onClick={() => navigate(item.path)}
                   title={item.label}
+                  aria-label={item.label}
+                  aria-current={active ? "page" : undefined}
                   className="flex items-center justify-center rounded-xl border-none cursor-pointer transition-all"
                   style={{
                     width: 44,
@@ -299,6 +317,7 @@ export const StudentHomeSidebar = React.memo(function StudentHomeSidebar({
                 userName={getStudentDisplayName(studentProfile)}
                 userEmail={studentProfile.email}
                 billingCycle="monthly"
+                onError={showUpgradeError}
                 className="!w-11 !h-11 !px-0 !py-0 justify-center rounded-xl"
               >
                 <span className="sr-only">Upgrade to Pro</span>

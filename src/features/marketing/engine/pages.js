@@ -76,7 +76,7 @@ export const parentsHtml = () => {
   const { hero, concerns, dashboard, reportCard: before, dashboardAfter } = P_;
   return `
   <section class="ahero" aria-labelledby="hero-h">
-    <img class="ahero-img" src="/zoovi/parents/office.webp" alt="A parent's desk: the Zoovi Parent Portal open on the monitor, showing Aarav's learning score, study time, activity trend and subject overview." width="3000" height="1350">
+    <img class="ahero-img" src="/zoovi/parents/office.webp" srcset="/zoovi/parents/office-1200.webp 1200w, /zoovi/parents/office-2000.webp 2000w, /zoovi/parents/office.webp 3000w" sizes="(max-width: 700px) 100vw, 160vw" decoding="async" alt="A parent's desk: the Zoovi Parent Portal open on the monitor, showing Aarav's learning score, study time, activity trend and subject overview." width="3000" height="1350">
     <div class="ahero-text" id="hero-text">
       <h1 id="hero-h">${rich(hero.title)}</h1>
       ${more(hero.lede)}
@@ -123,7 +123,7 @@ export const educatorsHtml = () => {
   const dotsHtml = (cls) => `<div class="ph-dots ${cls}" role="group" aria-label="Philosophy steps">${Array.from({ length: PH_STEPS }, (_, s) => `<button type="button" data-s="${s}" class="${s ? '' : 'on'}" aria-label="${s ? esc(ph.points[s - 1].title) : 'The philosophy'}"></button>`).join('')}</div>`;
   return `
   <section class="ahero" aria-labelledby="hero-h">
-    <img class="ahero-img" src="/zoovi/educators/staffdesk.webp" alt="A teacher's desk: the Zoovi Teacher Portal open on a laptop showing a class report, a stack of exercise books, a register, a mug and the Zoovi device." width="3000" height="1350">
+    <img class="ahero-img" src="/zoovi/educators/staffdesk.webp" srcset="/zoovi/educators/staffdesk-1200.webp 1200w, /zoovi/educators/staffdesk-2000.webp 2000w, /zoovi/educators/staffdesk.webp 3000w" sizes="(max-width: 700px) 100vw, 160vw" decoding="async" alt="A teacher's desk: the Zoovi Teacher Portal open on a laptop showing a class report, a stack of exercise books, a register, a mug and the Zoovi device." width="3000" height="1350">
     <div class="ahero-text" id="hero-text">
       <p class="eyebrow">${esc(hero.eyebrow)}</p>
       <h1 id="hero-h">${rich(hero.title)}</h1>

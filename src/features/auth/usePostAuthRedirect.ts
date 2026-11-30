@@ -4,7 +4,7 @@ import { useLoaderStore } from "@/stores/useLoaderStore";
 // Overlay never hangs forever even if AuthGuard/navigation somehow never
 // resolves (e.g. an unexpected route with no AuthGuard to call stopLoading).
 // Covers navigation, the destination's image wait (capped at 7s) and the deck's
-// own full cycle + finale.
+// short sequence + finale.
 const HANDOFF_WATCHDOG_MS = 15000;
 
 /**
@@ -49,7 +49,7 @@ export function withRedirect(href: string, redirect: string | null = getRedirect
  * Hands the loader overlay off to the destination route: the loader
  * navigates under its own cover, keeps playing while the destination
  * compiles, fetches and loads its images, and leaves once AuthGuard calls
- * finishLoading() and the deck has played through.
+ * finishLoading() and the deck has shown its short minimum sequence.
  */
 export function completeAndRedirect(router: ReturnType<typeof useRouter>, path: string): void {
   // The watchdog covers the whole hand-off — celebration, navigation and the

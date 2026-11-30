@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
-import { StudyDeckLoader } from "../StudyDeckLoader";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { MAX_RENDER_COUNT, StudyDeckLoader } from "../StudyDeckLoader";
 import { STUDY_OBJECTS, COMPLETION_OBJECT } from "../studyObjects";
 
 const motionPref = vi.hoisted(() => ({ reduce: false }));
@@ -11,9 +11,10 @@ vi.mock("framer-motion", async (importOriginal) => ({
 
 afterEach(() => {
   motionPref.reduce = false;
+  vi.useRealTimers();
 });
 
-// Short deck for tests; the real one is a full cycle (~4.5s).
+// Short minimum for tests that focus on handoff rather than sequence length.
 const CYCLE = 300;
 
 describe("StudyDeckLoader handoff", () => {
@@ -29,14 +30,14 @@ describe("StudyDeckLoader handoff", () => {
     expect(onCelebrated).not.toHaveBeenCalled();
     await waitFor(() => expect(onCelebrated).toHaveBeenCalledTimes(1), { timeout: 1000 });
 
-    // Well past the deck's cycle: still up, because the destination hasn't
+    // Well past the short sequence: still up, because the destination hasn't
     // said it's ready.
     await new Promise((r) => setTimeout(r, CYCLE + 1500));
     expect(onFinished).not.toHaveBeenCalled();
     expect(screen.getByRole("status")).toHaveTextContent(/^Loading$/);
   });
 
-  it("finishes once the destination is ready and the deck has played through", async () => {
+  it("finishes once the destination is ready and the short sequence has shown", async () => {
     const onFinished = vi.fn();
     const { rerender } = render(
       <StudyDeckLoader isVisible isComplete isHandoff minCycleMs={CYCLE} onCelebrated={() => {}} onFinished={onFinished} />,
@@ -49,13 +50,22 @@ describe("StudyDeckLoader handoff", () => {
     await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(1), { timeout: 3000 });
   });
 
-  it("plays the full deck even when the destination is ready at once", async () => {
+  it("finishes after a short sequence when the destination is ready at once", async () => {
     const onFinished = vi.fn();
     render(<StudyDeckLoader isVisible isComplete minCycleMs={1500} onFinished={onFinished} />);
 
     await new Promise((r) => setTimeout(r, 1000));
     expect(screen.getByRole("status")).toHaveTextContent(/^Loading$/);
     await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(1), { timeout: 5000 });
+  });
+
+  it("stops swapping after five renders while a slow destination is still loading", () => {
+    vi.useFakeTimers();
+    render(<StudyDeckLoader isVisible isComplete={false} onFinished={() => {}} />);
+
+    act(() => vi.advanceTimersByTime(10_000));
+
+    expect(screen.getByTestId("study-deck-loader")).toHaveAttribute("data-shown-renders", String(MAX_RENDER_COUNT));
   });
 });
 

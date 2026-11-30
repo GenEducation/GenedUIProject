@@ -20,7 +20,10 @@ export async function createAboutHero(canvas, { url = URL_GLB, motion = true, fa
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const phone = matchMedia('(max-width: 700px)').matches;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.5 : 2));
+  // 1.5x is sharp for soft shaded letters and draws ~44% fewer pixels than 2x; the shadow is redrawn only when
+  // something moves (see frame)
+  renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.25 : 1.5));
+  renderer.shadowMap.autoUpdate = false;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(28, 1, .05, 100);
@@ -134,9 +137,10 @@ export async function createAboutHero(canvas, { url = URL_GLB, motion = true, fa
   camera.position.set(0, dist * .17, dist); camera.lookAt(0, -.02, 0);
   face.update(0); faceTex.needsUpdate = true;
   try { await renderer.compileAsync(scene, camera); } catch { /* compiled on the first render instead */ }
+  renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
 
-  let visible = true, last = performance.now(), raf = 0, landed = !motion;
+  let visible = true, last = performance.now(), raf = 0, landed = !motion, faceClock = 0, lastSig = '';
   const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { threshold: 0 });
   io.observe(canvas);
   function frame(now) {
@@ -153,9 +157,17 @@ export async function createAboutHero(canvas, { url = URL_GLB, motion = true, fa
     }
     tilt.rotation.y = -.22 + state.px * .28;
     tilt.rotation.x = .05 + state.py * .08;
+    // draw only what changed: the face at 30fps, the scene when the letters, tilt or framing move
+    faceClock += dt;
+    let faceNew = false;
+    if (faceClock >= 1 / 30) { face.update(faceClock); faceClock = 0; faceTex.needsUpdate = true; faceNew = true; }
+    const sig = `${state.intro.toFixed(4)},${state.part.toFixed(4)},${tilt.rotation.x.toFixed(4)},${tilt.rotation.y.toFixed(4)},${dist.toFixed(4)},${renderer.domElement.width}`;
+    const moved = sig !== lastSig;
+    if (!moved && !faceNew) return;
+    lastSig = sig;
     place();
     camera.position.set(0, dist * .17, dist); camera.lookAt(0, -.02, 0);
-    face.update(dt); faceTex.needsUpdate = true;
+    if (moved) renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
   }
   raf = requestAnimationFrame(frame);

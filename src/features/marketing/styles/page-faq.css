@@ -107,7 +107,7 @@
   /* the groups become a row of chips that stays under the nav */
   .zv-site:where([data-page="faq"]) .fq-nav {
     top: calc(var(--nav-space) - 6px); z-index: 4; margin: 0 calc(var(--gutter) * -1); padding: 8px var(--gutter);
-    background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(8px);
+    background: var(--paper);   /* solid, not blurred: a blur here repaints on every scroll frame */
   }
   .zv-site:where([data-page="faq"]) .fq-nav ul { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
   .zv-site:where([data-page="faq"]) .fq-nav ul::-webkit-scrollbar { display: none; }

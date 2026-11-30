@@ -134,6 +134,8 @@ export function loadSubjectCatalog(
         const message =
           error instanceof Error ? error.message : "Unable to load the subject catalogue.";
         useSubjectCatalog.getState().setError(message);
+        // Forget the failed request, so "Try again" asks the server again rather than replaying the failure.
+        catalogRequests.delete(cacheKey);
         throw error;
       });
     catalogRequests.set(cacheKey, catalogRequest);
