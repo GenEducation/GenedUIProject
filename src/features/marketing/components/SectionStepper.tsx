@@ -19,13 +19,11 @@ export function SectionStepper() {
     };
     const unsub = subscribeStepper(sync);
     const unbind = bindStepperKeys();
-    // the home intro unlocks without a scroll; check now and then until something else wakes us
-    const poll = setInterval(sync, 500);
+    // the home intro unlocks without a scroll: its engine calls notifyStepper() when it does
     sync();
     return () => {
       unsub();
       unbind();
-      clearInterval(poll);
     };
   }, []);
 

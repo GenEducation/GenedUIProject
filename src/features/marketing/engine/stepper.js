@@ -2,8 +2,10 @@
 // ↑ to the previous one. A "step" is a point where something is fully on screen: each beat of a pinned scroll story
 // (a time on its scrubbed timeline, mapped to the scroll position that shows it) and the top of each section below.
 //
-// Each page engine registers how to compute its steps (positions move on resize, so they are read on every press) and
-// the Lenis instance that owns the scroll. The down button (components/SectionStepper.tsx) subscribes to know whether
+// Each page engine registers how to compute its steps and the Lenis instance that owns the scroll. Positions move on
+// resize, so a press always reads them fresh; the down button's "is there a next step" check, which runs on every
+// scroll frame, uses a cached copy instead (reading every section's position each frame forced a layout per frame
+// while the scroll stories ran). The cache is dropped on resize, when the page's height changes, and after a second. The down button (components/SectionStepper.tsx) subscribes to know whether
 // there is a next step, and whether the page is ready to be stepped through yet (the home intro locks it).
 // No browser globals at module level: the button imports this file on the server too.
 
@@ -11,20 +13,36 @@ let current = null;          // { stops: () => number[], lenis, ready: () => boo
 const listeners = new Set();
 const TOL = 8;               // px: "already here"
 let gliding = null;          // the target of a step in flight, so repeated presses go on from it, not from scrollY
+let cache = null;            // { ys, at }: the steps, for the per-frame check
+const CACHE_MS = 1000;
 
 const notify = () => listeners.forEach((f) => f());
+const invalidate = () => { cache = null; };
+
+/** For an engine whose readiness changes without a scroll (the home intro unlocking): re-check now. */
+export function notifyStepper() {
+  invalidate();
+  notify();
+}
 
 /** A page engine hands over its steps. Returns the undo for its cleanup. */
 export function registerStepper({ stops, lenis = null, ready = () => true }) {
   const mine = { stops, lenis, ready };
   current = mine;
+  invalidate();
   const onScroll = () => notify();
+  const onResize = () => { invalidate(); notify(); };
   addEventListener('scroll', onScroll, { passive: true });
-  addEventListener('resize', onScroll);
+  addEventListener('resize', onResize);
+  // the page grows or shrinks (pins refreshed, an FAQ answer opened): the steps have moved
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null;
+  ro?.observe(document.body);
   notify();
   return () => {
     removeEventListener('scroll', onScroll);
-    removeEventListener('resize', onScroll);
+    removeEventListener('resize', onResize);
+    ro?.disconnect();
+    invalidate();
     if (current === mine) current = null;
     gliding = null;
     notify();
@@ -47,13 +65,20 @@ function positions() {
   return ys.filter((y, i) => i === 0 || y - ys[i - 1] > TOL * 2);
 }
 
+/** The steps for the per-frame check: cached, refreshed at most once a second (or when invalidated). */
+function cachedPositions() {
+  const now = performance.now();
+  if (!cache || now - cache.at > CACHE_MS) cache = { ys: positions(), at: now };
+  return cache.ys;
+}
+
 function from() {
   return gliding ?? scrollY;
 }
 
 export function stepperState() {
   if (!current || !current.ready()) return { ready: false, hasNext: false, hasPrev: false };
-  const ys = positions(), y = from();
+  const ys = cachedPositions(), y = from();
   return { ready: true, hasNext: ys.some((s) => s > y + TOL), hasPrev: ys.some((s) => s < y - TOL) };
 }
 
@@ -61,6 +86,7 @@ export function stepperState() {
 export function step(dir) {
   if (!current || !current.ready()) return false;
   const ys = positions(), y = from();
+  cache = { ys, at: performance.now() };
   const to = dir > 0 ? ys.find((s) => s > y + TOL) : [...ys].reverse().find((s) => s < y - TOL);
   if (to === undefined) return false;
   gliding = to;

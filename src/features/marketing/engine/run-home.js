@@ -3,7 +3,7 @@
 import { content as C } from './content.js';
 import { createStage, flipTextOverDevice, shellAt, tokenRoot } from './deskbot.js';
 import { initScroll, eduSteps, speechMode, reduced, bp, htmlState, killScroll } from './scroll.js';
-import { registerStepper, sectionStops, timelineStops } from './stepper.js';
+import { notifyStepper, registerStepper, sectionStops, timelineStops } from './stepper.js';
 
 export async function runHome() {
   const life = { dead: false, undo: [htmlState()] };
@@ -180,8 +180,9 @@ export async function runHome() {
     if (life.dead) return;
     nav?.classList.remove('hidden');
     lenis?.start();
-    storyST = ScrollTrigger.create({ trigger: '#story', start: 'top top', end: 'bottom bottom', scrub: 0.6, invalidateOnRefresh: true,
+    storyST = ScrollTrigger.create({ trigger: '#story', start: 'top top', end: 'bottom bottom', scrub: true, invalidateOnRefresh: true,
       animation: tl.tweenFromTo(LOADED, tl.duration(), { paused: true, ease: 'none', immediateRender: false }) });
+    notifyStepper();   // the story can be stepped through now (the down button shows)
   };
   if (skipIntro) {
     tl.time(LOADED);   // the logo has stepped back, the device is in place and the hero is up

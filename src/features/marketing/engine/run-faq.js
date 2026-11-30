@@ -32,9 +32,13 @@ export async function runFaq() {
   const mark = (id) => links.forEach((a) => {
     const here = a.dataset.g === id;
     if (here) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
-    // on phones the chips scroll sideways: keep the marked one in view
-    if (here && a.parentElement.parentElement.scrollWidth > a.parentElement.parentElement.clientWidth) {
-      a.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    // on phones the chips scroll sideways: keep the marked one in view by scrolling the chip row only (scrollIntoView
+    // also nudged the page, which interrupted the visitor's own scroll, momentum and all)
+    const row = a.parentElement.parentElement;
+    if (here && row.scrollWidth > row.clientWidth) {
+      const rr = row.getBoundingClientRect(), cr = a.parentElement.getBoundingClientRect();
+      const left = row.scrollLeft + (cr.left - rr.left) - (row.clientWidth - cr.width) / 2;
+      row.scrollTo({ left: Math.max(0, left), behavior: reduced ? 'auto' : 'smooth' });
     }
   });
   mark(groups[0]?.id);

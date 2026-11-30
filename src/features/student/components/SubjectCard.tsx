@@ -25,6 +25,7 @@ export function SubjectCard({
   art,
   onOpen,
   resume,
+  error,
 }: {
   label: string;
   color: string;
@@ -34,6 +35,8 @@ export function SubjectCard({
   onOpen: () => void;
   /** The chapter the student last had open in this subject: the line becomes a button that reopens it. */
   resume?: { chapter: string; onResume: () => void; busy?: boolean };
+  /** Resuming this subject's chapter failed: said on the card, under the line. */
+  error?: string;
 }) {
   const [hover, setHover] = useState(false);
   const sprite = art.sprite;
@@ -120,17 +123,15 @@ export function SubjectCard({
     <div
       onMouseEnter={enter}
       onMouseLeave={leave}
-      className="relative flex-shrink-0 rounded-[24px]"
+      className="relative rounded-[24px]"
       style={{
-        flex: "0 0 calc((100% - 2 * clamp(10px, 1.5vw, 16px)) / 3)",
-        minWidth: 240,
+        minWidth: 0,
         height: 268,
         background: C.card,
         border: `1px solid ${hover ? color + "66" : C.border}`,
         boxShadow: hover ? `0 22px 40px -22px ${color}66` : "0 1px 5px rgba(0,0,0,0.04)",
         transform: hover ? "translateY(-3px)" : "none",
         transition: "transform .25s ease, box-shadow .25s ease, border-color .25s ease",
-        scrollSnapAlign: "start",
       }}
     >
       {/* The card's own hit target, under the text: opens the subject. A card-sized target, not a CTA. */}
@@ -200,6 +201,11 @@ export function SubjectCard({
           <div className="mt-1 truncate font-medium" style={{ color: C.textMuted, fontSize: "clamp(12px, 1vw, 13px)" }}>
             {line}
           </div>
+        )}
+        {error && (
+          <p role="alert" className="m-0 mt-1 truncate text-[12px]" title={error} style={{ color: C.danger }}>
+            {error}
+          </p>
         )}
       </div>
     </div>

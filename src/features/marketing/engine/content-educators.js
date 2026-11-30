@@ -140,15 +140,29 @@ export function initStepHops(root = document) {
 export function frameSeq(canvas, dir, n, { fit = 'contain', first = 0 } = {}) {
   const ctx = canvas.getContext('2d'), imgs = new Array(n);
   const url = (i) => `${dir}/${String(i).padStart(3, '0')}.webp`;
-  let cur = first, want = first;
+  let cur = -1, want = first, last = first;   // cur: the frame on the canvas (none yet)
   const load = (i) => { if (imgs[i]) return imgs[i]; const im = new Image(); im.decoding = 'async'; im.src = url(i); im.onload = () => { if (i === want) paint(i); }; imgs[i] = im; return im; };
+  // Decode the next few frames (in the direction of travel) off the main thread, so drawing them doesn't stop to
+  // decode: scrolling back over frames the browser had dropped from its decoded cache was where the hitches came from.
+  const decoding = new Set();
+  const warm = (i, dir) => {
+    for (let d = 1; d <= 4; d++) {
+      const j = i + d * dir, im = imgs[j];
+      if (j < 0 || j >= n || !im || !im.complete || decoding.has(j) || typeof im.decode !== 'function') continue;
+      decoding.add(j);
+      im.decode().catch(() => {}).finally(() => setTimeout(() => decoding.delete(j), 1500));
+    }
+  };
+  // The canvas size comes from the resize observer, not a layout read on every draw.
+  let cssW = 0, cssH = 0;
   const size = () => {
-    const r = canvas.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
-    const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const w = Math.round(cssW * dpr), h = Math.round(cssH * dpr);
+    if (w && h && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; }
   };
   const paint = (i) => {
     const im = imgs[i]; if (!im || !im.complete || !im.naturalWidth) return false;
+    if (!cssW) { const r = canvas.getBoundingClientRect(); cssW = r.width; cssH = r.height; }   // before the observer's first call
     size();
     const cw = canvas.width, ch = canvas.height, s = (fit === 'cover' ? Math.max : Math.min)(cw / im.naturalWidth, ch / im.naturalHeight);
     const w = im.naturalWidth * s, h = im.naturalHeight * s;
@@ -159,12 +173,14 @@ export function frameSeq(canvas, dir, n, { fit = 'contain', first = 0 } = {}) {
   const order = [...Array(n).keys()].sort((a, b) => (a % 8 === 0 ? 0 : 1) - (b % 8 === 0 ? 0 : 1));
   let k = 0, timer = 0; const step = () => { for (let j = 0; j < 6 && k < order.length; j++, k++) load(order[k]); if (k < order.length) timer = setTimeout(step, 30); };
   timer = setTimeout(step, 200);
-  const ro = new ResizeObserver(() => paint(cur)); ro.observe(canvas);
+  const ro = new ResizeObserver(([e]) => { cssW = e.contentRect.width; cssH = e.contentRect.height; paint(cur); }); ro.observe(canvas);
   return {
     dispose() { clearTimeout(timer); ro.disconnect(); },
     draw(p) {
       const i = Math.max(0, Math.min(n - 1, Math.round(p * (n - 1)))); want = i;
+      if (i === cur && imgs[i]?.complete) return;   // same frame as on screen: nothing to draw
       load(i);
+      warm(i, i >= last ? 1 : -1); last = i;
       if (!paint(i)) { // nearest loaded frame meanwhile
         for (let d = 1; d < n; d++) { if (paint(i - d) || paint(i + d)) break; }
       }

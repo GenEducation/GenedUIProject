@@ -42,7 +42,6 @@ export default function StudentLayout({
   useEffect(() => {
     if (!studentProfile?.user_id) return;
 
-    console.log("Initializing SSE notification stream for student layout...");
     const unsubscribe = initStream(studentProfile.user_id, (data) => {
       // Show success style for live sessions, otherwise success/error
       const toastType = data.type === "ERROR" || data.type === "WARNING" ? "error" : "success";

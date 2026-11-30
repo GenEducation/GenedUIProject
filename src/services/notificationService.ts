@@ -60,8 +60,6 @@ export const notificationService = {
     const token = getAuthToken();
     const streamUrl = `${NOTIFICATION_API_URL}/notify/stream?user_id=${userId}`;
 
-    console.log(`Connecting to notification stream: ${streamUrl}`);
-
     fetchEventSource(streamUrl, {
       headers: {
         Authorization: token ? `Bearer ${token}` : "",
@@ -100,7 +98,6 @@ export const notificationService = {
     });
 
     return () => {
-      console.log("Closing notification stream");
       controller.abort();
     };
   },

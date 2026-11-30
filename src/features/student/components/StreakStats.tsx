@@ -70,10 +70,13 @@ export function StreakStats({
   variant = "card",
   totalMinutes,
   chapters,
+  chaptersLoading,
 }: {
   data: StreakStatsData | null;
   isLoading?: boolean;
   variant?: "card" | "strip" | "camp";
+  /** Camp variant: the chapters count is still loading (its card pulses rather than showing "—"). */
+  chaptersLoading?: boolean;
   /**
    * Card variant only. When passed, a fourth "Time Spent" card is shown:
    * a number of minutes, `null` if it couldn't be loaded (shows "—"), or
@@ -128,7 +131,7 @@ export function StreakStats({
   }
 
   if (variant === "camp") {
-    return <CampProgress data={data} isLoading={isLoading} totalMinutes={totalMinutes} chapters={chapters} />;
+    return <CampProgress data={data} isLoading={isLoading} totalMinutes={totalMinutes} chapters={chapters} chaptersLoading={chaptersLoading} />;
   }
 
   const showTime = totalMinutes !== undefined;
@@ -273,15 +276,17 @@ function CampProgress({
   isLoading,
   totalMinutes,
   chapters,
+  chaptersLoading,
 }: {
   data: StreakStatsData | null;
   isLoading?: boolean;
   totalMinutes?: number | null;
   chapters?: { completed: number; total: number } | null;
+  chaptersLoading?: boolean;
 }) {
   const current = data?.currentStreak ?? 0;
   const best = data?.longestStreak ?? 0;
-  const items: { key: string; art: CampArt; value: React.ReactNode; label: string; sub?: string }[] = [
+  const items: { key: string; art: CampArt; value: React.ReactNode; label: string; sub?: string; loading?: boolean }[] = [
     {
       key: "currentStreak",
       art: CAMP_FIRE_ART,
@@ -295,6 +300,9 @@ function CampProgress({
           art: CAMP_SUMMIT_ART,
           value: chapters == null ? "—" : <Num parts={[{ n: chapters.completed, u: "" }]} of={chapters.total} />,
           label: "Chapters finished",
+          // A line under the label like the other two cards have, so the three numbers sit on one line.
+          sub: chapters && chapters.total > 0 ? `${Math.round((chapters.completed / chapters.total) * 100)}% complete` : "\u00a0",
+          loading: chaptersLoading,
         }]
       : []),
     ...(totalMinutes !== undefined
@@ -308,9 +316,9 @@ function CampProgress({
       : []),
   ];
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-3" style={{ gap: "clamp(10px, 1.2vw, 14px)", rowGap: CAMP_RISE + 10, paddingTop: CAMP_RISE }}>
+    <div className="grid grid-cols-1 sm:grid-cols-3" style={{ gap: "clamp(10px, 1.2vw, 14px)", rowGap: CAMP_RISE, paddingTop: CAMP_RISE }}>
       {items.map((it) => (
-        <CampCard key={it.key} art={it.art} value={it.value} label={it.label} sub={it.sub} isLoading={isLoading} />
+        <CampCard key={it.key} art={it.art} value={it.value} label={it.label} sub={it.sub} isLoading={isLoading || it.loading} />
       ))}
     </div>
   );
@@ -370,7 +378,7 @@ function CampCard({
     const show = (f: number) => {
       const col = f % sprite.cols;
       const row = Math.floor(f / sprite.cols);
-      el.style.backgroundPosition = `${(col / (sprite.cols - 1)) * 100}% ${rows > 1 ? (row / (rows - 1)) * 100 : 0}%`;
+      el.style.backgroundPosition = `${sprite.cols > 1 ? (col / (sprite.cols - 1)) * 100 : 0}% ${rows > 1 ? (row / (rows - 1)) * 100 : 0}%`;
     };
     if (raf.current !== null) cancelAnimationFrame(raf.current);
     show(0);
@@ -403,9 +411,10 @@ function CampCard({
         transition: "transform .25s ease, box-shadow .25s ease",
       }}
     >
-      {/* The diorama, standing up out of the card on the left */}
-      <div aria-hidden="true" className="relative shrink-0 self-stretch select-none" style={{ width: "clamp(150px, 13vw, 176px)" }}>
-        <div className="absolute" style={{ left: 10, bottom: 6, width: "clamp(140px, 12vw, 164px)", aspectRatio: "1 / 1" }}>
+      {/* The diorama, standing up out of the card on the left; it scales with the card, so a narrow (tablet) card
+          keeps room for its text. */}
+      <div aria-hidden="true" className="relative shrink-0 self-stretch select-none" style={{ width: "clamp(92px, 36%, 176px)" }}>
+        <div className="absolute" style={{ left: 10, bottom: 6, width: "calc(100% - 12px)", aspectRatio: "1 / 1" }}>
           {isLoading ? (
             <div className="absolute rounded-full animate-pulse" style={{ inset: "30% 16% 14%", background: STUDENT_COLORS.border + "40" }} />
           ) : (
@@ -427,7 +436,7 @@ function CampCard({
         </div>
       </div>
       <div className="min-w-0" style={{ paddingRight: "clamp(12px, 1.4vw, 18px)" }}>
-        <div className="font-extrabold leading-none" style={{ color: STUDENT_COLORS.text, fontFamily: "var(--font-display)", fontSize: "clamp(24px, 2.4vw, 30px)" }}>
+        <div className="font-extrabold leading-none whitespace-nowrap" style={{ color: STUDENT_COLORS.text, fontFamily: "var(--font-display)", fontSize: "clamp(22px, 2.4vw, 30px)" }}>
           {isLoading ? <span className="inline-block rounded animate-pulse" style={{ width: 64, height: 24, background: STUDENT_COLORS.border + "60" }} /> : value}
         </div>
         <div className="mt-1.5 font-bold" style={{ color: STUDENT_COLORS.textMid, fontSize: "clamp(12px, 1.1vw, 14px)" }}>

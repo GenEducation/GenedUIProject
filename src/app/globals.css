@@ -1141,3 +1141,9 @@ html[data-loader-resume] body::after {
   z-index: 99;
   background: var(--canvas, #F7F4EA);
 }
+
+/* Student dashboard: each section rises in on load, staggered with animation-delay (StudentHome `rise`). CSS only, so
+   it never waits on JS to show the page. */
+@keyframes dash-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.dash-rise { animation: dash-rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (prefers-reduced-motion: reduce) { .dash-rise { animation: none; } }
