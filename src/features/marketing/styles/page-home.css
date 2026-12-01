@@ -27,7 +27,7 @@
   /* the window: a circular mask opens from the screen */
   .zv-site:where([data-page="home"]) .window {
     position: absolute; inset: 0; background: var(--lime); color: var(--ink);
-    clip-path: circle(0px at 50% 50%);
+    clip-path: circle(0px at 50% 50%); visibility: hidden;
     display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 56px;
     padding: var(--nav-space) max(var(--gutter), calc((100vw - 1180px) / 2)) 0;
   }

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AuthShell } from "@/features/auth/components/AuthShell";
+import { AuthExperienceShell } from "@/features/auth/components/AuthExperienceShell";
 import { EducatorInviteForm } from "@/features/invite/EducatorInviteForm";
 
 export const metadata: Metadata = {
@@ -11,12 +11,27 @@ export const metadata: Metadata = {
 /** Where every educator "Get an Invite" / "Register for the Educator Programme" lands (EDUCATOR_INVITE_HREF). */
 export default function EducatorInvitePage() {
   return (
-    <AuthShell
-      title="Get an educator invite"
-      subtitle="Tell us about you and your school and we'll WhatsApp you an invite."
-      width="xl"
+    <AuthExperienceShell
+      kind="educator"
+      formTitle="Request an educator invite"
+      formSubtitle="A short two-step form for teachers, school leaders and education partners."
+      storyTitle="More support for students. More insight for educators."
+      storyBody="One teacher can't be at every desk at once. Zoovi can."
+      backHref="/for-educators"
+      backLabel="Back to Zoovi for Educators"
+      benefits={[
+        "Connect with our team",
+        "Plan your school's Zoovi setup",
+        "Introduce Zoovi to your students",
+      ]}
+      image={{
+        src: "/zoovi/educators/lab/050.webp",
+        alt: "Zoovi learning devices arranged across a classroom",
+        width: 1600,
+        height: 1000,
+      }}
     >
       <EducatorInviteForm />
-    </AuthShell>
+    </AuthExperienceShell>
   );
 }
