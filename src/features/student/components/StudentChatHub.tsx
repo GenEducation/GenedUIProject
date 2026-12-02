@@ -7,7 +7,7 @@ import {
   useStudentStore,
 } from "../store/useStudentStore";
 import { StudentChatInput } from "./StudentChatInput";
-import { ChevronRight, Clock, Bot, Menu, CalendarDays, Zap } from "lucide-react";
+import { Clock, Bot, Menu, CalendarDays, Zap } from "lucide-react";
 import { RateLimitPrompt } from "@/features/billing/components/RateLimitPrompt";
 import { ActivityHeatmap } from "./ActivityHeatmap";
 import { StreakStats } from "./StreakStats";
@@ -165,7 +165,7 @@ export function StudentChatHub({ toggleSidebar }: StudentChatHubProps) {
                 onClick={() => setAgentPickerOpen(true)}
                 className="text-[10px] font-bold text-[var(--primary-ink)]/40 hover:text-[var(--tutor)] uppercase tracking-widest flex items-center gap-1 transition-colors"
               >
-                All Subjects <ChevronRight size={12} />
+                All Subjects
               </button>
             </div>
             <div className="flex flex-wrap gap-3">

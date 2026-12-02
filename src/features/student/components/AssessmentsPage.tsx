@@ -9,12 +9,10 @@ import { useTestStore } from "@/features/student/store/useTestStore";
 import { useSidebarStore } from "@/features/student/store/useSidebarStore";
 import {
   ClipboardCheck,
-  ChevronRight,
   Search,
   Filter,
   BookOpen,
   Sparkles,
-  ArrowRight,
   Loader2,
   Tag,
   History,
@@ -317,7 +315,6 @@ export function AssessmentsPage() {
                           size="lg"
                           fullWidth
                           onClick={() => handleStartTest(chapter.document_title, chapter.subject)}
-                          trailingIcon={<ArrowRight size={16} />}
                         >
                           {STRINGS.practice.startCta}
                         </Button>

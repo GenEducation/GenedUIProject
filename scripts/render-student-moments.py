@@ -32,6 +32,8 @@ possible -- no books, bags or clocks, just a shape that carries the feeling:
     streak-record        a paper trophy; its lime ribbon drops on and ties tight, it hops (animated)
     onboard-gate         a paper camp gate swings open, its lime sign swaying (animated)
     onboard-voice        a little paper loudspeaker; lime sound rings pop out and spread (animated)
+    profile-prefs        a paper headset drops onto its stand, its lime mic swings into place (animated)
+    pro-unlock           an old Indian brass padlock in paper: cover aside, the key turns, the lime shackle swings open (animated)
     onboard-summit       a lime flag drops onto a small paper summit and plants, its cloth settling (animated)
     onboard-greet        a paper speech bubble, ink hello lines; a lime hand pops up behind it and waves (animated)
     onboard-level-*      five level tokens for the onboarding map, each a grassy octagonal plinth carrying its stop:
@@ -1209,6 +1211,149 @@ def build_onboard_voice(c, p):
     for i, e in enumerate(rings):
         f0 = 3 + 4 * i
         for f, k in ((1, 0.001), (f0, 0.001), (f0 + 1, 0.45), (f0 + 4, 1.12), (f0 + 6, 0.97), (min(f0 + 8, 20), 1.0)):
+            _key(e, "scale", f, (k, k, k))
+    bpy.context.scene.frame_set(1)
+
+
+def build_profile_prefs(c, p):
+    """A paper headset resting on its stand, lime ear cushions and a lime mic on its boom: how your tutor sounds and
+    how you talk to it. The move, 20 frames: the headset drops onto the stand, bounces, the boom swings down into
+    place and the mic pops (animated; the last frame is the still). Plays while a voice sample plays."""
+    cyl(c, p, paper(), 0.34, 0.06, loc=(0, 0, 0.03), verts=48, bevel=0.012)             # the stand's foot
+    cyl(c, p, paper(), 0.035, 0.78, loc=(0, 0, 0.47), verts=14)                         # its post
+    cyl(c, p, paper(), 0.065, 0.26, loc=(0, 0, 0.86), rot=(0, 90, 0), verts=24, bevel=0.01)   # the saddle
+    hs = _empty(c, p, "headset", loc=(0, 0, 0))
+    R, cz = 0.5, 0.43
+    _curve(c, hs, paper(), lambda t: (R * math.cos(math.pi * t), 0, cz + R * math.sin(math.pi * t)), n=48, r=0.05)
+    for s in (-1, 1):
+        rod(c, hs, paper(), (s * R, 0, cz + 0.01), (s * 0.56, 0, 0.33), r=0.035)        # the sliders
+        cyl(c, hs, paper(), 0.2, 0.13, loc=(s * 0.6, 0, 0.3), rot=(0, 90, 0), verts=40, bevel=0.03)   # the cups
+        cyl(c, hs, paper(), 0.12, 0.03, loc=(s * 0.675, 0, 0.3), rot=(0, 90, 0), verts=32, bevel=0.008)  # cap plates
+        ring(c, hs, accent(), 0.15, 0.055, loc=(s * 0.5, 0, 0.3), rot=(0, 90, 0))       # the cushions
+    boom = _empty(c, hs, "boom", loc=(-0.68, 0, 0.3))
+    _curve(c, boom, paper(), lambda t: (0.12 * math.sin(t * 2.2), -0.46 * t, -0.2 * t + 0.14 * t * t), n=24, r=0.024)
+    mic = ball(c, boom, accent(), 0.075, loc=(0.1, -0.49, -0.07), scale=(1, 1.3, 1))
+    _bound(c, p, (0, 0, 1.12))
+    for f, dz, tilt in ((1, 0.16, -6), (6, 0.0, -2), (7, -0.035, 0), (9, 0.015, 1.5), (11, 0.0, 0)):
+        _key(hs, "location", f, (0, 0, dz))
+        _key(hs, "rotation_euler", f, (0, math.radians(tilt), 0))
+    for f, a in ((1, -40), (8, -40), (12, 8), (14, -4), (16, 0)):
+        _key(boom, "rotation_euler", f, (math.radians(a), 0, 0))
+    for f, k in ((1, 1.0), (16, 1.0), (17, 1.3), (19, 0.95), (20, 1.0)):
+        _key(mic, "scale", f, (k, k * 1.3, k))
+    bpy.context.scene.frame_set(1)
+
+
+def _lock_profile(scale=1.0, cz=0.4):
+    """The padlock body's outline in (x, z): a flared foot, gently bulging sides, and on top a cusped (multifoil)
+    arch with a small point at its crown, the shoulders of an old Indian brass taala. `scale` shrinks it about
+    (0, cz), for the inset border."""
+    pts = [(-0.46, 0.0), (0.46, 0.0), (0.46, 0.05), (0.41, 0.1)]
+    for i in range(1, 9):                                              # the right side, bulging a little
+        t = i / 9
+        pts.append((0.41 + 0.035 * math.sin(math.pi * t), 0.1 + 0.52 * t))
+    pts.append((0.42, 0.62))
+    for i in range(41):                                                # the cusped arch, right to left
+        x = 0.42 - 0.84 * i / 40
+        u = abs(x) / 0.42
+        z = 0.62 + 0.2 * (1 - u ** 1.5) + 0.032 * abs(math.sin(2.5 * math.pi * u)) + 0.05 * max(0.0, 1 - abs(x) / 0.07)
+        pts.append((x, z))
+    for i in range(8, 0, -1):                                          # the left side, down
+        t = i / 9
+        pts.append((-0.41 - 0.035 * math.sin(math.pi * t), 0.1 + 0.52 * t))
+    pts.append((-0.41, 0.1))
+    pts.append((-0.46, 0.05))
+    return [(x * scale, cz + (z - cz) * scale) for x, z in pts]
+
+
+def _petal(cx, cz, ang, length, width, steps=10):
+    """An almond petal from (cx, cz) pointing at `ang` degrees, as an (x, z) outline."""
+    a = math.radians(ang)
+    out = []
+    for i in range(steps * 2):
+        t = i / (steps * 2) * 2 * math.pi
+        u, v = (1 - math.cos(t)) / 2 * length, math.sin(t) * width / 2 * math.sin((1 - math.cos(t)) / 2 * math.pi)
+        out.append((cx + u * math.cos(a) - v * math.sin(a), cz + u * math.sin(a) + v * math.cos(a)))
+    return out
+
+
+def build_pro_unlock(c, p):
+    """An old Indian brass padlock (a taala) in paper: cusped arch shoulders with ball finials, an inset border with
+    rivets, a lotus rosette, a paisley cover over the keyhole, and a thick lime shackle with collars. Go Pro.
+    The move, 30 frames: the paisley cover swings aside, an ornate key slides in and turns, the shackle pops up and
+    swings open, and lime sparkles burst out: you're Pro (animated; the first frame, locked, is also saved on its
+    own as <slot>-start.webp for the sidebar's Go Pro card)."""
+    D = 0.4
+    fy = -D / 2                                                         # the front face
+    slab(c, p, paper(), _lock_profile(), D, loc=(0, D / 2, 0), rot=(90, 0, 0), bevel=0.02)
+    # the face: an inset border (a raised panel a little inside the outline), rivets at its corners
+    slab(c, p, paper(), _lock_profile(0.84), 0.018, loc=(0, fy, 0), rot=(90, 0, 0), bevel=0.006)
+    for x, z in ((-0.31, 0.12), (0.31, 0.12), (-0.33, 0.6), (0.33, 0.6)):
+        ball(c, p, paper(), 0.028, loc=(x, fy - 0.02, z))
+    # a row of beads along the foot of the panel
+    for i in range(9):
+        ball(c, p, paper(), 0.016, loc=(-0.24 + 0.06 * i, fy - 0.02, 0.07))
+    # a lotus rosette above the keyhole: eight petals round a bead
+    rz = 0.6
+    for k in range(8):
+        slab(c, p, paper(), _petal(0, rz, 90 + k * 45, 0.085, 0.045), 0.014, loc=(0, fy - 0.018, 0), rot=(90, 0, 0), bevel=0.003)
+    ball(c, p, paper(), 0.026, loc=(0, fy - 0.035, rz))
+    # the keyhole
+    kz = 0.3
+    cyl(c, p, ink(), 0.042, 0.02, loc=(0, fy - 0.02, kz + 0.02), rot=(90, 0, 0), verts=24)
+    box(c, p, ink(), (0.036, 0.02, 0.1), loc=(0, fy - 0.02, kz - 0.04), bevel=0.004)
+    # ball finials on the shoulders
+    for x in (-0.42, 0.42):
+        cyl(c, p, paper(), 0.03, 0.05, loc=(x, 0, 0.66), verts=16)
+        ball(c, p, paper(), 0.05, loc=(x, 0, 0.72))
+    # the paisley cover over the keyhole, hung from a rivet above it; it swings aside
+    cover = _empty(c, p, "cover", loc=(0, fy - 0.04, kz + 0.1))
+    pais = []
+    for i in range(48):
+        t = i / 48 * 2 * math.pi
+        x = 0.07 * math.sin(t) * (0.55 + 0.45 * math.cos(t / 2) ** 2)
+        z = -0.1 + 0.1 * math.cos(t) - 0.035 * math.sin(t) * (1 + math.cos(t)) / 2
+        pais.append((x + 0.03 * (1 - (z + 0.2) / 0.2) ** 2, z))      # the tip curls to one side
+    slab(c, cover, paper(), pais, 0.016, loc=(0, 0.008, 0), rot=(90, 0, 0), bevel=0.004)
+    ball(c, cover, paper(), 0.022, loc=(0, -0.012, 0))                 # its rivet
+    # the key: an ornate trefoil bow, a collar, a shaft; it slides in once the cover is aside
+    key = _empty(c, p, "key", loc=(0, fy - 0.02, kz + 0.02))
+    rod(c, key, paper(), (0, 0.02, 0), (0, -0.15, 0), r=0.02, verts=10)
+    ball(c, key, paper(), 0.03, loc=(0, -0.12, 0))
+    for dx, dz in ((0, 0.055), (0.048, -0.028), (-0.048, -0.028)):
+        ring(c, key, paper(), 0.04, 0.014, loc=(dx, -0.2, dz), rot=(90, 0, 0))
+    # the shackle, hinged on its long leg (right); the short leg (left) drops into the body; lime collars on each leg
+    R, top = 0.24, 1.02
+    hinge = _empty(c, p, "shackle", loc=(R, 0, 0))
+    _curve(c, hinge, accent(), lambda t: (-R + R * math.cos(math.pi * t), 0, top + R * math.sin(math.pi * t)), n=40, r=0.07)
+    rod(c, hinge, accent(), (0, 0, 0.5), (0, 0, top), r=0.07, verts=20)
+    rod(c, hinge, accent(), (-2 * R, 0, 0.7), (-2 * R, 0, top), r=0.07, verts=20)
+    for x in (0, -2 * R):
+        ring(c, hinge, accent(), 0.085, 0.024, loc=(x, 0, 0.86))
+        ring(c, hinge, accent(), 0.082, 0.018, loc=(x, 0, top - 0.02))
+    sparks = []
+    for i, (x, z, r) in enumerate(((-0.6, 1.25, 0.12), (-0.18, 1.66, 0.095), (-0.78, 0.86, 0.075))):
+        e = _empty(c, p, f"spark{i}", loc=(x, -0.05, z))
+        slab(c, e, accent(), sparkle(r), 0.025, rot=(90, 0, 0), bevel=0.004)
+        sparks.append(e)
+    for b in ((-0.95, -0.2, 1.8), (0.72, -0.45, 1.6), (0.72, 0.45, 1.6), (-0.6, 0, -0.02)):
+        _bound(c, p, b)
+    # the move: cover aside (2-6), key in (6-10) and turned (10-14), shackle pops (14-17) and swings (17-25), sparks
+    for f, a in ((1, 0), (2, 0), (5, 108), (6, 96), (7, 100)):
+        _key(cover, "rotation_euler", f, (0, math.radians(a), 0))
+    _shown_keys(key, [(1, False), (6, True)])
+    for f, y in ((1, -0.3), (6, -0.3), (9, 0.01), (10, 0.0)):
+        _key(key, "location", f, (0, fy - 0.02 + y, kz + 0.02))
+    for f, a in ((1, 0), (10, 0), (13, 98), (14, 90)):
+        _key(key, "rotation_euler", f, (0, math.radians(a), 0))
+    for f, dz in ((1, 0), (14, 0), (16, 0.32), (17, 0.26)):
+        _key(hinge, "location", f, (R, 0, dz))
+    for f, a in ((1, 0), (17, 0), (22, 128), (24, 114), (26, 120)):
+        _key(hinge, "rotation_euler", f, (0, 0, math.radians(a)))
+    for i, e in enumerate(sparks):
+        f0 = 19 + 2 * i
+        _shown_keys(e, [(1, False), (f0 + 1, True)])
+        for f, k in ((1, 0.001), (f0, 0.001), (f0 + 2, 1.3), (f0 + 4, 0.9), (min(f0 + 6, 30), 1.0)):
             _key(e, "scale", f, (k, k, k))
     bpy.context.scene.frame_set(1)
 
@@ -2466,6 +2611,8 @@ ANIMATED = {
     "onboard-voice": (build_onboard_voice, (360, 360), 12, 0.08, 1.3, 20),
     "onboard-summit": (build_onboard_summit, (360, 360), 16, 0.08, 1.3, 22),
     "onboard-greet": (build_onboard_greet, (360, 360), 14, 0.08, 1.3, 22),
+    "profile-prefs": (build_profile_prefs, (360, 360), 16, 0.08, 1.3, 20),
+    "pro-unlock": (build_pro_unlock, (360, 360), 14, 0.08, 1.3, 30),
 }
 # Subject hover moves, rendered as frame grids (into public/student/subjects): slot -> (builder, frame size,
 # elevation, margin, line weight, frames, grid columns). The still is the first frame: the card at rest.
@@ -2716,6 +2863,10 @@ def render_split(sc, coll, folder, slot):
     print(f"[moments] rendered {folder}/{slot}: base + {', '.join(order)}")
 
 
+# Animated slots whose first frame is also saved on its own, as <slot>-start.webp.
+KEEP_START = {"pro-unlock"}
+
+
 def render_sprite(sc, folder, slot, frames, cols=None, still="last"):
     """Render frames 1..n into one WebP the page steps through: side by side, or in a grid of `cols` columns (long
     sequences, which would pass WebP's 16k-pixel width), plus one frame on its own as the still (`still`: the last
@@ -2745,6 +2896,18 @@ def render_sprite(sc, folder, slot, frames, cols=None, still="last"):
         sheet = np.concatenate(strip, axis=1)
         _save_raw(sheet, w * frames, h, os.path.join(folder, f"{slot}-sprite.webp"))
     _save_raw(strip[0] if still == "first" else strip[-1], w, h, os.path.join(folder, f"{slot}.webp"))
+    if slot in KEEP_START:      # a move whose resting start is shown on its own too (the padlock, locked)
+        # cropped to a square round what's drawn: the frame keeps room for the move, which the still doesn't need
+        px = strip[0].reshape(h, w, 4)
+        ys, xs = np.nonzero(px[:, :, 3] > 0.02)
+        side = int(max(xs.max() - xs.min(), ys.max() - ys.min()) * 1.12)
+        cx, cy = (xs.max() + xs.min()) // 2, (ys.max() + ys.min()) // 2
+        sq = np.zeros((side, side, 4), dtype=px.dtype)
+        x0, y0 = cx - side // 2, cy - side // 2
+        sx0, sy0 = max(x0, 0), max(y0, 0)
+        sx1, sy1 = min(x0 + side, w), min(y0 + side, h)
+        sq[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0] = px[sy0:sy1, sx0:sx1]
+        _save_raw(sq, side, side, os.path.join(folder, f"{slot}-start.webp"))
     sc.frame_set(1)
     print(f"[moments] rendered {folder}/{slot}: {frames} frames")
 

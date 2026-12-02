@@ -6,25 +6,31 @@ import { waitForPageVisuals } from "@/components/shared/loaders/waitForPageVisua
 
 beforeEach(() => {
   sessionStorage.clear();
+  document.documentElement.removeAttribute("data-loader-resume");
   useLoaderStore.getState().stopLoading();
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  document.documentElement.removeAttribute("data-loader-resume");
+  vi.useRealTimers();
+});
 
 describe("leaveWithLoader", () => {
-  it("puts the study deck up, flags the reload, then leaves", () => {
+  it("puts up a stable cover, flags the reload, then leaves", () => {
     vi.useFakeTimers();
     const loc = installLocationStub();
     const beforeLeave = vi.fn();
 
     leaveWithLoader("/", beforeLeave);
 
-    const loader = useLoaderStore.getState();
-    expect(loader.isVisible).toBe(true);
-    expect(loader.reason).toBe("logout");
+    expect(useLoaderStore.getState().isVisible).toBe(false);
+    expect(document.documentElement).toHaveAttribute("data-loader-resume");
     expect(sessionStorage.getItem(LOADER_RESUME_KEY)).toBe("logout");
     expect(beforeLeave).not.toHaveBeenCalled();
 
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(79);
+    expect(beforeLeave).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
     expect(beforeLeave).toHaveBeenCalledTimes(1);
     expect(loc.href).toBe("/");
   });

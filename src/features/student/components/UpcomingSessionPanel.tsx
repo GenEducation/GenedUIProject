@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/Button";
 import { useRouter } from "next/navigation";
 
 import { formatDateDisplay, formatTimeDisplay, scheduledSessionStartMs } from "@/utils/datetime";
@@ -144,25 +145,15 @@ export function UpcomingSessionPanel({ session, style }: UpcomingSessionPanelPro
 
         {hasStarted ? (
           <div className="flex flex-col items-stretch" style={{ gap: 6, minWidth: 190 }}>
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="lg"
               onClick={handleStart}
-              disabled={!isReady || isStarting}
-              className="rounded-xl text-white font-bold"
-              style={{
-                background: isReady
-                  ? `linear-gradient(135deg, ${C.tutor}, ${C.tutorSoft})`
-                  : C.textFaint,
-                cursor: isReady && !isStarting ? "pointer" : "not-allowed",
-                opacity: isStarting ? 0.7 : 1,
-                padding: "clamp(10px, 1.2vw, 14px) clamp(16px, 2vw, 22px)",
-                fontSize: "clamp(12px, 1.2vw, 15px)",
-                transition: "transform 0.15s, box-shadow 0.2s",
-                boxShadow: isReady ? "0 4px 14px rgba(40,118,36,0.28)" : "none",
-              }}
+              disabled={!isReady}
+              loading={isStarting}
             >
-              {isStarting ? "Opening…" : isReady ? "Start now →" : "Getting ready…"}
-            </button>
+              {isReady ? "Start now" : "Getting ready…"}
+            </Button>
             {!isReady && (
               <span
                 className="text-center"

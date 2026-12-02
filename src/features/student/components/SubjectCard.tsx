@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight } from "lucide-react";
 import type { SubjectArt } from "@/features/subjects/subjectPresentation";
 import { STUDENT_COLORS as C } from "../theme/colors";
 
@@ -192,10 +191,10 @@ export function SubjectCard({
             className="group/resume pointer-events-auto relative z-[1] mt-1 flex max-w-full items-center gap-1.5 rounded-md border-0 bg-transparent p-0 text-left font-medium cursor-pointer outline-none focus-visible:ring-2 disabled:cursor-wait"
             style={{ color: C.textMuted, fontSize: "clamp(12px, 1vw, 13px)" }}
           >
-            <span className="truncate underline-offset-2 group-hover/resume:underline" style={{ textDecorationColor: color }}>
+            {/* No arrow: a dotted underline in the subject's colour says it's a link; it turns solid on hover. */}
+            <span className="truncate underline decoration-dotted decoration-2 underline-offset-[3px] group-hover/resume:decoration-solid" style={{ textDecorationColor: color }}>
               {line}
             </span>
-            <ArrowRight aria-hidden size={13} strokeWidth={2.4} className="shrink-0 transition-transform group-hover/resume:translate-x-0.5" style={{ color }} />
           </button>
         ) : (
           <div className="mt-1 truncate font-medium" style={{ color: C.textMuted, fontSize: "clamp(12px, 1vw, 13px)" }}>

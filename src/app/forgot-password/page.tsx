@@ -1,35 +1,51 @@
 "use client";
 
-import { useState, FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Eye, EyeOff, ArrowLeft } from "lucide-react";
-import { AuthShell } from "@/features/auth/components/AuthShell";
+import { ArrowLeft } from "lucide-react";
+import { AuthAside, AuthLayout } from "@/features/auth/components/AuthLayout";
 import { requestPasswordReset, resetPassword } from "@/features/auth/authService";
 import { Button } from "@/components/ui/Button";
 import { asError } from "@/utils/errors";
 import { passwordRuleError } from "@/features/auth/passwordRule";
+import { FormAlert, FormSuccess, PasswordField, PRIMARY_LINK, TEXT_LINK, TextField } from "@/features/forms/fields";
+import { useFirstErrorFocus } from "@/features/forms/useFirstErrorFocus";
+import { FORGOT_SCENE } from "@/features/auth/authArt";
 
+type Field = "email" | "otp" | "password" | "confirm";
+
+/**
+ * Forgot password: email → a code by email → the code and a new password. The reset itself is the same call as the
+ * emailed-link page (/reset-password).
+ */
 export default function ForgotPasswordPage() {
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState<1 | 2>(1);
   const [email, setEmail] = useState("");
   const [otpCode, setOtpCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
+  const [serverError, setServerError] = useState<string | null>(null);
+  const { formRef, focusFirstError } = useFirstErrorFocus();
+
+  const fail = (next: Partial<Record<Field, string>>) => {
+    setErrors(next);
+    focusFirstError();
+  };
 
   const handleRequestOtp = async (e: FormEvent) => {
     e.preventDefault();
-    if (!email) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return fail({ email: "Enter the email address on your account." });
+    setErrors({});
+    setServerError(null);
     setIsSubmitting(true);
-    setError(null);
     try {
-      await requestPasswordReset(email);
+      await requestPasswordReset(email.trim());
       setStep(2);
     } catch (err) {
-      setError(asError(err).message || "Failed to send OTP code");
+      setServerError(asError(err).message || "Failed to send the code.");
     } finally {
       setIsSubmitting(false);
     }
@@ -37,176 +53,134 @@ export default function ForgotPasswordPage() {
 
   const handleResetPassword = async (e: FormEvent) => {
     e.preventDefault();
-    if (!otpCode || !newPassword || !confirmPassword) return;
-    if (newPassword !== confirmPassword) { setError("Passwords do not match"); return; }
-    const ruleError = passwordRuleError(newPassword);
-    if (ruleError) { setError(ruleError); return; }
+    const next: Partial<Record<Field, string>> = {};
+    if (!otpCode.trim()) next.otp = "Enter the code from your email.";
+    if (!newPassword) next.password = "Choose a new password.";
+    else if (passwordRuleError(newPassword)) next.password = passwordRuleError(newPassword)!;
+    if (!confirmPassword) next.confirm = "Type the new password again.";
+    else if (newPassword && newPassword !== confirmPassword) next.confirm = "Passwords do not match";
+    if (Object.keys(next).length) return fail(next);
+    setErrors({});
+    setServerError(null);
     setIsSubmitting(true);
-    setError(null);
     try {
-      await resetPassword({ email, otp_code: otpCode, new_password: newPassword });
+      await resetPassword({ email: email.trim(), otp_code: otpCode.trim(), new_password: newPassword });
       setIsSuccess(true);
     } catch (err) {
-      setError(asError(err).message || "Failed to reset password");
+      setServerError(asError(err).message || "Failed to reset password");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const inputCls = (hasError = false) =>
-    `w-full rounded-xl border ${
-      hasError ? "border-rose-400 bg-rose-50/30" : "border-[#1D6315]/15 bg-white/70"
-    } px-5 py-3.5 text-sm text-[#1D6315] transition-all duration-200 placeholder:text-[#1D6315]/25 hover:border-[#287624]/40 focus:border-[#287624] focus:outline-none focus:ring-2 focus:ring-[#287624]/15`;
-
-  const labelCls = "block text-[9px] font-bold uppercase tracking-[0.28em] text-[#1D6315]/45 mb-2.5 pl-0.5";
+  const clear = (field: Field) => {
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+    setServerError(null);
+  };
 
   return (
-    <AuthShell
-      title={isSuccess ? "Password Reset" : step === 1 ? "Forgot Password" : "Reset Password"}
-      subtitle={
-        isSuccess
-          ? undefined
-          : step === 1
-            ? "Enter your email and we'll send you a code."
-            : `Code sent to ${email}`
+    <AuthLayout
+      back="/login"
+      art={FORGOT_SCENE}
+      title={
+        <>
+          Reset your <mark className="zv-mark">password</mark>
+        </>
+      }
+      lead={
+        step === 1
+          ? "Enter the email on your account and we'll send you a 6-digit code."
+          : <>We sent a code to <strong className="font-bold text-ink">{email.trim()}</strong>. It may take a minute to arrive.</>
+      }
+      aside={
+        <AuthAside prompt="Remembered it?" href="/login">
+          Log in
+        </AuthAside>
       }
     >
-          {isSuccess ? (
-            <div className="space-y-6">
-              <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-5 py-6 text-center">
-                <div className="mx-auto w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center mb-4 text-emerald-600">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                </div>
-                <p className="text-sm font-bold text-emerald-800 leading-relaxed">
-                  Your password has been successfully reset!
-                </p>
-              </div>
-              <Link
-                href="/login"
-                className="group relative w-full overflow-hidden rounded-xl bg-[#287624] py-4 text-sm font-bold text-white transition-all duration-300 flex items-center justify-center shadow-lg shadow-[#287624]/20 hover:shadow-xl hover:shadow-[#287624]/40"
-              >
-                Sign In with New Password
-              </Link>
-            </div>
+      {isSuccess ? (
+        <FormSuccess title="Password reset" message="You can now log in with your new password.">
+          <Link href="/login" className={PRIMARY_LINK}>
+            Log in
+          </Link>
+        </FormSuccess>
+      ) : (
+        <form
+          ref={formRef}
+          noValidate
+          onSubmit={step === 1 ? handleRequestOtp : handleResetPassword}
+          className="space-y-5"
+        >
+          <p className="text-sm font-bold text-muted">Step {step} of 2</p>
+
+          {step === 1 ? (
+            <TextField
+              id="forgot-email"
+              label="Email address"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => (setEmail(e.target.value), clear("email"))}
+              error={errors.email}
+            />
           ) : (
-            <form
-              onSubmit={step === 1 ? handleRequestOtp : handleResetPassword}
-              className="space-y-6"
-            >
-              {/* Step dots */}
-              <div className="flex gap-2 justify-center">
-                {[1, 2].map((s) => (
-                  <div
-                    key={s}
-                    className={`h-1.5 w-8 rounded-full transition-all duration-300 ${s <= step ? "bg-[#287624]" : "bg-[#1D6315]/10"}`}
-                  />
-                ))}
-              </div>
+            <>
+              <TextField
+                id="forgot-otp"
+                label="6-digit code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={otpCode}
+                onChange={(e) => (setOtpCode(e.target.value), clear("otp"))}
+                error={errors.otp}
+                className="font-mono tracking-[0.4em]"
+              />
+              <PasswordField
+                id="forgot-password"
+                label="New password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => (setNewPassword(e.target.value), clear("password"))}
+                error={errors.password}
+              />
+              <PasswordField
+                id="forgot-confirm"
+                label="Confirm new password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => (setConfirmPassword(e.target.value), clear("confirm"))}
+                error={errors.confirm}
+              />
+            </>
+          )}
 
-              <div className="space-y-6">
-                {step === 1 ? (
-                  <div>
-                    <label className={labelCls}>Email Address</label>
-                    <input
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => { setEmail(e.target.value); setError(null); }}
-                      placeholder="e.g. scholar@geneducation.ai"
-                      className={inputCls()}
-                    />
-                  </div>
-                ) : (
-                  <div className="space-y-5">
-                    <div>
-                      <label className={labelCls}>OTP Code</label>
-                      <input
-                        type="text"
-                        required
-                        value={otpCode}
-                        onChange={(e) => { setOtpCode(e.target.value); setError(null); }}
-                        placeholder="6-digit code"
-                        maxLength={6}
-                        className={`${inputCls()} tracking-[0.5em] font-mono text-center`}
-                      />
-                    </div>
-                    <div>
-                      <label className={labelCls}>New Password</label>
-                      <div className="relative">
-                        <input
-                          type={showPassword ? "text" : "password"}
-                          required
-                          value={newPassword}
-                          onChange={(e) => { setNewPassword(e.target.value); setError(null); }}
-                          placeholder="••••••••"
-                          className={inputCls()}
-                        />
-                        <button aria-label={showPassword ? "Hide password" : "Show password"}
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-4 top-1/2 -translate-y-1/2 text-[#1D6315]/30 hover:text-[#287624] transition-colors"
-                        >
-                          {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                        </button>
-                      </div>
-                    </div>
-                    <div>
-                      <label className={labelCls}>Confirm New Password</label>
-                      <input
-                        type={showPassword ? "text" : "password"}
-                        required
-                        value={confirmPassword}
-                        onChange={(e) => { setConfirmPassword(e.target.value); setError(null); }}
-                        placeholder="••••••••"
-                        className={inputCls()}
-                      />
-                    </div>
-                  </div>
-                )}
+          {serverError ? <FormAlert>{serverError}</FormAlert> : null}
 
-                {error && (
-                  <div className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm font-medium text-rose-700">
-                    {error}
-                  </div>
-                )}
-              </div>
+          <Button type="submit" size="lg" fullWidth loading={isSubmitting}>
+            {step === 1 ? "Send code" : "Reset password"}
+          </Button>
 
-              <div className="space-y-4 pt-2">
-                <Button
-                  type="submit"
-                  size="lg"
-                  fullWidth
-                  loading={isSubmitting}
-                  disabled={
-                    (step === 1 && !email) ||
-                    (step === 2 && (!otpCode || !newPassword || !confirmPassword))
-                  }
-                >
-                  {step === 1 ? "Send OTP Code" : "Reset Password"}
-                </Button>
-
-                <div className="flex flex-col items-center gap-3">
-                  {step === 2 && (
-                    <Button
-                      variant="tertiary"
-                      onClick={() => setStep(1)}
-                      leadingIcon={<ArrowLeft size={15} />}
-                    >
-                      Use different email
-                    </Button>
-                  )}
-                  <Link
-                    href="/login"
-                    className="text-sm font-semibold text-[#287624] hover:text-[#22661F] hover:underline transition-colors"
-                  >
-                    Return to Sign In
-                  </Link>
-                </div>
-              </div>
+          <div className="flex flex-col items-center gap-3 text-sm">
+            {step === 2 ? (
+              <Button
+                variant="tertiary"
+                onClick={() => {
+                  setStep(1);
+                  setErrors({});
+                  setServerError(null);
+                }}
+                leadingIcon={<ArrowLeft size={15} aria-hidden />}
+              >
+                Use a different email
+              </Button>
+            ) : null}
+            <Link href="/login" className={TEXT_LINK}>
+              Back to log in
+            </Link>
+          </div>
         </form>
       )}
-    </AuthShell>
+    </AuthLayout>
   );
 }

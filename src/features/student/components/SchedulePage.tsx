@@ -17,7 +17,6 @@ import {
   CheckCircle2,
   Clock,
   AlertTriangle,
-  ArrowRight,
 } from "lucide-react";
 import { StudentHomeSidebar } from "./StudentHomeSidebar";
 import { DatePicker } from "@/components/ui/DatePicker";
@@ -386,7 +385,6 @@ export function SchedulePage() {
                   fullWidth
                   onClick={handleBook}
                   disabled={isBooking || !subject || !scheduledDate || (sessionType === "TEST" && !topic)}
-                  trailingIcon={!isBooking && <ArrowRight size={16} />}
                 >
                   {isBooking ? (
                     <>

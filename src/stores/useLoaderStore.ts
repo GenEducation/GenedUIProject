@@ -15,7 +15,7 @@ interface LoaderState {
   // stopLoading() once it has authorized/rendered.
   isHandoff: boolean;
   // Invoked by the loader once its completion moment has been shown for its
-  // minimum hold. This is when the caller should actually navigate.
+  // short opening sequence. This is when the caller should actually navigate.
   onCelebrated: (() => void) | null;
   reason: LoaderReason;
   // Bumped on every startLoading(), so a late timer from an earlier load
@@ -28,7 +28,7 @@ interface LoaderState {
   // held for its minimum duration, and will not self-dismiss until
   // stopLoading() is called explicitly (by the destination).
   beginHandoff: (onCelebrated: () => void) => void;
-  // The destination is ready: the loader leaves once its minimum hold has
+  // The destination is ready: the loader leaves once its minimum renders have
   // passed (rather than vanishing mid-animation, as stopLoading would).
   finishLoading: () => void;
   stopLoading: () => void;

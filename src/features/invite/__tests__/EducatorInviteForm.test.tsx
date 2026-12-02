@@ -12,14 +12,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const next = () => fireEvent.click(screen.getByRole("button", { name: "Continue to teaching context" }));
 const submit = () => fireEvent.click(screen.getByRole("button", { name: "Request my educator invite" }));
 const pick = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
 const tick = (name: string | RegExp) => fireEvent.click(screen.getByRole("checkbox", { name }));
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const select = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
-function fillSchoolValid(role: "Teacher" | "Other" = "Teacher") {
+function fillValid(role: "Teacher" | "Other" = "Teacher") {
   type("Your full name", " Anita Rao ");
   type("WhatsApp number", "+91 98765 43210");
   type("Email address", "anita@school.edu.in");
@@ -27,29 +25,30 @@ function fillSchoolValid(role: "Teacher" | "Other" = "Teacher") {
   if (role === "Other") type("Other role", "Counsellor");
   type("School / institution", "Delhi Public School");
   type("City", "Pune");
-  select("School board", "ICSE");
-  next();
-}
-
-function fillTeachingValid() {
-  fireEvent.click(screen.getByText("Choose classes"));
+  type("School board", "ICSE");
   tick("Class 7");
   tick("Class 3");
-  fireEvent.click(screen.getByText("Choose subjects"));
   tick("Science");
-  select("How did you hear about us?", "DIDAC");
+  type("How did you hear about us?", "DIDAC");
   tick(/contact me on WhatsApp/);
 }
 
-function fillValid() {
-  fillSchoolValid();
-  fillTeachingValid();
-}
-
 describe("EducatorInviteForm", () => {
+  it("is one page: every question is there from the start, in three sections", () => {
+    render(<EducatorInviteForm />);
+    for (const name of ["About you", "Your school", "What you teach"]) {
+      expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+    }
+    for (const label of ["Your full name", "WhatsApp number", "Email address", "School / institution", "City", "School board", "How did you hear about us?"]) {
+      expect(screen.getByLabelText(label)).toBeInTheDocument();
+    }
+    expect(screen.getByRole("checkbox", { name: "Class 3" })).toBeInTheDocument();
+    expect(screen.queryByText(/step/i)).not.toBeInTheDocument();
+  });
+
   it("asks for every required answer before sending anything", () => {
     render(<EducatorInviteForm />);
-    next();
+    submit();
     for (const msg of [
       "Please enter your full name.",
       "Enter a 10-digit WhatsApp number.",
@@ -58,13 +57,6 @@ describe("EducatorInviteForm", () => {
       "Enter your school or institution.",
       "Enter your city.",
       "Choose a school board.",
-    ]) {
-      expect(screen.getByText(msg)).toBeInTheDocument();
-    }
-
-    fillSchoolValid();
-    submit();
-    for (const msg of [
       "Pick at least one class.",
       "Pick at least one subject.",
       "Let us know how you found us.",
@@ -75,11 +67,43 @@ describe("EducatorInviteForm", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("links each error to its field for screen readers", () => {
+    render(<EducatorInviteForm />);
+    submit();
+    const name = screen.getByLabelText("Your full name");
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    expect(name).toHaveAccessibleDescription("Please enter your full name.");
+    expect(screen.getByRole("group", { name: "Your role" })).toHaveAccessibleDescription("Choose your role.");
+  });
+
+  it("moves focus to the first field with an error", async () => {
+    render(<EducatorInviteForm />);
+    type("Your full name", "Anita Rao");
+    submit();
+    await waitFor(() => expect(screen.getByLabelText("WhatsApp number")).toHaveFocus());
+  });
+
+  it("focuses a chip group when it holds the first error", async () => {
+    render(<EducatorInviteForm />);
+    type("Your full name", "Anita Rao");
+    type("WhatsApp number", "98765 43210");
+    type("Email address", "anita@school.edu.in");
+    submit();
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Teacher" })).toHaveFocus());
+  });
+
+  it("submits on Enter from any field", async () => {
+    render(<EducatorInviteForm />);
+    fillValid();
+    fireEvent.submit(screen.getByLabelText("City").closest("form")!);
+    expect(await screen.findByText("You're on the list!")).toBeInTheDocument();
+  });
+
   it("wants the text when Other is picked for role", () => {
     render(<EducatorInviteForm />);
     pick("Other");
-    next();
-    expect(screen.getByText("What's your role?")).toBeInTheDocument();
+    submit();
+    expect(screen.getByLabelText("Other role")).toHaveAccessibleDescription("What's your role?");
   });
 
   it("posts the educator's answers to their Google Form", async () => {
@@ -109,8 +133,7 @@ describe("EducatorInviteForm", () => {
 
   it("sends an Other role as Google's Other answer", async () => {
     render(<EducatorInviteForm />);
-    fillSchoolValid("Other");
-    fillTeachingValid();
+    fillValid("Other");
     submit();
     await screen.findByText("You're on the list!");
     const body = fetchMock.mock.calls[0][1].body as URLSearchParams;
@@ -118,67 +141,11 @@ describe("EducatorInviteForm", () => {
     expect(body.get("entry.103157093.other_option_response")).toBe("Counsellor");
   });
 
-  it("treats Enter on step 1 as Continue, not a silent final send", () => {
+  it("moves focus to the success heading", async () => {
     render(<EducatorInviteForm />);
-    type("Your full name", "Anita Rao");
-    type("WhatsApp number", "98765 43210");
-    type("Email address", "anita@school.edu.in");
-    pick("Teacher");
-    type("School / institution", "Delhi Public School");
-    type("City", "Pune");
-    select("School board", "ICSE");
-    fireEvent.submit(screen.getByLabelText("City").closest("form")!);
-
-    expect(screen.getByRole("heading", { name: /Tell us about your teaching/ })).toBeInTheDocument();
-    expect(screen.queryByText("Pick at least one class.")).not.toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("shows step 1's errors when Enter is pressed on an incomplete step 1", () => {
-    render(<EducatorInviteForm />);
-    fireEvent.submit(screen.getByLabelText("City").closest("form")!);
-    expect(screen.getByText("Please enter your full name.")).toBeInTheDocument();
-    expect(screen.queryByText("Pick at least one class.")).not.toBeInTheDocument();
-  });
-
-  it("moves focus to the new step's heading, and back", () => {
-    render(<EducatorInviteForm />);
-    fillSchoolValid();
-    expect(screen.getByRole("heading", { name: /Tell us about your teaching/ })).toHaveFocus();
-    fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByRole("heading", { name: /Tell us about you and your school/ })).toHaveFocus();
-  });
-
-  it("moves focus to the first field with an error", () => {
-    render(<EducatorInviteForm />);
-    type("Your full name", "Anita Rao");
-    next();
-    expect(screen.getByLabelText("WhatsApp number")).toHaveFocus();
-  });
-
-  it("focuses a chip group when it holds the first error", () => {
-    render(<EducatorInviteForm />);
-    type("Your full name", "Anita Rao");
-    type("WhatsApp number", "98765 43210");
-    type("Email address", "anita@school.edu.in");
-    select("School board", "ICSE");
-    next();
-    expect(screen.getByRole("radio", { name: "Teacher" })).toHaveFocus();
-  });
-
-  it("focuses the multi-select when step 2's first error is there", () => {
-    render(<EducatorInviteForm />);
-    fillSchoolValid();
+    fillValid();
     submit();
-    expect(screen.getByText("Choose classes").closest("summary")).toHaveFocus();
-  });
-
-  it("marks the current step for assistive tech", () => {
-    render(<EducatorInviteForm />);
-    const progress = screen.getByRole("list", { name: "Form progress" });
-    expect(progress.querySelector('[aria-current="step"]')).toHaveTextContent("Your school");
-    fillSchoolValid();
-    expect(progress.querySelector('[aria-current="step"]')).toHaveTextContent("Teaching context");
+    await waitFor(() => expect(screen.getByRole("heading", { name: "You're on the list!" })).toHaveFocus());
   });
 
   it("says so when the send fails", async () => {

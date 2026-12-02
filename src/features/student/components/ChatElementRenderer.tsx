@@ -109,7 +109,7 @@ function PointerRefCallout({ text, textEnd, label, page }: {
         whiteSpace: "nowrap",
         fontFamily: "var(--font-body)",
       }}>
-        View in textbook →
+        View in textbook
       </span>
     </button>
   );

@@ -2,32 +2,39 @@
 
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { AuthPageLayout } from "@/features/auth/components/AuthPageLayout";
+import { AuthAside, AuthLayout } from "@/features/auth/components/AuthLayout";
 import { ResetPassword } from "@/features/auth/components/ResetPassword";
+import { RESET_SCENE } from "@/features/auth/authArt";
 
 function ResetPasswordContent() {
   const searchParams = useSearchParams();
   const token = searchParams?.get("token") || "";
   const email = searchParams?.get("email") || "";
 
-  return (
-    <AuthPageLayout 
-      title={<><em>Reset</em> Your Password</>}
-      subtitle="Set a new password to continue learning"
-    >
-      <ResetPassword token={token} initialEmail={email} />
-    </AuthPageLayout>
-  );
+  return <ResetPassword token={token} initialEmail={email} />;
 }
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="w-8 h-8 border-4 border-[#287624]/10 border-t-[#287624] rounded-full animate-spin" />
-      </div>
-    }>
-      <ResetPasswordContent />
-    </Suspense>
+    <AuthLayout
+      back="/login"
+      art={RESET_SCENE}
+      title={
+        <>
+          Set a new <mark className="zv-mark">password</mark>
+        </>
+      }
+      lead="Enter the code from your email and choose a new password to get back to learning."
+      aside={
+        <AuthAside prompt="Remembered it?" href="/login">
+          Log in
+        </AuthAside>
+      }
+    >
+      {/* useSearchParams needs a Suspense boundary; the frame renders straight away around it. */}
+      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+        <ResetPasswordContent />
+      </Suspense>
+    </AuthLayout>
   );
 }

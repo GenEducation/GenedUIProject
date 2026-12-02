@@ -5,6 +5,7 @@ import { TestReadyModal } from "@/features/student/components/TestReadyModal";
 import { useStudentStore } from "@/features/student/store/useStudentStore";
 import { OnboardingFlow } from "@/features/onboarding/components/OnboardingFlow";
 import { PageHint } from "@/features/onboarding/hints/PageHint";
+import { ProCelebration } from "@/features/billing/components/ProCelebration";
 import { useEffect, useState } from "react";
 import { useNotificationStore } from "@/store/useNotificationStore";
 import { ToastStack, ToastItem } from "@/features/teacher/components/Toast";
@@ -57,6 +58,8 @@ export default function StudentLayout({
 
   return (
     <>
+      {/* Marks the student portal for its button system (globals.css, "Student portal buttons"). */}
+      <span data-portal="student" hidden />
       {children}
 
       {/* Global Student Modals */}
@@ -70,6 +73,9 @@ export default function StudentLayout({
           full-screen trail, one step at a time. Afterwards, each page explains itself once with a small hint. */}
       <OnboardingFlow />
       <PageHint />
+
+      {/* "You're Pro!": the padlock unlocks once a payment is verified, wherever the upgrade started. */}
+      <ProCelebration />
 
       {/* Global Real-time Toasts stack */}
       <ToastStack toasts={toasts} onDismiss={dismissToast} />

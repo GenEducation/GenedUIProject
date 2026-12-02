@@ -13,16 +13,19 @@ import {
   type BetaSignup,
 } from "@/features/webapp-campaign/googleForm";
 import {
+  CheckboxField,
   Chip,
   ChipGroup,
-  ConsentField,
-  DoneCard,
-  INPUT,
-  SendError,
+  FormAlert,
+  FormSection,
+  FormSuccess,
+  PRIMARY_LINK,
+  TEXT_LINK,
   TextField,
-  inputTone,
-  isIndianMobile,
-} from "./fields";
+} from "@/features/forms/fields";
+import { useFirstErrorFocus } from "@/features/forms/useFirstErrorFocus";
+import { SCHOOL_SENT_ART } from "@/features/student/theme/momentArt";
+import { isIndianMobile } from "./phone";
 
 type Status = "idle" | "sending" | "done" | "error";
 type Field = "name" | "whatsapp" | "grade" | "board" | "subjects" | "heardFrom" | "consent";
@@ -46,6 +49,7 @@ export function InviteForm() {
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<Status>("idle");
+  const { formRef, focusFirstError } = useFirstErrorFocus();
 
   const clear = (field: Field) => setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
 
@@ -67,7 +71,10 @@ export function InviteForm() {
     ev.preventDefault();
     const e = validate();
     setErrors(e);
-    if (Object.keys(e).length || !grade || !board || !heardFrom) return;
+    if (Object.keys(e).length || !grade || !board || !heardFrom) {
+      focusFirstError();
+      return;
+    }
     setStatus("sending");
     try {
       await submitBetaSignup({
@@ -99,138 +106,141 @@ export function InviteForm() {
 
   if (status === "done") {
     return (
-      <DoneCard message={<>We&apos;ll WhatsApp your invite to +91 {normalisePhone(phone)} soon.</>}>
-        <Link
-          href="/"
-          className="rounded-full bg-[#287624] px-6 py-3.5 text-sm font-bold text-white shadow-[0_8px_20px_-8px_rgba(40,118,36,0.7)] transition-colors hover:bg-[#22661F]"
-        >
+      <FormSuccess
+        title="You're on the list!"
+        art={SCHOOL_SENT_ART}
+        message={<>We&apos;ll WhatsApp your invite to +91 {normalisePhone(phone)} soon.</>}
+      >
+        <Link href="/" className={PRIMARY_LINK}>
           Back to Zoovi
         </Link>
-        <Button variant="tertiary" onClick={addAnother}>
+        <Button variant="outline" size="lg" fullWidth onClick={addAnother}>
           + Add another child
         </Button>
-      </DoneCard>
+      </FormSuccess>
     );
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-6 pt-1">
-      <div className="grid gap-5 sm:grid-cols-2">
-        <TextField
-          id="invite-name"
-          label="Your full name"
-          value={name}
-          onChange={(v) => (setName(v), clear("name"))}
-          error={errors.name}
-          autoComplete="name"
-          placeholder="e.g. Priya Sharma"
-        />
-        <TextField
-          id="invite-phone"
-          label="WhatsApp number"
-          prefix="+91"
-          value={phone}
-          onChange={(v) => (setPhone(v), clear("whatsapp"))}
-          error={errors.whatsapp}
-          type="tel"
-          inputMode="numeric"
-          autoComplete="tel-national"
-          placeholder="98765 43210"
-        />
-      </div>
+    <form ref={formRef} onSubmit={onSubmit} noValidate className="space-y-8">
+      <FormSection title="About you">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <TextField
+            id="invite-name"
+            label="Your full name"
+            value={name}
+            onChange={(e) => (setName(e.target.value), clear("name"))}
+            error={errors.name}
+            autoComplete="name"
+          />
+          <TextField
+            id="invite-phone"
+            label="WhatsApp number"
+            prefix="+91"
+            value={phone}
+            onChange={(e) => (setPhone(e.target.value), clear("whatsapp"))}
+            error={errors.whatsapp}
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            placeholder="98765 43210"
+          />
+        </div>
+      </FormSection>
 
-      <ChipGroup legend="Child's class" error={errors.grade}>
-        {GRADES.map((g) => (
-          <Chip key={g} type="radio" name="grade" checked={grade === g} onChange={() => (setGrade(g), clear("grade"))}>
-            {g.replace("Grade ", "Class ")}
-          </Chip>
-        ))}
-      </ChipGroup>
+      <FormSection title="About your child">
+        <ChipGroup id="invite-grade" legend="Child's class" error={errors.grade}>
+          {GRADES.map((g) => (
+            <Chip key={g} type="radio" name="grade" checked={grade === g} onChange={() => (setGrade(g), clear("grade"))}>
+              {g.replace("Grade ", "Class ")}
+            </Chip>
+          ))}
+        </ChipGroup>
 
-      <ChipGroup legend="School board" error={errors.board}>
-        {BOARDS.map((b) => (
-          <Chip key={b} type="radio" name="board" checked={board === b} onChange={() => (setBoard(b), clear("board"))}>
-            {b}
-          </Chip>
-        ))}
-        {board === "Other" && (
-          <input
+        <ChipGroup id="invite-board" legend="School board" error={board === "Other" ? undefined : errors.board}>
+          {BOARDS.map((b) => (
+            <Chip key={b} type="radio" name="board" checked={board === b} onChange={() => (setBoard(b), clear("board"))}>
+              {b}
+            </Chip>
+          ))}
+        </ChipGroup>
+        {board === "Other" ? (
+          <TextField
+            id="invite-other-board"
+            label="Other board"
             value={otherBoard}
             onChange={(e) => (setOtherBoard(e.target.value), clear("board"))}
-            placeholder="Which board?"
-            aria-label="Other board"
-            className={`${INPUT} mt-1 ${inputTone(!!errors.board)}`}
+            error={errors.board}
           />
-        )}
-      </ChipGroup>
+        ) : null}
+      </FormSection>
 
-      <ChipGroup legend="Subjects" error={errors.subjects}>
-        {SUBJECTS.map((s) => (
-          <Chip
-            key={s}
-            type="checkbox"
-            name="subjects"
-            checked={subjects.includes(s)}
-            onChange={() => {
-              setSubjects((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]));
-              clear("subjects");
-            }}
-          >
-            {s}
-          </Chip>
-        ))}
-      </ChipGroup>
+      <FormSection title="Learning preferences">
+        <ChipGroup id="invite-subjects" legend="Subjects" hint="Pick all that apply." error={errors.subjects}>
+          {SUBJECTS.map((s) => (
+            <Chip
+              key={s}
+              type="checkbox"
+              name="subjects"
+              checked={subjects.includes(s)}
+              onChange={() => {
+                setSubjects((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]));
+                clear("subjects");
+              }}
+            >
+              {s}
+            </Chip>
+          ))}
+        </ChipGroup>
 
-      <ChipGroup legend="How did you hear about us?" error={errors.heardFrom}>
-        {HEARD_FROM.map((h) => (
-          <Chip
-            key={h}
-            type="radio"
-            name="heardFrom"
-            checked={heardFrom === h}
-            onChange={() => (setHeardFrom(h), clear("heardFrom"))}
-          >
-            {h}
-          </Chip>
-        ))}
-        {heardFrom === "Other" && (
-          <input
+        <ChipGroup
+          id="invite-heard-from"
+          legend="How did you hear about us?"
+          error={heardFrom === "Other" ? undefined : errors.heardFrom}
+        >
+          {HEARD_FROM.map((h) => (
+            <Chip
+              key={h}
+              type="radio"
+              name="heardFrom"
+              checked={heardFrom === h}
+              onChange={() => (setHeardFrom(h), clear("heardFrom"))}
+            >
+              {h}
+            </Chip>
+          ))}
+        </ChipGroup>
+        {heardFrom === "Other" ? (
+          <TextField
+            id="invite-other-heard-from"
+            label="Where did you hear about us"
             value={otherHeardFrom}
             onChange={(e) => (setOtherHeardFrom(e.target.value), clear("heardFrom"))}
-            placeholder="Tell us where"
-            aria-label="Where did you hear about us"
-            className={`${INPUT} mt-1 ${inputTone(!!errors.heardFrom)}`}
+            error={errors.heardFrom}
           />
-        )}
-      </ChipGroup>
+        ) : null}
+      </FormSection>
 
-      <ConsentField checked={consent} onChange={(v) => (setConsent(v), clear("consent"))} error={errors.consent} />
+      <div className="space-y-5 border-t border-border pt-6">
+        <CheckboxField id="invite-consent" checked={consent} onCheckedChange={(v) => (setConsent(v), clear("consent"))} error={errors.consent}>
+          Yes, GenEd can contact me on WhatsApp about my invite and ask for feedback.
+        </CheckboxField>
 
-      {status === "error" ? <SendError /> : null}
+        {status === "error" ? <FormAlert>Couldn&apos;t send. Please check your connection and try again.</FormAlert> : null}
 
-      <Button type="submit" size="lg" fullWidth loading={status === "sending"}>
-        Request my invite
-      </Button>
+        <Button type="submit" size="lg" fullWidth loading={status === "sending"}>
+          Request my invite
+        </Button>
 
-      <div className="space-y-1.5 text-center text-sm font-medium text-[#3B5533]/60">
-        <p>
-          A teacher or school?{" "}
-          <Link
-            href="/get-an-invite/educators"
-            className="font-bold text-[#287624] transition-colors hover:text-[#22661F] hover:underline"
-          >
-            Get an educator invite
+        <p className="text-center text-sm text-ink-mid">
+          Teacher or school?{" "}
+          <Link href="/get-an-invite/educators" className={TEXT_LINK}>
+            Educator invite
           </Link>
-        </p>
-        <p>
-          Already have an account?{" "}
-          <Link href="/login" className="font-bold text-[#287624] transition-colors hover:text-[#22661F] hover:underline">
-            Log in
-          </Link>
-        </p>
-        <p>
-          Have a question?{" "}
-          <Link href="/faq#parents" className="font-bold text-[#287624] transition-colors hover:text-[#22661F] hover:underline">
+          <span aria-hidden="true" className="mx-2">
+            ·
+          </span>
+          <Link href="/faq#parents" className={TEXT_LINK}>
             Read the FAQs
           </Link>
         </p>

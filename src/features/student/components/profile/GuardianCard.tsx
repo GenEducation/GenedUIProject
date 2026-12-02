@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpen, Check, Clock3, FileText, Loader2, Plus, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import { BookOpen, Check, Clock3, FileText, Loader2, Plus, ShieldCheck, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useStudentStore } from "../../store/useStudentStore";
 import { useGuardianStatus } from "../../hooks/useGuardianStatus";
 import type { GuardianStatus } from "../../services/studentService";
 import { studentService } from "../../services/studentService";
 import { VerifyParentEmail } from "../guardian/VerifyParentEmail";
-import { CardHeading, ProfileCard, StatusPill } from "./ProfileCard";
+import { GUARDIAN_LINKED_ART, INVITE_PARENT_ART } from "../../theme/momentArt";
+import { PROFILE_ANCHOR } from "./profilePriority";
+import { CardActions, CardHeading, ProfileCard, StatusPill } from "./ProfileCard";
 
 const SEES: { Icon: LucideIcon; text: string }[] = [
   { Icon: FileText, text: "Report card" },
@@ -35,9 +37,15 @@ function stepsDone(status: GuardianStatus | null): number {
  * Otherwise: the three steps to a connection on one line, with those behind the student ticked off. Kept to two short
  * lines so the card never grows taller than its row partner in the 2-up grid.
  */
-function PrivacyPanel({ linked, done }: { linked: boolean; done: number }) {
+function PrivacyPanel({ linked, done, aside = false }: { linked: boolean; done: number; aside?: boolean }) {
+  // `aside`: on the wide "Needs you" card it stands in its own column beside the action, the steps one under another.
+  const side = (cls: string) => (aside ? cls : "");
   return (
-    <div className="mt-5 rounded-2xl bg-[var(--soft-surface)]/55 px-4 py-3 sm:ml-[68px]">
+    <div
+      className={`mt-5 rounded-2xl bg-[var(--soft-surface)]/55 px-4 py-3 sm:ml-[68px] ${side(
+        "@[860px]/card:!ml-0 @[860px]/card:!mt-1 @[860px]/card:self-start @[860px]/card:px-5 @[860px]/card:py-4",
+      )}`}
+    >
       <p className="flex items-center gap-2 text-[13px] font-semibold text-[var(--ink)]">
         <ShieldCheck size={17} className="flex-none text-[var(--primary)]" aria-hidden />
         {linked ? "Only they can see your learning" : "Nothing is shared until they confirm"}
@@ -52,13 +60,16 @@ function PrivacyPanel({ linked, done }: { linked: boolean; done: number }) {
           ))}
         </ul>
       ) : (
-        <ol className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1" aria-label="How connecting works">
+        <ol
+          className={`mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 ${side("@[860px]/card:mt-3 @[860px]/card:flex-col @[860px]/card:items-start @[860px]/card:gap-y-2.5")}`}
+          aria-label="How connecting works"
+        >
           {STEPS.map((text, i) => {
             const isDone = i < done;
             const isNow = i === done;
             return (
               <li key={text} className="flex items-center gap-1.5">
-                {i > 0 && <span aria-hidden className="h-px w-4 bg-[var(--surface-border)]" />}
+                {i > 0 && <span aria-hidden className={`h-px w-4 bg-[var(--surface-border)] ${side("@[860px]/card:hidden")}`} />}
                 <span
                   aria-hidden
                   className={`flex h-5 w-5 flex-none items-center justify-center rounded-full text-[10.5px] font-extrabold ${isDone ? "bg-[var(--primary)] text-white" : isNow ? "bg-white text-[var(--primary)] ring-[1.5px] ring-[var(--primary)]" : "bg-white text-[var(--text-muted)]"}`}
@@ -79,7 +90,7 @@ function PrivacyPanel({ linked, done }: { linked: boolean; done: number }) {
 }
 
 /** What the pill says for each state: a PENDING link is never "connected". */
-export function guardianPill(status: GuardianStatus | null): { tone: "on" | "pending" | "off"; label: string } {
+export function guardianPill(status: GuardianStatus | null): { tone: "on" | "pending" | "off" | "todo"; label: string } {
   switch (status?.state) {
     case "linked":
       return { tone: "on", label: "Connected" };
@@ -92,7 +103,8 @@ export function guardianPill(status: GuardianStatus | null): { tone: "on" | "pen
     case "declined":
       return { tone: "off", label: "Not connected" };
     default:
-      return { tone: "off", label: "Not connected" };
+      // No parent on file yet: not an error, just not done.
+      return { tone: "todo", label: "Not connected" };
   }
 }
 
@@ -105,10 +117,20 @@ export function guardianPill(status: GuardianStatus | null): { tone: "on" | "pen
  * (or whose parent declined) can still ask a parent account to connect by
  * email or phone (`POST /parent/link`), which the parent then confirms.
  */
-export function GuardianCard({ index }: { index: number }) {
+export function GuardianCard({
+  index,
+  guardian,
+  featured = false,
+}: {
+  index: number;
+  /** The page's own read of the guardian status (StudentProfile shares it with "Needs you"); read here if absent. */
+  guardian?: ReturnType<typeof useGuardianStatus>;
+  featured?: boolean;
+}) {
   const { studentProfile, linkParent, partnerRequestStatus } = useStudentStore();
   const studentId = studentProfile?.user_id;
-  const { status, setStatus, refresh } = useGuardianStatus(studentId);
+  const own = useGuardianStatus(guardian ? undefined : studentId);
+  const { status, setStatus, refresh } = guardian ?? own;
   const [open, setOpen] = useState(false);
   const [contact, setContact] = useState("");
   const [resendNote, setResendNote] = useState("");
@@ -145,16 +167,35 @@ export function GuardianCard({ index }: { index: number }) {
   const linked = status?.state === "linked";
   const who = status?.linked_parent_name || status?.linked_parent_email || null;
 
-  return (
-    <ProfileCard index={index} className="flex flex-col">
+  const canResend = status?.state === "awaiting_parent_registration" && !!status.can_resend_invitation;
+  const actions =
+    !linked && ((canAskByContact && !open) || canResend) ? (
+      <CardActions>
+        {canAskByContact && !open && (
+          <Button variant="primary" size="md" onClick={() => setOpen(true)} leadingIcon={<Plus size={17} />}>
+            Invite guardian
+          </Button>
+        )}
+        {canResend && (
+          <Button variant="outline" size="md" loading={resending} disabled={resending} onClick={resend}>
+            Resend invitation
+          </Button>
+        )}
+      </CardActions>
+    ) : null;
+
+  const main = (
+    <>
       <CardHeading
-        icon={<Users size={24} strokeWidth={1.9} />}
-        title="Guardian"
+        // Linked: a plug pushed home in its power strip. Otherwise: an invitation, its lime card half out of the envelope.
+        art={linked ? GUARDIAN_LINKED_ART : INVITE_PARENT_ART}
+        title={featured ? "Connect your guardian" : "Guardian"}
+        status={<StatusPill tone={pill.tone}>{pill.label}</StatusPill>}
         description={linked ? "Your parent or guardian can follow your progress and reports." : "Invite a parent or guardian to follow your progress and reports."}
       />
 
-      {/* Connected: who it is, in one row. Otherwise: where the link stands, and the invite. */}
-      {linked ? (
+      {/* Connected: who it is, in one row (the pill above says connected). */}
+      {linked && (
         <div
           className="mt-5 flex items-center gap-3 rounded-2xl border border-[var(--surface-border)] px-4 py-3 sm:ml-[68px]"
           data-testid="guardian-connected-to"
@@ -165,31 +206,12 @@ export function GuardianCard({ index }: { index: number }) {
           >
             {(who ?? "G").charAt(0)}
           </span>
-          {/* The status sits under who it is, so a long email keeps the row's full width on any screen. */}
           <div className="min-w-0 flex-1 leading-tight">
             <p className="break-all text-[14px] font-bold text-[var(--ink)]">{who ?? "Your guardian"}</p>
             {status?.linked_parent_name && status.linked_parent_email && (
               <p className="mt-0.5 break-all text-[12.5px] text-[var(--text-mid)]">{status.linked_parent_email}</p>
             )}
-            <p className="mt-1 inline-flex items-center gap-1 text-[12.5px] font-bold text-[var(--primary)]">
-              <Check size={13} strokeWidth={3} aria-hidden />
-              {pill.label}
-            </p>
           </div>
-        </div>
-      ) : (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 sm:pl-[68px]">
-          <StatusPill tone={pill.tone}>{pill.label}</StatusPill>
-          {canAskByContact && !open && (
-            <Button variant="primary" size="md" onClick={() => setOpen(true)} leadingIcon={<Plus size={17} />} className="rounded-full px-6">
-              Invite guardian
-            </Button>
-          )}
-          {status?.state === "awaiting_parent_registration" && status.can_resend_invitation && (
-            <Button variant="outline" size="sm" pill loading={resending} disabled={resending} onClick={resend}>
-              Resend invitation
-            </Button>
-          )}
         </div>
       )}
 
@@ -206,7 +228,7 @@ export function GuardianCard({ index }: { index: number }) {
             </p>
           )}
           {status.state === "email_unverified" && studentId && status.parent_email && (
-            <VerifyParentEmail studentId={studentId} parentEmail={status.parent_email} onVerified={setStatus} />
+            <VerifyParentEmail studentId={studentId} parentEmail={status.parent_email} onVerified={setStatus} prominent={featured} />
           )}
           {resendNote && <p className="text-[12.5px] font-semibold text-[var(--text-mid)]">{resendNote}</p>}
         </div>
@@ -238,9 +260,28 @@ export function GuardianCard({ index }: { index: number }) {
         </form>
       )}
 
-      {/* Spacer: when its row partner is taller, the footer panel settles at the bottom. */}
-      <div aria-hidden className="flex-1" />
-      <PrivacyPanel linked={linked} done={stepsDone(status)} />
+    </>
+  );
+
+  return (
+    <ProfileCard id={PROFILE_ANCHOR.guardian} index={index} featured={featured}>
+      {featured ? (
+        // The wide "Needs you" card: the ask on the left, how connecting works beside it.
+        <div className="flex flex-1 flex-col @[860px]/card:grid @[860px]/card:grid-cols-[minmax(0,1fr)_280px] @[860px]/card:gap-10">
+          <div className="flex flex-col">
+            {main}
+            {actions}
+          </div>
+          <PrivacyPanel linked={linked} done={stepsDone(status)} aside />
+        </div>
+      ) : (
+        <>
+          {main}
+          {/* The buttons and the panel settle at the card's foot when its row partner is taller. */}
+          {actions ?? <div aria-hidden className="flex-1" />}
+          <PrivacyPanel linked={linked} done={stepsDone(status)} />
+        </>
+      )}
     </ProfileCard>
   );
 }

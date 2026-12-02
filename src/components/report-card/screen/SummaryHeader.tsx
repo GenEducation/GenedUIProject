@@ -166,7 +166,6 @@ function Callout({
           {subject.subject} <span style={{ color: tone.ink }}>({subject.mastery}%)</span>
         </span>
       </span>
-      <TintIcon name="actions/right-arrow" color="var(--rs-ink-soft)" size={13} className="transition-transform group-hover:translate-x-0.5" />
     </button>
   );
 }

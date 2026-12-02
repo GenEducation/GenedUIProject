@@ -2,7 +2,8 @@
 
 import { useState, useEffect, ChangeEvent, FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { AuthShell } from "@/features/auth/components/AuthShell";
+import { AuthAside, AuthLayout } from "@/features/auth/components/AuthLayout";
+import { PreloadStudyDeck } from "@/features/auth/components/PreloadStudyDeck";
 import { SignUp } from "@/features/auth/components/SignUp";
 import { signUp, SignUpFields } from "@/features/auth/authService";
 import { useStudentStore } from "@/features/student/store/useStudentStore";
@@ -160,7 +161,21 @@ export function RegisterForm() {
 
   return (
     <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || ""}>
-      <AuthShell title="Create your account" width="xl">
+      <PreloadStudyDeck />
+      <AuthLayout
+        width="md"
+        title={
+          <>
+            Create your <mark className="zv-mark">account</mark>
+          </>
+        }
+        lead="Set up Zoovi for a student or a parent in a couple of minutes."
+        aside={
+          <AuthAside prompt="Have an account?" href="/login">
+            Log in
+          </AuthAside>
+        }
+      >
         <SignUp
               signupData={signupData}
               onChange={handleChange}
@@ -170,7 +185,7 @@ export function RegisterForm() {
               errors={errors}
           onGoogleSuccess={(token) => setGoogleSignUpToken(token)}
         />
-      </AuthShell>
+      </AuthLayout>
     </GoogleOAuthProvider>
   );
 }

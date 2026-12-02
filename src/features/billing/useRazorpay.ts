@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createOrder, verifyPayment } from "./paymentService";
+import { useProCelebration } from "./proCelebrationStore";
 import { loadRazorpayScript } from "./loadRazorpayScript";
 import { useStudentStore } from "@/features/student/store/useStudentStore";
 import { asError } from "@/utils/errors";
@@ -81,6 +82,8 @@ export const useRazorpay = () => {
               studentStore.setRateLimitHit(false);
             }
 
+            // The celebration (ProCelebration, in the student layout): the padlock unlocks.
+            useProCelebration.getState().show(result.plan_expires_at);
             onSuccess?.(result.plan_expires_at);
           } catch (err) {
             onError?.(asError(err).message || "Verification failed");

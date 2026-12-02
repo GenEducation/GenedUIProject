@@ -174,10 +174,10 @@ export function GuardianInvitePopup() {
         )}
 
         <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center">
-          <Button variant="tertiary" onClick={dismiss} className="rounded-full sm:mr-auto">
+          <Button variant="tertiary" onClick={dismiss} className="sm:mr-auto">
             Maybe later
           </Button>
-          <Button variant="primary" onClick={() => router.push(PARENT_SIGN_UP)} className="rounded-full">
+          <Button variant="primary" onClick={() => router.push(PARENT_SIGN_UP)}>
             Create parent account
           </Button>
         </div>

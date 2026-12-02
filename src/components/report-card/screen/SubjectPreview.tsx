@@ -100,7 +100,7 @@ export function SubjectPreview({
 
       <div className="p-4">
         {mode === "preview" ? (
-          <Button variant="primary" size="lg" fullWidth onClick={onViewDetails} trailingIcon={<TintIcon name="actions/right-arrow" color="#fff" size={12} />}>
+          <Button variant="primary" size="lg" fullWidth onClick={onViewDetails}>
             View chapter breakdown
           </Button>
         ) : (

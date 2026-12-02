@@ -109,6 +109,14 @@ export const NO_SUBJECTS_ART = layered("no-subjects", 512, 512, [["accent", "47.
 export const ONBOARD_GATE_ART = animated("onboard-gate", 360, 22);
 /** A little paper loudspeaker; lime sound rings pop out and spread. */
 export const ONBOARD_VOICE_ART = animated("onboard-voice", 360, 20);
+/** Go Pro: an old Indian brass padlock (a taala) in paper, its lime shackle locked (PRO_UNLOCK_ART's first frame,
+ *  cropped to the lock). */
+export const PRO_LOCK_ART = art("pro-unlock-start", 247, 247);
+/** You're Pro: the paisley cover swings aside, the key slides in and turns, the lime shackle pops up and swings
+ *  open, three lime sparkles burst out. */
+export const PRO_UNLOCK_ART = animated("pro-unlock", 360, 30);
+/** Profile, learning preferences: a paper headset drops onto its stand, its lime mic swings into place. */
+export const PROFILE_PREFS_ART = animated("profile-prefs", 360, 20);
 /** A lime flag drops onto a small paper summit, plants and settles. */
 export const ONBOARD_SUMMIT_ART = animated("onboard-summit", 360, 22);
 /** Meet your tutor: a paper speech bubble with ink hello lines; a lime hand pops up behind it and waves twice. */

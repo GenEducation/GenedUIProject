@@ -1,7 +1,7 @@
 "use client";
 
 import { ChangeEvent, FormEvent, useState, useEffect } from "react";
-import { Eye, EyeOff, ArrowLeft, ArrowRight } from "lucide-react";
+import { Eye, EyeOff, ArrowLeft } from "lucide-react";
 import { GoogleAuthButton } from "./GoogleAuthButton";
 import { motion, AnimatePresence } from "framer-motion";
 import { RoleCard } from "./RoleCard";
@@ -507,7 +507,6 @@ export function SignUp({
             fullWidth
             loading={isSubmitting}
             disabled={!signupData.grade}
-            trailingIcon={<ArrowRight size={16} />}
           >
             Create Account
           </Button>
@@ -670,7 +669,6 @@ export function SignUp({
           size="lg"
           fullWidth
           loading={isSubmitting}
-          trailingIcon={<ArrowRight size={16} />}
         >
           Create Account
         </Button>

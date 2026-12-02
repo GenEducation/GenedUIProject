@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { UpgradeButton } from "@/features/billing/UpgradeButton";
 import { ZooviLogo, wordmarkLetterOffset } from "@/components/shared/ZooviLogo";
+import { MomentArt } from "@/components/shared/MomentArt";
+import { PRO_LOCK_ART } from "../theme/momentArt";
 
 /* ═══ TOKENS ═══ — sourced from STUDENT_COLORS (see theme/colors.ts) */
 const C = {
@@ -226,43 +228,59 @@ export const StudentHomeSidebar = React.memo(function StudentHomeSidebar({
             ))}
           </nav>
 
-          {/* Upgrade — the sidebar's single call to action. Anchored at the
-              bottom, where it is the only thing in the empty space, on a deep
-              green card so the citron button gets the strongest contrast we
-              have. Student name/avatar are already in every page header, so
-              they no longer repeat here. Hidden entirely for PRO. */}
+          {/* Upgrade: the sidebar's single call to action, built like the dashboard's own cards (white, hairline
+              border, a paper-and-ink render beside a Fredoka title) and its main button (the Continue Learning pill,
+              a lime badge holding the icon). Quiet next to the dashboard, but the only thing in the sidebar's empty
+              space. Student name/avatar are already in every page header, so they don't repeat here. Hidden for PRO. */}
           {!isPro && studentProfile?.user_id && (
-            <div
-              className="mt-auto relative overflow-hidden rounded-2xl"
-              style={{
-                padding: "16px 14px 14px",
-                background: `linear-gradient(160deg, ${STUDENT_COLORS.primary} 0%, ${STUDENT_COLORS.ink} 100%)`,
-                boxShadow: "0 12px 26px -16px rgb(29 99 21 / 0.7)",
-              }}
+            <section
+              aria-labelledby="go-pro-title"
+              className="group/gopro mt-auto relative overflow-hidden rounded-[22px]"
+              style={{ background: STUDENT_COLORS.card, border: `1px solid ${C.sidebarBorder}`, padding: "16px 14px 14px" }}
             >
+              {/* A paper padlock, locked: Pro is what opens it (and when a payment goes through, it unlocks:
+                  ProCelebration). Still at rest (a sidebar is on screen all session); it lifts and tips while you
+                  hover the card. */}
               <div
-                aria-hidden
-                className="absolute rounded-full pointer-events-none"
-                style={{ width: 120, height: 120, right: -44, top: -54, background: "radial-gradient(circle, rgb(217 242 121 / 0.28), transparent 70%)" }}
-              />
-              <div className="relative text-[15px] font-extrabold text-white leading-tight">Go Pro</div>
-              <p className="relative mt-1 mb-3 text-[12.5px] leading-snug" style={{ color: "#C2DA94" }}>
+                className="pointer-events-none absolute transition-transform duration-500 ease-out group-hover/gopro:-translate-y-1 group-hover/gopro:-rotate-6 motion-reduce:transition-none motion-reduce:group-hover/gopro:transform-none"
+                style={{ top: 10, right: 12 }}
+              >
+                <MomentArt art={PRO_LOCK_ART} width={50} shadow={false} />
+              </div>
+              <h2
+                id="go-pro-title"
+                className="relative m-0 flex items-center gap-1.5 text-[19px] leading-tight"
+                style={{ color: STUDENT_COLORS.ink, fontFamily: "var(--font-display)" }}
+              >
+                Go
+                <span
+                  className="rounded-full px-2 py-px text-[15px]"
+                  style={{ background: STUDENT_COLORS.accent, color: STUDENT_COLORS.ink }}
+                >
+                  Pro
+                </span>
+              </h2>
+              <p
+                className="relative m-0 mt-1.5 max-w-[150px] text-[13px] leading-snug"
+                style={{ color: STUDENT_COLORS.textMid }}
+              >
                 Keep learning with {titleCase(studentProfile.ai_name || "Zoovi")}, no daily limits.
               </p>
               <UpgradeButton
+                appearance="pill"
                 userId={studentProfile.user_id}
                 userName={getStudentDisplayName(studentProfile)}
                 userEmail={studentProfile.email}
                 billingCycle="monthly"
                 onError={showUpgradeError}
-                className="relative w-full justify-center text-[13px] py-2.5 rounded-xl"
+                className="relative mt-3.5 w-full"
               />
               {upgradeError && (
-                <p role="alert" className="relative mt-2 mb-0 text-[12px] leading-snug text-white">
+                <p role="alert" className="relative m-0 mt-2 text-[12px] leading-snug text-danger-ink">
                   {upgradeError}
                 </p>
               )}
-            </div>
+            </section>
           )}
         </div>
       )}
@@ -309,18 +327,19 @@ export const StudentHomeSidebar = React.memo(function StudentHomeSidebar({
             })}
           </nav>
 
-          {/* Collapsed rail: the same upgrade action as a compact citron spark. */}
+          {/* Collapsed rail: the same upgrade action as the pill's lime badge on its own. */}
           {!isPro && studentProfile?.user_id && (
-            <div className="mt-auto" title="Upgrade to Pro">
+            <div className="mt-auto" title="Unlock Pro">
               <UpgradeButton
                 userId={studentProfile.user_id}
                 userName={getStudentDisplayName(studentProfile)}
                 userEmail={studentProfile.email}
                 billingCycle="monthly"
                 onError={showUpgradeError}
-                className="!w-11 !h-11 !px-0 !py-0 justify-center rounded-xl"
+                appearance="badge"
+                className="h-11 w-11 justify-center"
               >
-                <span className="sr-only">Upgrade to Pro</span>
+                <span className="sr-only">Unlock Pro</span>
               </UpgradeButton>
             </div>
           )}

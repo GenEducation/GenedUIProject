@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronRight, Loader2, MicOff } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Loader2, MicOff } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { updateProfile } from "@/features/auth/authService";
@@ -14,13 +14,24 @@ import { useStudentStore, type StudentProfile } from "../../store/useStudentStor
  * 0036), which the next voice lesson speaks in. No pick, or one the catalogue dropped, shows the catalogue's default: what
  * the backend speaks for such a student too.
  */
-export function TutorVoiceControl({ persist }: { persist: (next: StudentProfile, accessToken?: string) => void }) {
+export function TutorVoiceControl({
+  persist,
+  onSampleChange,
+}: {
+  persist: (next: StudentProfile, accessToken?: string) => void;
+  /** Told when a voice sample starts and stops playing (the card's loudspeaker plays its rings meanwhile). */
+  onSampleChange?: (playing: boolean) => void;
+}) {
   const profile = useStudentStore((s) => s.studentProfile);
   const { voices, error: loadError, loaded } = useVoiceCatalogue();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const preview = useVoicePreview();
+  const samplePlaying = preview.playing?.state === "playing";
+  useEffect(() => {
+    onSampleChange?.(samplePlaying);
+  }, [samplePlaying, onSampleChange]);
 
   const saved = profile?.tutor_voice;
   const defaultId = voices.find((v) => v.is_default)?.id ?? "";
@@ -50,7 +61,7 @@ export function TutorVoiceControl({ persist }: { persist: (next: StudentProfile,
     <>
       {/* The current voice as one field, shaped like the other preferences' controls: hear it on the left, open the
           catalogue from the rest. */}
-      <div className="flex min-h-[56px] items-center gap-2.5 rounded-xl bg-white py-2 pl-2 pr-1 ring-1 ring-[var(--surface-border)] transition hover:ring-[var(--tutor-soft)]">
+      <div className="flex min-h-[56px] items-center gap-2.5 rounded-full bg-white py-2 pl-2 pr-2 ring-1 ring-[var(--surface-border)] transition hover:ring-[var(--tutor-soft)]">
         {currentVoice ? (
           <PlayButton voice={currentVoice} preview={preview} />
         ) : (
@@ -64,7 +75,7 @@ export function TutorVoiceControl({ persist }: { persist: (next: StudentProfile,
           onClick={() => setOpen(true)}
           disabled={!voices.length}
           aria-label="Change voice"
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-lg py-1 pl-0.5 pr-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)] disabled:cursor-not-allowed"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-full py-1 pl-0.5 pr-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)] disabled:cursor-not-allowed"
         >
           <span className="min-w-0 flex-1" aria-live="polite">
             <span className="block truncate text-[14px] font-bold text-[var(--ink)]">
@@ -80,7 +91,7 @@ export function TutorVoiceControl({ persist }: { persist: (next: StudentProfile,
           </span>
           {voices.length > 0 && (
             <span className="flex flex-none items-center gap-0.5 text-[12.5px] font-bold text-[var(--primary)]">
-              Change <ChevronRight size={15} strokeWidth={2.4} aria-hidden />
+              Change
             </span>
           )}
         </button>

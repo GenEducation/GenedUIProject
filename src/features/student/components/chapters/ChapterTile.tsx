@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, Check, Loader2, Play } from "lucide-react";
+import { Check, Loader2, Play } from "lucide-react";
 import { learnerService } from "../../learner/learnerService";
 import { paletteFor } from "../../learner/cardPalettes";
 import type { LearnerChapter } from "../../learner/types";
@@ -198,7 +198,7 @@ function StatusFooter({ id, status, loading, current }: { id: string; status: Ch
           <span data-testid="chapter-status-loading" className="h-2.5 w-28 animate-pulse rounded-full bg-[var(--soft-surface)]" />
         ) : (
           <span className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-[var(--primary-ink)]/70">
-            Open chapter <ArrowRight size={13} strokeWidth={2.5} aria-hidden />
+            Open chapter
           </span>
         )}
       </div>

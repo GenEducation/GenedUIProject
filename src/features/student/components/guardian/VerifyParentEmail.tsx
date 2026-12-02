@@ -15,11 +15,15 @@ export function VerifyParentEmail({
   studentId,
   parentEmail,
   onVerified,
+  prominent = false,
 }: {
   studentId: string;
   parentEmail: string;
   onVerified: (status: GuardianStatus) => void;
+  /** Full-size buttons, for when this is the page's main task (the profile's "Needs you" card). */
+  prominent?: boolean;
 }) {
+  const size = prominent ? "md" : "sm";
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -53,12 +57,12 @@ export function VerifyParentEmail({
 
   return (
     <div className="space-y-2.5">
-      <p className="text-[13px] leading-relaxed text-[var(--text-mid)]">
-        Let&apos;s check <strong>{parentEmail}</strong> is really your parent&apos;s address. We&apos;ll email them a
-        6-digit code; ask them for it and type it here.
+      <p className="max-w-[62ch] text-[13px] leading-relaxed text-[var(--text-mid)]">
+        Let&apos;s check <strong>{parentEmail}</strong>{" "}is really your parent&apos;s address. We&apos;ll email them a
+        6&#8209;digit code; ask them for it and type it here.
       </p>
       {!sent ? (
-        <Button variant="primary" size="sm" loading={busy} disabled={busy} onClick={send}>
+        <Button variant="primary" size={size} pill={prominent} loading={busy} disabled={busy} onClick={send}>
           Send code to my parent
         </Button>
       ) : (
@@ -79,10 +83,10 @@ export function VerifyParentEmail({
             aria-label="Code from your parent"
             className="w-36 rounded-xl border border-[var(--surface-border)] bg-[var(--canvas)] px-3 py-2 text-[14px] outline-none focus:border-[var(--primary)]"
           />
-          <Button type="submit" variant="primary" size="sm" loading={busy} disabled={busy || code.trim().length < 6}>
+          <Button type="submit" variant="primary" size={size} pill={prominent} loading={busy} disabled={busy || code.trim().length < 6}>
             Verify
           </Button>
-          <Button type="button" variant="tertiary" size="sm" disabled={busy} onClick={send}>
+          <Button type="button" variant="tertiary" size={size} disabled={busy} onClick={send}>
             Send a new code
           </Button>
         </form>

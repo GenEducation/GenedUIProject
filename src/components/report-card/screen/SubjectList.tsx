@@ -4,7 +4,7 @@ import React from "react";
 import { motion } from "framer-motion";
 import type { SubjectSummary } from "../selectors";
 import { relativeDay } from "../selectors";
-import { Icon, TintIcon } from "./icons";
+import { Icon } from "./icons";
 import { BandChip, Bar, CARD, COVERAGE_COLOR, FOCUS_RING, MetaStat, Ring, SubjectGlyph, plural } from "./primitives";
 
 export function SubjectList({
@@ -110,13 +110,6 @@ function SubjectRow({
           </Ring>
           <Ring value={s.coverage} color={COVERAGE_COLOR} size={54} stroke={5} label="Coverage" valueClassName="text-[13px]" />
         </div>
-
-        <TintIcon
-          name="actions/right-arrow"
-          color={active ? "var(--rs-brand)" : "var(--rs-ink-soft)"}
-          size={14}
-          className="self-center transition-transform duration-300 group-hover:translate-x-0.5"
-        />
       </div>
     </button>
   );

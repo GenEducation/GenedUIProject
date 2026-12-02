@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Link2, Loader2, School } from "lucide-react";
+import { Link2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useStudentStore } from "../../store/useStudentStore";
 import type { PartnerAssociationStatus } from "@/features/student/services/studentService";
-import { CardHeading, ProfileCard, StatusPill } from "./ProfileCard";
+import { NO_SUBJECTS_ART, SCHOOL_SENT_ART } from "../../theme/momentArt";
+import { PROFILE_ANCHOR } from "./profilePriority";
+import { CardActions, CardHeading, ProfileCard, StatusPill } from "./ProfileCard";
 
 /** Dropdown hint for a school the student already has a request with. */
 const PARTNER_STATUS_HINT: Record<PartnerAssociationStatus, string | undefined> = {
@@ -17,7 +19,7 @@ const PARTNER_STATUS_HINT: Record<PartnerAssociationStatus, string | undefined> 
   REVOKED: "Access ended",
 };
 
-export function SchoolCard({ index }: { index: number }) {
+export function SchoolCard({ index, featured = false }: { index: number; featured?: boolean }) {
   const {
     availablePartners,
     enrolledPartners,
@@ -39,50 +41,50 @@ export function SchoolCard({ index }: { index: number }) {
     setPicking(false);
   };
 
+  const status = isEnrolledPartnersLoading ? (
+    <Loader2 size={18} className="animate-spin text-[var(--text-muted)]" aria-label="Loading school" />
+  ) : connected ? (
+    enrolledPartners.map((p, i) => (
+      <StatusPill key={p.partner_id ?? p.id ?? `ep-${i}`} tone="on">
+        {p.organization ?? "Connected"}
+      </StatusPill>
+    ))
+  ) : pending.length > 0 ? (
+    pending.map((p, i) => (
+      <StatusPill key={p.partner_id ?? p.id ?? `pp-${i}`} tone="pending">
+        Pending · {p.organization}
+      </StatusPill>
+    ))
+  ) : (
+    <StatusPill tone="todo">Not connected</StatusPill>
+  );
+
   return (
-    <ProfileCard index={index}>
+    <ProfileCard id={PROFILE_ANCHOR.school} index={index} featured={featured}>
       <CardHeading
-        icon={<School size={24} strokeWidth={1.9} />}
-        title="School connection"
+        // Connected or asked: the mailbox, its lime flag up (request sent). Not yet: a signpost, its lime arm pointing on.
+        art={connected || pending.length > 0 ? SCHOOL_SENT_ART : NO_SUBJECTS_ART}
+        title={featured ? "Connect your school" : "School"}
+        status={status}
         description="Connect your school to get personalized learning plans and relevant updates."
       />
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 sm:pl-[68px]">
-        <div className="flex flex-wrap items-center gap-2">
-          {isEnrolledPartnersLoading ? (
-            <Loader2 size={18} className="animate-spin text-[var(--text-muted)]" aria-label="Loading school" />
-          ) : connected ? (
-            enrolledPartners.map((p, i) => (
-              <StatusPill key={p.partner_id ?? p.id ?? `ep-${i}`} tone="on">
-                {p.organization ?? "Connected"}
-              </StatusPill>
-            ))
-          ) : pending.length > 0 ? (
-            pending.map((p, i) => (
-              <StatusPill key={p.partner_id ?? p.id ?? `pp-${i}`} tone="pending">
-                Pending · {p.organization}
-              </StatusPill>
-            ))
-          ) : (
-            <StatusPill tone="off">Not connected</StatusPill>
-          )}
-        </div>
-
-        {!picking && (
+      {!picking && (
+        <CardActions>
           <Button
-            variant="secondary"
+            variant={featured ? "primary" : "secondary"}
             size="md"
             onClick={() => setPicking(true)}
             leadingIcon={<Link2 size={16} />}
-            className="rounded-full px-6"
           >
             {connected ? "Link another school" : "Link school"}
           </Button>
-        )}
-      </div>
+        </CardActions>
+      )}
 
       {picking && (
-        <div className="mt-5 flex flex-col gap-3 rounded-2xl bg-[var(--canvas)] p-4 sm:ml-[68px] sm:flex-row sm:items-center">
+        <div className="mt-auto pt-5 sm:pl-[68px]">
+        <div className="flex flex-col gap-3 rounded-2xl bg-[var(--canvas)] p-4 @[560px]/card:flex-row @[560px]/card:items-center">
           <div className="min-w-0 flex-1">
             <Select
               aria-label="Choose your school"
@@ -107,6 +109,7 @@ export function SchoolCard({ index }: { index: number }) {
               {sending ? <Loader2 size={15} className="animate-spin" /> : "Send request"}
             </Button>
           </div>
+        </div>
         </div>
       )}
     </ProfileCard>

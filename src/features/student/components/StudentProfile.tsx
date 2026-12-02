@@ -1,15 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Lightbulb, LogOut, Menu, UserRound } from "lucide-react";
+import { Lightbulb, LogOut, Menu } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useStudentStore, type StudentProfile as StudentProfileType } from "../store/useStudentStore";
 import { useSidebarStore } from "../store/useSidebarStore";
 import { useOnboardingStore } from "@/features/onboarding/store/useOnboardingStore";
 import { getStudentDisplayName, titleCase } from "../utils/displayName";
 import { useDebouncedResize } from "@/hooks/useDebouncedResize";
-import { useChaptersCompleted } from "../hooks/useChaptersCompleted";
 import { fetchProfile } from "@/features/auth/authService";
 import { StudentHomeSidebar } from "./StudentHomeSidebar";
 import { AvatarPickerModal } from "./AvatarPickerModal";
@@ -18,28 +16,38 @@ import { SchoolCard } from "./profile/SchoolCard";
 import { GuardianCard } from "./profile/GuardianCard";
 import { DevicePairCard } from "./profile/DevicePairCard";
 import { LearningPreferencesCard } from "./profile/LearningPreferencesCard";
-import { CardHeading, ProfileCard } from "./profile/ProfileCard";
+import { useGuardianStatus } from "../hooks/useGuardianStatus";
+import { pickNeedsYou, setupSteps } from "./profile/profilePriority";
 
 export function StudentProfile() {
-  const router = useRouter();
   const {
     studentProfile, setStudentProfile, logoutStudent,
-    studentStats, fetchStudentStats, fetchEnrolledPartners,
+    fetchEnrolledPartners,
     avatarId, setAvatarId,
+    availablePartners, enrolledPartners, isEnrolledPartnersLoading,
   } = useStudentStore();
+  // Read once here: the Guardian card shows it, and "Needs you" decides from it.
+  const guardian = useGuardianStatus(studentProfile?.user_id);
+  const school = {
+    schoolLoading: isEnrolledPartnersLoading,
+    schoolConnected: enrolledPartners.length > 0,
+    schoolPending: availablePartners.some((p) => p.association_status === "PENDING"),
+  };
+  const needsYou = pickNeedsYou({ guardian: guardian.status, ...school });
+  // The Bot card reads its own bots and reports how many, for the header's setup meter.
+  const [botCount, setBotCount] = useState<number | null>(null);
+  const setup = setupSteps({ guardian: guardian.status, ...school, bots: botCount });
   const { sidebarOpen, setSidebarOpen, applyResponsive } = useSidebarStore();
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const resetHints = useOnboardingStore((s) => s.resetHints);
   const [tipsReset, setTipsReset] = useState(false);
-  const chapters = useChaptersCompleted(studentProfile?.user_id);
 
   useDebouncedResize(() => applyResponsive(window.innerWidth >= 1024));
 
   useEffect(() => {
     // One request fills both school lists: `/student/partners` returns every school with this student's status.
     fetchEnrolledPartners();
-    fetchStudentStats();
-  }, [fetchEnrolledPartners, fetchStudentStats]);
+  }, [fetchEnrolledPartners]);
 
   /**
    * Heal a stale localStorage profile by pulling the latest from auth-service
@@ -112,74 +120,70 @@ export function StudentProfile() {
           </div>
 
           <div className="@container/profile relative mx-auto w-full max-w-[1240px] px-4 pb-16 pt-6 sm:px-8 sm:pt-8 lg:px-10">
-            {/* Page title */}
-            <header className="mb-6 hidden items-center gap-5 md:flex">
-              {/* eslint-disable-next-line no-restricted-syntax -- round icon-only back control from the profile mockup; Button has no icon-only circle size. */}
-              <button
-                aria-label="Go back"
-                onClick={() => router.push("/student")}
-                className="flex h-12 w-12 flex-none items-center justify-center rounded-full bg-[var(--soft-surface)]/70 text-[var(--primary)] transition hover:bg-[var(--soft-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)]"
-              >
-                <ArrowLeft size={22} />
-              </button>
-              <div>
-                <h1 className="text-[30px] font-extrabold leading-tight tracking-tight">My Profile</h1>
-                <p className="text-[15px] text-[var(--text-mid)]">Your learning space</p>
-              </div>
-            </header>
-
+            {/* No page title on desktop: the sidebar says where you are, and the hero's name is the page's heading. */}
             <ProfileHero
               name={getStudentDisplayName(studentProfile)}
               gradeLine={gradeLine}
               tutorName={titleCase(studentProfile?.ai_name || "Zoovi")}
               avatarId={avatarId}
               onEditAvatar={() => setAvatarPickerOpen(true)}
-              streak={studentStats?.currentStreak ?? 0}
-              chapters={chapters ?? null}
+              setup={setup}
             />
 
-            {/* 2×2: preferences | guardian / school | device. One grid (not two
-                columns) so each row's cards share a height and line up. Two columns only once the page itself is
-                wide enough for two roomy cards (the sidebar takes part of the screen, so the screen width can't say). */}
-            <div className="mt-5 grid grid-cols-1 gap-5 @[1040px]/profile:grid-cols-2">
-              <LearningPreferencesCard index={1} />
-              <GuardianCard index={2} />
-              <SchoolCard index={3} />
-              <DevicePairCard index={4} />
+            {/* Needs you: the one card waiting on the student (pickNeedsYou), promoted above everything else. */}
+            {needsYou === "guardian" && (
+              <div className="mt-5">
+                <GuardianCard index={1} guardian={guardian} featured />
+              </div>
+            )}
+            {needsYou === "school" && (
+              <div className="mt-5">
+                <SchoolCard index={1} featured />
+              </div>
+            )}
+
+            <div className="mt-5">
+              <LearningPreferencesCard index={2} />
             </div>
 
-            <ProfileCard index={5} className="mt-5">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                <div className="flex-1">
-                  <CardHeading
-                    icon={<UserRound size={24} strokeWidth={1.9} />}
-                    title="Account"
-                    description={tipsReset ? "Page tips are back: each page shows its tip again the next time you open it." : "Bring back the page tips, or sign out from Zoovi."}
-                  />
-                </div>
-                {/* Side by side at every width: on a phone they share the row under the text instead of stacking. */}
-                <div className="flex flex-wrap gap-2.5 sm:flex-none">
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    onClick={() => { if (studentProfile?.user_id) resetHints(studentProfile.user_id); setTipsReset(true); }}
-                    leadingIcon={<Lightbulb size={16} />}
-                    className="flex-1 whitespace-nowrap rounded-full px-5 sm:flex-none"
-                  >
-                    Show page tips again
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    size="md"
-                    onClick={logoutStudent}
-                    leadingIcon={<LogOut size={16} />}
-                    className="flex-1 whitespace-nowrap rounded-full px-5 sm:flex-none"
-                  >
-                    Log out
-                  </Button>
-                </div>
+            {/* Connections: whichever of guardian, school and bot isn't up top, side by side when there's room (the
+                container's width, not the screen's: the sidebar takes part of the screen). */}
+            <div
+              className={`mt-5 grid grid-cols-1 gap-5 @[720px]/profile:grid-cols-2 ${
+                needsYou ? "" : "@[1100px]/profile:grid-cols-3"
+              }`}
+            >
+              {needsYou !== "guardian" && <GuardianCard index={3} guardian={guardian} />}
+              {needsYou !== "school" && <SchoolCard index={4} />}
+              <DevicePairCard index={5} onBotsChange={setBotCount} />
+            </div>
+
+            {/* Account: a quiet footer, not a card of its own. */}
+            <footer className="mt-8 flex flex-col gap-3 border-t border-[var(--surface-border)] pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-[13px] text-[var(--text-muted)]" aria-live="polite">
+                {tipsReset
+                  ? "Page tips are back: each page shows its tip again the next time you open it."
+                  : "Signed in to Zoovi as a student."}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="tertiary"
+                  size="sm"
+                  onClick={() => { if (studentProfile?.user_id) resetHints(studentProfile.user_id); setTipsReset(true); }}
+                  leadingIcon={<Lightbulb size={15} />}
+                >
+                  Show page tips again
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={logoutStudent}
+                  leadingIcon={<LogOut size={15} />}
+                >
+                  Log out
+                </Button>
               </div>
-            </ProfileCard>
+            </footer>
           </div>
         </div>
       </main>

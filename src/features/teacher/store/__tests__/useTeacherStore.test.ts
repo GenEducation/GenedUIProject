@@ -266,10 +266,12 @@ describe("useTeacherStore.logoutTeacher", () => {
     expect(localStorage.getItem("gened_auth_token")).toBeNull();
     expect(useTeacherStore.getState().teacherProfile).toBeNull();
     expect(useTeacherStore.getState().students).toEqual([]);
-    // The study-deck loader plays first; the page leaves a beat later.
-    expect(useLoaderStore.getState().isVisible).toBe(true);
+    // Logout paints a stable cover before the hard navigation. The animated
+    // deck starts once on the destination instead of restarting mid-flight.
+    expect(useLoaderStore.getState().isVisible).toBe(false);
+    expect(document.documentElement.hasAttribute("data-loader-resume")).toBe(true);
     expect(loc.href).not.toBe("/");
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(80);
     vi.useRealTimers();
     expect(loc.href).toBe("/");
   });
