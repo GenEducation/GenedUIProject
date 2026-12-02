@@ -11,7 +11,6 @@ export function useOnboardingStep(): OnboardingStep | null {
   const profile = useStudentStore((s) => s.studentProfile);
   const placementPhase = usePlacementStore((s) => s.phase);
   const facts = useOnboardingStore((s) => (profile?.user_id ? s.users[profile.user_id] : undefined));
-  const welcomed = useOnboardingStore((s) => s.welcomed);
   return deriveStep({
     hasProfile: !!profile?.user_id,
     hasName: !!profile?.name,
@@ -19,7 +18,6 @@ export function useOnboardingStep(): OnboardingStep | null {
     placementEnabled: PLACEMENT_ENABLED,
     placementPhase,
     inProgress: !!facts?.inProgress,
-    welcomed,
   });
 }
 

@@ -1,15 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Lightbulb, LogOut, Menu } from "lucide-react";
+import { Lightbulb, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useStudentStore, type StudentProfile as StudentProfileType } from "../store/useStudentStore";
-import { useSidebarStore } from "../store/useSidebarStore";
 import { useOnboardingStore } from "@/features/onboarding/store/useOnboardingStore";
 import { getStudentDisplayName, titleCase } from "../utils/displayName";
-import { useDebouncedResize } from "@/hooks/useDebouncedResize";
 import { fetchProfile } from "@/features/auth/authService";
-import { StudentHomeSidebar } from "./StudentHomeSidebar";
+import { StudentNav } from "./nav/StudentNav";
+import { PlanRow } from "./profile/PlanRow";
 import { AvatarPickerModal } from "./AvatarPickerModal";
 import { ProfileHero } from "./profile/ProfileHero";
 import { SchoolCard } from "./profile/SchoolCard";
@@ -37,12 +36,10 @@ export function StudentProfile() {
   // The Bot card reads its own bots and reports how many, for the header's setup meter.
   const [botCount, setBotCount] = useState<number | null>(null);
   const setup = setupSteps({ guardian: guardian.status, ...school, bots: botCount });
-  const { sidebarOpen, setSidebarOpen, applyResponsive } = useSidebarStore();
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const resetHints = useOnboardingStore((s) => s.resetHints);
   const [tipsReset, setTipsReset] = useState(false);
 
-  useDebouncedResize(() => applyResponsive(window.innerWidth >= 1024));
 
   useEffect(() => {
     // One request fills both school lists: `/student/partners` returns every school with this student's status.
@@ -93,26 +90,10 @@ export function StudentProfile() {
 
   return (
     <div className="flex h-screen overflow-hidden bg-[var(--canvas)] font-[family-name:var(--font-body)] text-[var(--ink)]">
-      <StudentHomeSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} onOpen={() => setSidebarOpen(true)} />
+      <StudentNav />
 
       <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Mobile topbar */}
-        {!sidebarOpen && (
-          <div className="flex flex-none items-center gap-3 border-b border-[var(--surface-border)] bg-white px-4 py-3 md:hidden">
-            {/* eslint-disable-next-line no-restricted-syntax -- icon-only topbar control matching the other student pages. */}
-            <button
-              aria-label="Open sidebar"
-              onClick={() => setSidebarOpen(true)}
-              className="flex h-[38px] w-[38px] flex-none items-center justify-center rounded-[10px] border border-[var(--surface-border)] bg-[var(--canvas)] text-[var(--text-mid)]"
-            >
-              <Menu size={16} strokeWidth={1.75} />
-            </button>
-            <span className="flex-1 text-center text-[15px] font-extrabold">My Profile</span>
-            <div className="w-[38px] flex-none" />
-          </div>
-        )}
-
-        <div className="relative flex-1 overflow-y-auto overflow-x-hidden">
+        <div className="student-scroll relative flex-1 overflow-y-auto overflow-x-hidden">
           {/* Ambient shapes: soft-surface and citron washes at the page edges. */}
           <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
             <div className="absolute -right-24 -top-24 h-[340px] w-[340px] rounded-full bg-[var(--soft-surface)]/70 blur-2xl" />
@@ -120,7 +101,7 @@ export function StudentProfile() {
           </div>
 
           <div className="@container/profile relative mx-auto w-full max-w-[1240px] px-4 pb-16 pt-6 sm:px-8 sm:pt-8 lg:px-10">
-            {/* No page title on desktop: the sidebar says where you are, and the hero's name is the page's heading. */}
+            {/* No page title: the navigation marks where you are ("Me"), and the hero's name is the page's heading. */}
             <ProfileHero
               name={getStudentDisplayName(studentProfile)}
               gradeLine={gradeLine}
@@ -159,6 +140,9 @@ export function StudentProfile() {
             </div>
 
             {/* Account: a quiet footer, not a card of its own. */}
+            {/* Your plan: Free with Unlock Pro, or Pro and until when. */}
+            <PlanRow />
+
             <footer className="mt-8 flex flex-col gap-3 border-t border-[var(--surface-border)] pt-5 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-[13px] text-[var(--text-muted)]" aria-live="polite">
                 {tipsReset

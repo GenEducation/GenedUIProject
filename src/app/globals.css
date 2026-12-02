@@ -13,6 +13,8 @@
   --muted-light: #94A28A;
   --border: #E7E2D2;
   --paper: #FBF9F2;
+  --nav-text: #4F6646;       /* the student navigation's resting label and icon */
+  --nav-hover: #F2F5E5;      /* its hover wash */
   --navy-700: #22661F;
   --navy-300: #BFD88E;
   --emerald-600: #22661F;
@@ -1108,11 +1110,6 @@ html[data-loader-resume] body::after {
 .dash-rise { animation: dash-rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
 @media (prefers-reduced-motion: reduce) { .dash-rise { animation: none; } }
 
-/* Onboarding level map: the current level's island bobs gently. */
-@keyframes level-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
-.level-bob { animation: level-bob 2.6s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .level-bob { animation: none; } }
-
 /* ── Auth + invite pages (AuthLayout.tsx, features/forms) ────────────────
    The marketing site's lime highlighter, outside .zv-site. */
 /* A highlighter stroke under one word of a headline; the text stays ink. */
@@ -1267,4 +1264,19 @@ body:has([data-portal="student"]) button[data-variant="primary"]:disabled {
   body:has([data-portal="student"]) button[data-variant="primary"]:enabled:hover {
     transform: none;
   }
+}
+
+
+/* The student portal's floating dock (StudentNav, below 1024px): each page's scrolling area ends with room for it,
+   so the last card scrolls clear of the dock instead of under it. */
+:root {
+  --student-dock-clearance: calc(96px + env(safe-area-inset-bottom));
+}
+.student-scroll::after {
+  content: "";
+  display: block;
+  height: var(--student-dock-clearance);
+}
+@media (min-width: 1024px) {
+  .student-scroll::after { display: none; }   /* the sidebar from 1024px: no dock to clear */
 }

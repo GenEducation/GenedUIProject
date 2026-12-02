@@ -6,6 +6,12 @@ import { STUDENT_COLORS as C } from "../theme/colors";
 
 /** How far the diorama rises above the card's top edge (layout C: the art breaks out of the card). */
 export const SUBJECT_ART_OVERHANG = 84;
+/** The picture's size: most of the card's width, up to 272px. */
+const ART_SIZE = "min(84%, 272px)";
+/** How much of the picture stands out above the card (84px of 272 at full size). */
+const OVERHANG_SHARE = 0.309;
+/** How much of it sits inside the card above the title (196px of 272 at full size: the card is 268px tall there). */
+const INSIDE_SHARE = 0.72;
 
 /**
  * A subject on the dashboard: its paper diorama standing up out of the top of a white card, the subject's name with
@@ -122,10 +128,9 @@ export function SubjectCard({
     <div
       onMouseEnter={enter}
       onMouseLeave={leave}
-      className="relative rounded-[24px]"
+      className="relative flex flex-col rounded-[24px]"
       style={{
         minWidth: 0,
-        height: 268,
         background: C.card,
         border: `1px solid ${hover ? color + "66" : C.border}`,
         boxShadow: hover ? `0 22px 40px -22px ${color}66` : "0 1px 5px rgba(0,0,0,0.04)",
@@ -147,7 +152,9 @@ export function SubjectCard({
       <div
         aria-hidden="true"
         className="absolute left-1/2 pointer-events-none select-none"
-        style={{ top: -SUBJECT_ART_OVERHANG, width: "min(84%, 272px)", aspectRatio: "1 / 1", transform: "translateX(-50%)" }}
+        // Sized by the card's width, and so is how far it stands out of the card (a % margin is a share of the width):
+        // a narrow card (three across on a tablet) is a smaller copy of a wide one, never a tall one with a small picture.
+        style={{ top: 0, marginTop: `calc(${ART_SIZE} * -${OVERHANG_SHARE})`, width: ART_SIZE, aspectRatio: "1 / 1", transform: "translateX(-50%)" }}
       >
         <div
           className="absolute rounded-[50%]"
@@ -173,7 +180,9 @@ export function SubjectCard({
         )}
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 min-w-0" style={{ padding: "0 clamp(16px, 1.6vw, 20px) clamp(16px, 1.6vw, 20px)" }}>
+      {/* The card's height: room for the part of the picture inside it (a % padding is a share of the card's width). */}
+      <div aria-hidden style={{ paddingTop: `calc(${ART_SIZE} * ${INSIDE_SHARE})` }} />
+      <div className="pointer-events-none relative min-w-0" style={{ padding: "0 clamp(16px, 1.6vw, 20px) clamp(16px, 1.6vw, 20px)" }}>
         <div className="flex items-center gap-2">
           <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />
           <span className="truncate font-bold" title={label} style={{ color: C.text, fontFamily: "var(--font-display)", fontSize: "clamp(17px, 1.6vw, 20px)" }}>
@@ -191,8 +200,8 @@ export function SubjectCard({
             className="group/resume pointer-events-auto relative z-[1] mt-1 flex max-w-full items-center gap-1.5 rounded-md border-0 bg-transparent p-0 text-left font-medium cursor-pointer outline-none focus-visible:ring-2 disabled:cursor-wait"
             style={{ color: C.textMuted, fontSize: "clamp(12px, 1vw, 13px)" }}
           >
-            {/* No arrow: a dotted underline in the subject's colour says it's a link; it turns solid on hover. */}
-            <span className="truncate underline decoration-dotted decoration-2 underline-offset-[3px] group-hover/resume:decoration-solid" style={{ textDecorationColor: color }}>
+            {/* Plain text at rest; an underline in the subject's colour appears on hover or keyboard focus to show it's a link. */}
+            <span className="truncate decoration-2 underline-offset-[3px] group-hover/resume:underline group-focus-visible/resume:underline" style={{ textDecorationColor: color }}>
               {line}
             </span>
           </button>

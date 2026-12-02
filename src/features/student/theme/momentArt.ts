@@ -122,21 +122,6 @@ export const ONBOARD_SUMMIT_ART = animated("onboard-summit", 360, 22);
 /** Meet your tutor: a paper speech bubble with ink hello lines; a lime hand pops up behind it and waves twice. */
 export const ONBOARD_GREET_ART = animated("onboard-greet", 360, 22);
 
-/** The onboarding level map's tokens: a grassy paper plinth per stop, one shared frame (same camera, base at the same
- *  height), one lime part each. */
-export const ONBOARD_LEVEL_ART = {
-  /** The camp gate, its lime sign. */
-  welcome: art("onboard-level-welcome", 320, 320),
-  /** A luggage name tag on a little post, its lime eyelet. */
-  name: art("onboard-level-name", 320, 320),
-  /** The greeting: a paper speech bubble, the lime hand waving above it. */
-  tutor: art("onboard-level-tutor", 320, 320),
-  /** Three stepping posts rising, a lime marble on the first. */
-  test: art("onboard-level-test", 320, 320),
-  /** A small summit, the lime flag on top. */
-  ready: art("onboard-level-ready", 320, 320),
-} as const;
-
 export const RESULT_ART = {
   above: art("result-above", 512, 512),
   at: art("result-at", 512, 512),

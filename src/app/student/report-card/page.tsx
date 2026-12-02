@@ -1,15 +1,13 @@
 "use client";
 
-import { Suspense, useEffect, useLayoutEffect } from "react";
+import { Suspense, useLayoutEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { StudentReportCard } from "@/components/report-card/StudentReportCard";
-import { StudentHomeSidebar } from "@/features/student/components/StudentHomeSidebar";
+import { StudentNav } from "@/features/student/components/nav/StudentNav";
 import { useStudentStore } from "@/features/student/store/useStudentStore";
-import { useSidebarStore } from "@/features/student/store/useSidebarStore";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { ClipboardList } from "lucide-react";
 import { PageHeader } from "@/components/student/PageHeader";
-import { SidebarToggle } from "@/components/student/SidebarToggle";
 
 export default function ReportCardPage() {
   // This page reads useSearchParams() (`?print=1`), which must be inside a
@@ -64,11 +62,7 @@ function ReportCardPageInner() {
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { sidebarOpen, setSidebarOpen, applyResponsive } = useSidebarStore();
 
-  useEffect(() => {
-    applyResponsive(window.innerWidth >= 1024);
-  }, [applyResponsive]);
 
   // Wrapped in AuthGuard (like every other /student/* route) so it hydrates
   // studentProfile from localStorage on a cold load/refresh. Without it,
@@ -77,8 +71,7 @@ function ReportCardPageInner() {
   return (
     <AuthGuard requiredRole="student">
     <div className="flex h-screen overflow-hidden relative">
-      <StudentHomeSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} onOpen={() => setSidebarOpen(true)} />
-      <SidebarToggle />
+      <StudentNav />
 
       <div className="flex-1 min-w-0 flex flex-col h-full bg-[var(--surface-page)] overflow-hidden font-sans">
         <div data-hint="report">
@@ -86,11 +79,10 @@ function ReportCardPageInner() {
             icon={<ClipboardList size={16} />}
             title="Report Card"
             onBack={() => router.push("/student")}
-            sidebarOpen={sidebarOpen}
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto">
+        <div className="student-scroll flex-1 overflow-y-auto">
           <StudentReportCard />
         </div>
       </div>

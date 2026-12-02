@@ -18,9 +18,13 @@ interface UpgradeButtonProps {
    * How it looks. `chip` (default): the compact lime button. `pill`: the brand's pill (as on the marketing site and the
    * sign-in pages), full width on a white card: deep green and a centred white label; on hover it lifts and its
    * top-right corner folds over in lime. `badge`: a round lime badge with the sparkle,
-   * for the collapsed sidebar rail where there's no room for words (pass an sr-only label as children).
+   * where there's no room for words (pass an sr-only label as children). `dock`: an item of the student portal's
+   * floating dock, `icon` (the padlock render) and a short label (children): over it on a phone, beside it from 640px,
+   * shaped like the dock's other items.
    */
-  appearance?: "chip" | "pill" | "badge";
+  appearance?: "chip" | "pill" | "badge" | "dock";
+  /** `dock` only: the picture beside (or above) the label. */
+  icon?: React.ReactNode;
   /** `pill` only: `onDark` for a dark green ground (the daily-limit banner): a lime pill with ink text. */
   tone?: "light" | "onDark";
 }
@@ -36,6 +40,7 @@ export const UpgradeButton: React.FC<UpgradeButtonProps> = ({
   children,
   appearance = "chip",
   tone = "light",
+  icon: railIcon,
 }) => {
   const { startPayment, isProcessing } = useRazorpay();
 
@@ -81,6 +86,28 @@ export const UpgradeButton: React.FC<UpgradeButtonProps> = ({
         {isProcessing && (
           <span aria-hidden className="h-4 w-4 rounded-full border-2 border-current/35 border-t-current animate-spin" />
         )}
+      </button>
+    );
+  }
+
+  if (appearance === "dock") {
+    return (
+      // eslint-disable-next-line no-restricted-syntax -- a dock item (icon and label), not the Button ladder
+      <button
+        type="button"
+        onClick={handleUpgrade}
+        disabled={isProcessing}
+        aria-busy={isProcessing || undefined}
+        className={`group/upgrade flex h-14 min-w-[64px] flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-full border-none bg-transparent px-2 text-[11.5px] font-bold leading-none text-[#1D6315] transition-colors hover:bg-[var(--nav-hover)] sm:h-11 sm:flex-row sm:gap-1.5 sm:pl-2 sm:pr-4 sm:text-[14px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgba(166,207,8,0.9)] disabled:cursor-wait disabled:opacity-70 ${className}`}
+        style={{ fontFamily: "var(--font-body)" }}
+      >
+        <span
+          aria-hidden
+          className="grid h-7 w-7 place-items-center transition-transform duration-300 ease-out group-hover/upgrade:-translate-y-0.5 group-hover/upgrade:-rotate-6 motion-reduce:transition-none motion-reduce:group-hover/upgrade:transform-none"
+        >
+          {isProcessing ? <span className="h-5 w-5 rounded-full border-2 border-[#1D6315]/30 border-t-[#1D6315] animate-spin" /> : railIcon}
+        </span>
+        {children || "Unlock Pro"}
       </button>
     );
   }

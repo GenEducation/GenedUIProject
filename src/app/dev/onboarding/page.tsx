@@ -2,7 +2,7 @@
 
 /**
  * Dev-only harness for the new-student onboarding trail: seeds the stores with a fake student and placement state so
- * each stop can be looked at without a fresh account. `?step=welcome|name|tutor|intro|item|complete|error|arrival`.
+ * each stop can be looked at without a fresh account. `?step=name|tutor|intro|item|complete|error|arrival`.
  * Saving goes to the real API (and fails without one); use the switcher to move between stops. Not linked from the app.
  */
 import { Suspense, useEffect, useState } from "react";
@@ -13,11 +13,11 @@ import { usePlacementStore, type PlacementPhase } from "@/features/placement/sto
 import { useStudentStore } from "@/features/student/store/useStudentStore";
 import { PLACEMENT_ITEMS } from "@/test/msw/handlers/placement";
 
-const STEPS = ["welcome", "name", "tutor", "intro", "item", "complete", "error", "arrival"] as const;
+const STEPS = ["name", "tutor", "intro", "item", "complete", "error", "arrival"] as const;
 type Step = (typeof STEPS)[number];
 
 function seed(step: Step) {
-  const named = step !== "welcome" && step !== "name";
+  const named = step !== "name";
   useStudentStore.getState().setStudentProfile({
     user_id: "dev-student",
     username: "dev",
@@ -29,11 +29,10 @@ function seed(step: Step) {
     school_board: "CBSE",
   });
   useOnboardingStore.setState({
-    welcomed: step === "name",
     users: { "dev-student": { inProgress: true, voiceConfirmed: step !== "tutor" } },
   });
   const phase: PlacementPhase =
-    step === "welcome" || step === "name" ? "idle"
+    step === "name" ? "idle"
       : step === "tutor" || step === "intro" ? "intro"
         : step === "arrival" ? "unavailable"
           : step;
@@ -48,7 +47,7 @@ function seed(step: Step) {
     board: "CBSE",
     startedAt: Date.now() - 9 * 60_000,
     completedAt: Date.now(),
-    errorMessage: step === "error" ? "The test service didn't answer. Check your connection." : null,
+    errorMessage: step === "error" ? "Check your internet and try again." : null,
     currentBlock: step === "item"
       ? { block_index: 0, item_count: PLACEMENT_ITEMS.length, start_index: 0, answered: 0, slots: [], items: PLACEMENT_ITEMS }
       : null,
@@ -58,7 +57,7 @@ function seed(step: Step) {
 
 function Harness() {
   const params = useSearchParams();
-  const initial = (STEPS as readonly string[]).includes(params.get("step") ?? "") ? (params.get("step") as Step) : "welcome";
+  const initial = (STEPS as readonly string[]).includes(params.get("step") ?? "") ? (params.get("step") as Step) : "name";
   const [step, setStep] = useState<Step>(initial);
   const [ready, setReady] = useState(false);
   useEffect(() => { seed(step); setReady(true); }, [step]);

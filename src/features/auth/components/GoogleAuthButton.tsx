@@ -84,7 +84,9 @@ export function GoogleAuthButton({ text = "continue_with", onSuccess }: GoogleAu
     <div
       ref={containerRef}
       data-testid="google-widget-layer"
-      className="flex w-full justify-center [color-scheme:light]"
+      // min-w-0 + overflow-hidden: the iframe keeps its old pixel width until the debounced re-render, and must not
+      // hold the card (and the page) open at that width meanwhile, or the container never shrinks and never re-renders.
+      className="flex w-full min-w-0 justify-center overflow-hidden [color-scheme:light]"
     >
       {width !== null && (
         <GoogleLogin

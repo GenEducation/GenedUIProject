@@ -8,7 +8,6 @@ const base: StepFacts = {
   placementEnabled: true,
   placementPhase: "unavailable",
   inProgress: false,
-  welcomed: false,
 };
 const step = (over: Partial<StepFacts>) => deriveStep({ ...base, ...over });
 
@@ -17,9 +16,8 @@ describe("deriveStep: one stop at a time, in order", () => {
     expect(step({ hasProfile: false })).toBeNull();
   });
 
-  it("greets a student with no name, then asks for it", () => {
-    expect(step({ hasName: false, placementPhase: "idle" })).toBe("welcome");
-    expect(step({ hasName: false, placementPhase: "idle", welcomed: true })).toBe("name");
+  it("asks a student with no name for it first", () => {
+    expect(step({ hasName: false, placementPhase: "idle" })).toBe("name");
   });
 
   it("asks for the tutor and voice before the test", () => {

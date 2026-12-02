@@ -17,8 +17,9 @@ export function PlacementProgressRail({
 }) {
   if (!totalItems) return null;
 
-  const shown = Math.min(currentIndex + 1, totalItems);
-  const fill = shown / totalItems;
+  // A page shows several questions at once, so the count is what's answered, not "question N".
+  const answered = Math.min(currentIndex, totalItems);
+  const fill = Math.max(answered, 0.4) / totalItems;
 
   return (
     <div className="flex items-center gap-3">
@@ -29,7 +30,7 @@ export function PlacementProgressRail({
         aria-valuemin={0}
         aria-valuemax={totalItems}
         aria-valuenow={currentIndex}
-        aria-label={`Question ${shown} of ${totalItems}`}
+        aria-label={`${answered} of ${totalItems} questions answered`}
       >
         <div
           className="h-full rounded-full"
@@ -40,8 +41,8 @@ export function PlacementProgressRail({
           }}
         />
       </div>
-      <span className="text-[12px] font-semibold shrink-0" style={{ color: "var(--pl-ink-faint)" }}>
-        {shown} of {totalItems}
+      <span className="text-[13px] font-semibold shrink-0" style={{ color: "var(--pl-ink-mid)" }}>
+        {answered} of {totalItems} answered
       </span>
     </div>
   );

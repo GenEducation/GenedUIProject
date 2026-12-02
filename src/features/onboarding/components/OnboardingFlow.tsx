@@ -20,7 +20,7 @@ export function OnboardingFlow() {
   const hasName = !!profile?.name;
   const placementPhase = usePlacementStore((s) => s.phase);
   const checkStatus = usePlacementStore((s) => s.checkStatus);
-  const { setWelcomed, markInProgress, finishArrival } = useOnboardingStore();
+  const { markInProgress, finishArrival } = useOnboardingStore();
   const step = useOnboardingStep();
 
   // The placement status, once there's a name to start a test for. "idle" means not asked yet (or a retry after an
@@ -33,7 +33,7 @@ export function OnboardingFlow() {
   // From the first stop a student sees, the arrival screen is owed, even across a reload.
   useEffect(() => {
     if (!studentId) return;
-    if (step === "welcome" || step === "name" || step === "tutor" || step === "placement") markInProgress(studentId);
+    if (step === "name" || step === "tutor" || step === "placement") markInProgress(studentId);
   }, [step, studentId, markInProgress]);
 
   const showTrail = !!studentId && step !== null && step !== "checking";
@@ -45,7 +45,6 @@ export function OnboardingFlow() {
           key="onboarding-trail"
           step={step}
           studentId={studentId}
-          onWelcomed={setWelcomed}
           onArrived={() => finishArrival(studentId)}
         />
       )}

@@ -74,7 +74,7 @@ export function AuthLayout({ title, lead, art, aside, back = "/", width = "sm", 
         {aside ? <div className="flex items-center gap-3">{aside}</div> : null}
       </header>
 
-      <main className="relative mx-auto grid w-full max-w-[1200px] gap-6 px-4 pb-12 pt-2 sm:px-8 lg:min-h-[calc(100dvh-5rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:content-center lg:items-start lg:gap-16 lg:pb-20 lg:pt-6">
+      <main className="relative mx-auto grid w-full max-w-[1200px] grid-cols-[minmax(0,1fr)] gap-6 px-4 pb-12 pt-2 sm:px-8 lg:min-h-[calc(100dvh-5rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:content-center lg:items-start lg:gap-16 lg:pb-20 lg:pt-6">
         <section aria-labelledby="auth-title" className={STORY[width].section}>
           <div>
             {art ? (
@@ -96,7 +96,7 @@ export function AuthLayout({ title, lead, art, aside, back = "/", width = "sm", 
           </div>
         </section>
 
-        <div className={`relative w-full lg:justify-self-end ${FORM_WIDTH[width]} ${STORY[width].form}`}>
+        <div className={`relative w-full min-w-0 lg:justify-self-end ${FORM_WIDTH[width]} ${STORY[width].form}`}>
           <div className="rounded-[var(--radius-card)] border border-border bg-paper p-5 sm:p-8">{children}</div>
           <p className={`mt-6 text-center text-xs text-muted lg:text-left ${STORY[width].note}`}>
             &copy; {new Date().getFullYear()} GenEd. All rights reserved.

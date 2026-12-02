@@ -4,7 +4,7 @@ import type { PlacementPhase } from "@/features/placement/store/usePlacementStor
  * Where a student is in onboarding. `checking` is "not known yet": nothing is drawn, but nothing that waits for
  * onboarding to end (hints, the parent invite, the streak modal) may show either.
  */
-export type OnboardingStep = "welcome" | "name" | "tutor" | "placement" | "arrival" | "checking";
+export type OnboardingStep = "name" | "tutor" | "placement" | "arrival" | "checking";
 
 export interface StepFacts {
   hasProfile: boolean;
@@ -15,13 +15,12 @@ export interface StepFacts {
   placementPhase: PlacementPhase;
   /** Onboarding was started on this device and its arrival screen hasn't been seen. */
   inProgress: boolean;
-  welcomed: boolean;
 }
 
 /**
- * The one rule for the order: welcome → name → tutor → placement → arrival, then nothing.
+ * The one rule for the order: name → tutor → placement → arrival, then nothing.
  *
- * - A student with no name is new: welcome, then the name.
+ * - A student with no name is new: the name step (it doubles as the welcome).
  * - Once named, the placement status decides whether onboarding is over. While it's unknown, a student who is already
  *   mid-onboarding keeps the trail up (at the tutor or placement stop); anyone else sees nothing until it's known, so
  *   a returning student never sees the trail flash.
@@ -30,7 +29,7 @@ export interface StepFacts {
  */
 export function deriveStep(f: StepFacts): OnboardingStep | null {
   if (!f.hasProfile) return null;
-  if (!f.hasName) return f.welcomed ? "name" : "welcome";
+  if (!f.hasName) return "name";
 
   const placementDone = !f.placementEnabled || f.placementPhase === "unavailable";
   if (placementDone) {
@@ -46,4 +45,4 @@ export function deriveStep(f: StepFacts): OnboardingStep | null {
 }
 
 /** Steps that draw the trail. */
-export const TRAIL_STEPS: OnboardingStep[] = ["welcome", "name", "tutor", "placement", "arrival"];
+export const TRAIL_STEPS: OnboardingStep[] = ["name", "tutor", "placement", "arrival"];

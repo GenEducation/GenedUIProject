@@ -141,7 +141,13 @@ export function PageHint() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.18 } }}
           transition={{ type: "spring", stiffness: 380, damping: 30 }}
-          className={`fixed z-[80] ${sheet ? "inset-x-3 bottom-3" : ""}`}
+          // On a phone the sheet rests just above the student nav dock (StudentNav: 70px tall, 12px up, 20px from sm),
+          // not on top of it; from lg there is no dock.
+          className={`fixed z-[80] ${
+            sheet
+              ? "inset-x-3 bottom-[calc(92px+env(safe-area-inset-bottom))] sm:bottom-[calc(100px+env(safe-area-inset-bottom))] lg:bottom-3"
+              : ""
+          }`}
           style={pos ? { top: pos.top, left: pos.left, width: CARD_W } : undefined}
         >
           <div

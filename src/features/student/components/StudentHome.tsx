@@ -3,10 +3,10 @@
 import { FEATURES } from "@/constants/features";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { PanelLeftOpen, Library, type LucideIcon } from "lucide-react";
+import { Library, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import { useStudentStore } from "../store/useStudentStore";
-import { AUTO_OPEN_MIN, useIsMobile, useSidebarStore } from "../store/useSidebarStore";
+import { useIsMobile } from "../store/useSidebarStore";
 import { getStudentDisplayName } from "../utils/displayName";
 import { selectImminentSession } from "../utils/sessionSelection";
 import { asError } from "@/utils/errors";
@@ -22,11 +22,10 @@ import { useNow } from "@/utils/useNow";
 import { StudentAvatar } from "./StudentAvatar";
 import { STUDENT_COLORS } from "../theme/colors";
 import { useIsOnboarding } from "@/features/onboarding/useOnboardingStep";
-import { StudentHomeSidebar } from "./StudentHomeSidebar";
+import { StudentNav } from "./nav/StudentNav";
 import { StreakStats } from "./StreakStats";
 import { useTotalStudyMinutes } from "../hooks/useTotalStudyMinutes";
 import { useChaptersCompleted } from "../hooks/useChaptersCompleted";
-import { useDebouncedResize } from "@/hooks/useDebouncedResize";
 import { NotificationBell } from "@/components/NotificationBell";
 import { SessionStartingOverlay } from "./SessionStartingOverlay";
 import { GuardianInvitePopup } from "./guardian/GuardianInvitePopup";
@@ -116,7 +115,6 @@ export function StudentHome() {
   // The streak modal waits until onboarding is over (its trail owns the screen until then).
   const isOnboarding = useIsOnboarding();
 
-  const { sidebarOpen, setSidebarOpen, applyResponsive } = useSidebarStore();
   const isMobile = useIsMobile();
   // `undefined` while loading still shows the card, with 0 until it arrives;
   // `null` (failed) shows "—".
@@ -125,9 +123,6 @@ export function StudentHome() {
   const chaptersResult = useChaptersCompleted(studentProfile?.user_id);
   const chaptersLoading = chaptersResult === undefined && !!studentProfile?.user_id;
   const chapters = chaptersResult ?? null;
-
-  /* responsive sidebar */
-  useDebouncedResize(() => applyResponsive(window.innerWidth >= AUTO_OPEN_MIN));
 
   /* data fetch */
   useEffect(() => {
@@ -217,53 +212,32 @@ export function StudentHome() {
       {/* After onboarding: tells a student whose verified parent email has no account yet how they connect. */}
       <GuardianInvitePopup />
 
-      {/* ── SIDEBAR ── */}
-      <StudentHomeSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} onOpen={() => setSidebarOpen(true)} />
+      {/* ── NAVIGATION ── the floating dock, bottom centre */}
+      <StudentNav />
 
       {/* ── MAIN ── */}
       <main className="flex-1 overflow-hidden flex flex-col relative min-w-0">
         <StreakCelebration userId={studentProfile?.user_id} stats={studentStats} held={isOnboarding} />
 
-        {/* Phone topbar: always there on a phone (the drawer slides over it), so opening the drawer doesn't shift
-            the page under it. */}
+        {/* Phone topbar: the Zoovi logo and the bell (the tab bar at the bottom does the navigating). */}
         {isMobile && (
           <div
-            className="flex items-center flex-shrink-0 border-b relative z-20"
-            style={{ padding: "12px 16px", borderColor: C.border, background: C.card }}
+            className="flex items-center justify-between flex-shrink-0 border-b relative z-20"
+            style={{ padding: "10px 16px", borderColor: C.border, background: C.card }}
           >
-            {/* hamburger on left */}
-            <button aria-label="Open sidebar"
-              onClick={() => setSidebarOpen(true)}
-              className="sidebar-toggle flex items-center justify-center rounded-[10px] border-none cursor-pointer flex-shrink-0"
-              style={{ width: 38, height: 38 }}
-              title="Open sidebar"
-            >
-              <PanelLeftOpen size={18} strokeWidth={1.75} />
-            </button>
-
-            {/* Logo centered */}
-            <div className="flex-1 flex justify-center">
-              <ZooviLogo height={38} priority />
-            </div>
-
-            {/* Notification bell on right, balancing the hamburger. The
-                sidebar's Profile nav item is the only profile entry point. */}
-            <div className="flex-shrink-0 flex items-center justify-end" style={{ minWidth: 38 }}>
-              {studentProfile?.user_id && (
-                <NotificationBell userId={studentProfile.user_id} align="right" />
-              )}
-            </div>
+            <ZooviLogo height={34} priority />
+            {studentProfile?.user_id && <NotificationBell userId={studentProfile.user_id} align="right" />}
           </div>
         )}
 
         {/* ── SCROLLABLE CONTENT ── */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden">
+        <div className="student-scroll flex-1 overflow-y-auto overflow-x-hidden">
           {/* bg decoration */}
           <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full pointer-events-none"
             style={{ background: `radial-gradient(circle, ${C.genPurple}06 0%, transparent 70%)` }} />
 
           {/* Content container — wider on large screens, proper padding */}
-          <div className="w-full mx-auto" style={{ maxWidth: 1360, padding: sidebarOpen && !isMobile ? "32px clamp(20px, 3vw, 40px) 48px" : "24px clamp(16px, 3vw, 40px) 40px" }}>
+          <div className="w-full mx-auto" style={{ maxWidth: 1360, padding: !isMobile ? "32px clamp(20px, 3vw, 40px) 48px" : "24px clamp(16px, 3vw, 40px) 40px" }}>
 
             {/* ── GREETING ── one quiet line: the avatar and the student's name (the hero below says what to do) */}
             <div className="dash-rise flex items-center justify-between mb-6 relative z-20" style={rise(0.06)}>
@@ -442,7 +416,6 @@ export function StudentHome() {
                 </div>
               )}
             </div>
-
 
           </div>
         </div>

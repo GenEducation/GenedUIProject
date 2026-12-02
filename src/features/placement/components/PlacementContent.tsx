@@ -5,13 +5,9 @@ import { AlertCircle, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { usePlacementStore } from "../store/usePlacementStore";
 import { ItemRenderer } from "./items/ItemRenderer";
-import { PlacementHeader } from "./PlacementHeader";
 import { PlacementIntro } from "./PlacementIntro";
-import { PlacementCompleteView } from "./PlacementCompleteView";
 import { PlacementProgressRail } from "./PlacementProgressRail";
 import type { PlacementItem } from "../types/placement";
-import { MomentArt } from "@/components/shared/MomentArt";
-import { ERROR_ART } from "@/features/student/theme/momentArt";
 import { useMasonry } from "./useMasonry";
 
 /** "Q3", "Q3 and Q7", "Q3, Q7 and Q9" — the same item's own "Q{n}" label the card shows. */
@@ -48,14 +44,10 @@ export function PlacementContent({ studentId, subjects }: { studentId: string; s
   const isSubmitting = usePlacementStore((s) => s.isSubmitting);
   const grade = usePlacementStore((s) => s.grade);
   const board = usePlacementStore((s) => s.board);
-  const startedAt = usePlacementStore((s) => s.startedAt);
-  const completedAt = usePlacementStore((s) => s.completedAt);
 
   const startOrResume = usePlacementStore((s) => s.startOrResume);
   const setItemDraft = usePlacementStore((s) => s.setItemDraft);
   const goNext = usePlacementStore((s) => s.goNext);
-  const finish = usePlacementStore((s) => s.finish);
-  const reset = usePlacementStore((s) => s.reset);
 
   const [isStarting, setIsStarting] = useState(false);
   // The block whose Next/Finish was pressed with questions unanswered: its unanswered cards are marked until the
@@ -99,28 +91,18 @@ export function PlacementContent({ studentId, subjects }: { studentId: string; s
   return (
     <div ref={panelRef} aria-label="Placement test" className="placement-theme flex min-h-0 flex-1 flex-col">
       {phase === "intro" && (
-        <div className="overflow-y-auto flex-1 min-h-0">
-          <PlacementIntro
-            totalItems={totalItems}
-            subjects={subjects}
-            grade={grade}
-            board={board}
-            isStarting={isStarting}
-            onStart={handleStart}
-          />
-        </div>
+        <PlacementIntro subjects={subjects} grade={grade} board={board} isStarting={isStarting} onStart={handleStart} />
       )}
 
       {phase === "item" && currentBlock && (
         <div className="flex flex-col min-h-0 flex-1">
-          <div className="px-6 sm:px-10 pt-6 pb-4 shrink-0 space-y-4">
-            <PlacementHeader />
+          <div className="px-5 sm:px-8 pt-5 pb-4 shrink-0">
             <PlacementProgressRail currentIndex={currentIndex} totalItems={totalItems} />
           </div>
 
           {/* The scroll box and the board are two elements: the board takes the height its columns need and the
               outer box scrolls. */}
-          <div className="px-6 sm:px-10 pb-6 overflow-y-auto flex-1 min-h-0">
+          <div className="px-5 sm:px-8 pb-6 overflow-y-auto flex-1 min-h-0">
           <div ref={attachBoard} className={boardReady ? "" : "space-y-4"} style={boardReady ? boardStyle : undefined}>
             {remainingItems.map((item, i) => (
               <div
@@ -147,7 +129,7 @@ export function PlacementContent({ studentId, subjects }: { studentId: string; s
           </div>
 
           <div
-            className="px-6 sm:px-10 py-5 shrink-0 border-t flex flex-wrap items-center justify-between gap-4"
+            className="px-5 sm:px-8 py-4 shrink-0 border-t flex flex-wrap items-center justify-between gap-4"
             style={{ borderColor: "var(--pl-border)" }}
           >
             {/* A send that failed leaves the student exactly where
@@ -193,38 +175,6 @@ export function PlacementContent({ studentId, subjects }: { studentId: string; s
         </div>
       )}
 
-      {phase === "complete" && (
-        <div className="overflow-y-auto flex-1 min-h-0">
-          <PlacementCompleteView
-            subjectCount={subjects.length}
-            totalItems={totalItems}
-            grade={grade}
-            board={board}
-            startedAt={startedAt}
-            completedAt={completedAt}
-            onContinue={finish}
-          />
-        </div>
-      )}
-
-      {phase === "error" && (
-        <div className="flex-1 flex flex-col items-center justify-center px-6 sm:px-10 py-14 text-center">
-          {/* A house of cards, one card slipped out. */}
-          <MomentArt art={ERROR_ART} width={210} float className="mb-4" />
-          <h2 className="m-0 font-extrabold text-[22px]" style={{ color: "var(--pl-primary)" }}>
-            We couldn&apos;t load your test
-          </h2>
-          <p className="mt-3 mb-0 max-w-[40ch] text-[15px]" style={{ color: "var(--pl-ink-mid)" }}>
-            {errorMessage}
-          </p>
-          <div className="mt-8 w-full max-w-[280px]">
-            {/* Back to "not checked": the onboarding flow checks the status again straight away. */}
-            <Button variant="primary" size="lg" fullWidth onClick={reset}>
-              Try again
-            </Button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

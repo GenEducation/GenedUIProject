@@ -10,8 +10,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn(), 
 vi.mock("framer-motion", async () =>
   (await import("@/features/partner/components/visuals/__tests__/framerPassthrough")).framerPassthrough(),
 );
-vi.mock("@/features/student/components/StudentHomeSidebar", () => ({ StudentHomeSidebar: () => null }));
-vi.mock("@/components/student/SidebarToggle", () => ({ SidebarToggle: () => null }));
+vi.mock("@/features/student/components/nav/StudentNav", () => ({ StudentNav: () => null }));
 
 import { ChapterSelection } from "../ChapterSelection";
 

@@ -13,18 +13,19 @@ vi.mock("next/navigation", async () => {
 const profile = { user_id: "s1", username: "ada", email: "", role: "STUDENT" };
 
 beforeEach(() => {
-  useOnboardingStore.setState({ users: {}, welcomed: false });
+  useOnboardingStore.setState({ users: {} });
   // Keep the status call from running: each test sets the phase it needs.
   usePlacementStore.setState({ phase: "checking", checkStatus: vi.fn(async () => {}) });
 });
 
 describe("OnboardingFlow: one trail, one stop at a time", () => {
-  it("walks a new student from the welcome to the name", () => {
+  it("opens on the name for a new student", () => {
     useStudentStore.getState().setStudentProfile({ ...profile, name: "" });
     render(<OnboardingFlow />);
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: /Let's go/ }));
-    return screen.findByRole("heading", { name: "What should we call you?" });
+    expect(screen.getByRole("heading", { name: "Welcome to Zoovi" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Your name")).toBeInTheDocument();
+    expect(screen.getByText("Step 1 of 3")).toBeInTheDocument();
   });
 
   it("puts nothing up for a returning student while the status is unknown, or once it's done", () => {
@@ -34,6 +35,17 @@ describe("OnboardingFlow: one trail, one stop at a time", () => {
     act(() => usePlacementStore.setState({ phase: "unavailable" }));
     rerender(<OnboardingFlow />);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("ends the test on one finish screen, which closes onboarding and the test", () => {
+    useStudentStore.getState().setStudentProfile({ ...profile, name: "Ada", tutor_voice: "v1" });
+    useOnboardingStore.setState({ users: { s1: { inProgress: true, voiceConfirmed: true } } });
+    usePlacementStore.setState({ phase: "complete", subjects: ["English", "Science"], totalItems: 12 });
+    render(<OnboardingFlow />);
+    expect(screen.getByText("Test finished")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Go to my dashboard/ }));
+    expect(useOnboardingStore.getState().users.s1.inProgress).toBe(false);
+    expect(usePlacementStore.getState().phase).toBe("unavailable");
   });
 
   it("shows the test inside the trail, then the arrival, then lets go", async () => {

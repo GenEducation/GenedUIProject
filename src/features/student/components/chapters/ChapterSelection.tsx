@@ -1,13 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { SidebarToggle } from "@/components/student/SidebarToggle";
 import { asError } from "@/utils/errors";
-import { StudentHomeSidebar } from "../StudentHomeSidebar";
-import { useSidebarStore } from "../../store/useSidebarStore";
+import { StudentNav } from "../nav/StudentNav";
 import { learnerService } from "../../learner/learnerService";
 import { useLearnerChapters } from "../../learner/useLearnerChapters";
 import { useLessonLaunch } from "../../learner/useLessonLaunch";
@@ -26,7 +24,6 @@ const GRID = "grid gap-[clamp(12px,1.6vw,20px)] grid-cols-1 @min-[560px]:grid-co
 /** The chapters a student can open for one subject, as cover-card tiles. */
 export function ChapterSelection({ subject }: { subject: string }) {
   const router = useRouter();
-  const { sidebarOpen, setSidebarOpen, applyResponsive } = useSidebarStore();
   const { data, loading, error, refresh } = useLearnerChapters(subject);
   // Each tile's status comes from the student's recent chapters (the API's most, so a whole subject fits).
   const recent = useRecentChapters(true, 50);
@@ -37,9 +34,6 @@ export function ChapterSelection({ subject }: { subject: string }) {
   // One list refetch per page visit for expired card signatures, however many tiles fail.
   const refetchedForCards = useRef(false);
 
-  useEffect(() => {
-    applyResponsive(window.innerWidth >= 1024);
-  }, [applyResponsive]);
 
   const openChapter = async (chapter: LearnerChapter) => {
     setOpeningId(chapter.chapter_id);
@@ -78,11 +72,10 @@ export function ChapterSelection({ subject }: { subject: string }) {
 
   return (
     <div className="flex h-screen overflow-hidden relative">
-      <StudentHomeSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} onOpen={() => setSidebarOpen(true)} />
-      <SidebarToggle />
+      <StudentNav />
 
       <div className="flex-1 min-w-0 flex flex-col h-full bg-[var(--surface-page)] overflow-hidden">
-        <main className="flex-1 overflow-y-auto">
+        <main className="student-scroll flex-1 overflow-y-auto">
           <div className="@container mx-auto w-full max-w-[1400px] px-4 sm:px-8 py-6 sm:py-8">
             <SubjectHeader
               subject={subject}
@@ -92,7 +85,6 @@ export function ChapterSelection({ subject }: { subject: string }) {
               current={currentChapter && openingId === null ? { number: currentChapter.number, title: currentChapter.title } : null}
               onBack={() => router.push("/student")}
               onContinue={() => currentChapter && void openChapter(currentChapter)}
-              sidebarOpen={sidebarOpen}
             />
 
             {openError && (

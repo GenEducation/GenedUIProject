@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { TutorMark } from "@/features/learning/components/TutorMark";
+import { FieldError, LABEL, TextField } from "@/features/forms/fields";
 import { useStudentStore } from "@/features/student/store/useStudentStore";
 import { useVoiceCatalogue, useVoicePreview, VoiceGrid } from "@/features/student/components/voice/VoicePicker";
 import { titleCase } from "@/features/student/utils/displayName";
@@ -11,12 +11,13 @@ import { asError } from "@/utils/errors";
 import { ONBOARDING_ART } from "../../art";
 import { saveProfile } from "../../saveProfile";
 import { useOnboardingStore } from "../../store/useOnboardingStore";
-import { Field, FIELD_INPUT, StepFrame } from "./StepFrame";
+import { OnboardingBody } from "../OnboardingLayout";
 
 /**
  * "Meet your tutor": a name for the AI tutor (Zoovi unless they choose one) and the voice it speaks in. Hearing a
  * voice never chooses it; tapping a card does, and Continue saves both. The same voice cards as Profile
- * (VoicePicker), where the voice can be changed later; the name can't. If the catalogue can't load, they go on with the default voice.
+ * (VoicePicker), where the voice can be changed later; the name can't. If the catalogue can't load, they go on with
+ * the default voice.
  */
 export function TutorStep({ titleId }: { titleId: string }) {
   const profile = useStudentStore((s) => s.studentProfile);
@@ -51,60 +52,54 @@ export function TutorStep({ titleId }: { titleId: string }) {
   };
 
   return (
-    <form noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-      <StepFrame
-        art={ONBOARDING_ART.tutor}
-        artSlot={<TutorMark size={112} active />}
-        eyebrow="Stop 2 · Your tutor"
-        titleId={titleId}
-        title={<>Meet <span className="citron-mark">{shownName}</span></>}
-        lead="Your AI tutor teaches every chapter with you, out loud. Give it a name if you like, and pick the voice you'd enjoy hearing."
-      >
-        <div className="mt-6 w-full max-w-[560px]">
-          <Field id="ob-tutor" label="Tutor's name" optional>
-            <input
-              id="ob-tutor"
-              value={tutorName}
-              onChange={(e) => setTutorName(e.target.value.slice(0, 24))}
-              type="text"
-              maxLength={24}
-              placeholder="Zoovi"
-              aria-describedby="ob-tutor-note"
-              className={FIELD_INPUT}
-            />
-          </Field>
-          {/* Profile can change the voice later, but not the name. */}
-          <p id="ob-tutor-note" className="m-0 mt-1.5 text-left text-[12px] text-[var(--text-muted)]">
-            This name stays, so pick one you like.
-          </p>
+    <OnboardingBody
+      titleId={titleId}
+      width="md"
+      long
+      art={ONBOARDING_ART.tutor}
+      title={
+        <>
+          Meet <mark className="zv-mark">{shownName}</mark>
+        </>
+      }
+      lead="Your AI tutor teaches every chapter with you, out loud. Give it a name if you like, and pick a voice you'd enjoy."
+    >
+      <form noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }} className="flex flex-col gap-5">
+        <TextField
+          id="ob-tutor"
+          label="Tutor's name"
+          value={tutorName}
+          onChange={(e) => setTutorName(e.target.value.slice(0, 24))}
+          maxLength={24}
+          placeholder="Zoovi"
+          hint="Optional. The name can't be changed later; the voice can, in Profile."
+        />
 
-          <div className="mt-5 text-left">
-            <p className="m-0 mb-2 text-[13px] font-bold text-[var(--ink)]">
-              {shownName}&apos;s voice <span className="font-medium text-[var(--text-muted)]">· tap ▶ to hear one</span>
+        <div>
+          <p className={LABEL}>Voice</p>
+          {!loaded ? (
+            <p className="m-0 flex items-center gap-2 text-sm text-ink-mid">
+              <Loader2 size={15} className="animate-spin" aria-hidden /> Loading voices…
             </p>
-            {!loaded ? (
-              <p className="m-0 flex items-center gap-2 text-[13px] text-[var(--text-mid)]">
-                <Loader2 size={15} className="animate-spin" aria-hidden /> Loading voices…
-              </p>
-            ) : loadError || !voices.length ? (
-              <p className="m-0 rounded-xl px-4 py-3 text-[13px] text-[var(--text-mid)]" style={{ background: "var(--canvas)" }}>
-                Voices couldn&apos;t load right now. {shownName} will use the default voice; you can change it later in Profile.
-              </p>
-            ) : (
-              <VoiceGrid voices={voices} current={current} preview={preview} onChoose={setPicked} columns="sm:grid-cols-2" listClassName="max-h-[248px] overflow-y-auto p-1 -m-1" />
-            )}
-          </div>
-          <p className="m-0 mt-3 text-left text-[12px] text-[var(--text-muted)]">
-            You can change the voice any time in Profile → Learning preferences.
-          </p>
+          ) : loadError || !voices.length ? (
+            <p className="m-0 rounded-[var(--radius-control)] bg-canvas px-4 py-3 text-sm text-ink-mid">
+              Voices couldn&apos;t load right now. {shownName} will use the default voice; you can change it later in Profile.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <VoiceGrid voices={voices} current={current} preview={preview} onChoose={setPicked} columns="sm:grid-cols-2" />
+            </div>
+          )}
         </div>
 
-        {error && <p role="alert" className="m-0 mt-4 text-[13px] font-semibold text-[var(--danger-ink)]">{error}</p>}
+        <div role="alert">
+          <FieldError id="ob-tutor-error">{error || undefined}</FieldError>
+        </div>
 
-        <Button type="submit" variant="primary" size="lg" loading={saving} disabled={saving || !loaded} className="mt-7 min-w-[220px] !rounded-full" trailingIcon={<ArrowRight size={18} strokeWidth={2.4} />}>
+        <Button type="submit" size="lg" fullWidth loading={saving} disabled={saving || !loaded} className="mt-1">
           Continue
         </Button>
-      </StepFrame>
-    </form>
+      </form>
+    </OnboardingBody>
   );
 }

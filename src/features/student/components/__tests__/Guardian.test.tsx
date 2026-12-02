@@ -44,7 +44,7 @@ beforeEach(() => {
   seedAuthLocalStorage("student", { profile: { user_id: "s1" } });
   useStudentStore.getState().setStudentProfile({ user_id: "s1", username: "ada", email: "", role: "STUDENT", name: "Ada" });
   usePlacementStore.setState({ phase: "unavailable" });
-  useOnboardingStore.setState({ users: {}, welcomed: false });
+  useOnboardingStore.setState({ users: {} });
 });
 
 describe("GuardianCard — reads the real connection", () => {

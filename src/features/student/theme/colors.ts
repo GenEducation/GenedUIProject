@@ -68,7 +68,7 @@ export const STUDENT_COLORS = {
   sidebarHover: "rgba(255,255,255,0.06)",
   sidebarActiveBg: "rgba(255,255,255,0.10)",
 
-  // Light sidebar ground — the redesigned StudentHomeSidebar. Kept separate
+  // Light navigation ground — the student rail (nav/StudentNav). Kept separate
   // from the dark `sidebar*` keys above, which StudentChatSidebar still uses.
   sidebarLightBg: "#FBF9F2",
   sidebarLightText: "#4F6646",

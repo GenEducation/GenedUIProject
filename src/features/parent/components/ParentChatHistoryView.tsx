@@ -68,8 +68,8 @@ export function ParentChatHistoryView() {
                   {msg.role === "user" ? <User size={18} /> : <Bot size={18} />}
                 </div>
                 
-                <div className={`max-w-[70%] space-y-2 ${msg.role === "user" ? "items-end" : "items-start"}`}>
-                  <div className={`p-6 rounded-[32px] text-sm leading-relaxed font-medium shadow-sm transition-all hover:shadow-md ${
+                <div className={`min-w-0 max-w-[85%] break-words space-y-2 sm:max-w-[70%] ${msg.role === "user" ? "items-end" : "items-start"}`}>
+                  <div className={`p-4 sm:p-6 rounded-[32px] text-sm leading-relaxed font-medium shadow-sm transition-all hover:shadow-md ${
                     msg.role === "user" 
                       ? "bg-[#287624] text-white rounded-tr-none" 
                       : "bg-white text-[#1D6315] rounded-tl-none border border-[#1D6315]/5"

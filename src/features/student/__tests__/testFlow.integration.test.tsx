@@ -16,7 +16,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams("from=practice"),
 }));
 vi.mock("@/components/auth/AuthGuard", () => ({ AuthGuard: ({ children }: { children: React.ReactNode }) => children }));
-vi.mock("@/features/student/components/StudentHomeSidebar", () => ({ StudentHomeSidebar: () => null }));
+vi.mock("@/features/student/components/nav/StudentNav", () => ({ StudentNav: () => null }));
 vi.mock("@/features/student/components/test/AssessmentSidebar", () => ({ AssessmentSidebar: () => null }));
 
 import TestPage from "@/app/student/test/page";

@@ -328,7 +328,9 @@ function TrendRow({ s, i, line, unit, none }: { s: SubjectSummary; i: number; li
       initial={{ opacity: 0, x: 10 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.4, delay: 0.15 + i * 0.05 }}
-      className="grid grid-cols-[auto_minmax(0,1fr)_minmax(84px,1.3fr)_auto] items-center gap-3 rounded-2xl border border-[var(--rs-line)] bg-[var(--rs-surface-2)] px-3 py-2.5"
+      // Phones: name and change on one line, the sparkline on its own line under them (four columns squeeze the
+      // subject name to a letter). From sm: one row.
+      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-2xl sm:grid-cols-[auto_minmax(0,1fr)_minmax(84px,1.3fr)_auto] sm:gap-3 border border-[var(--rs-line)] bg-[var(--rs-surface-2)] px-3 py-2.5"
     >
       <SubjectGlyph subject={s.subject} tone={s.tone} size={38} />
       <div className="min-w-0 leading-tight">
@@ -339,14 +341,16 @@ function TrendRow({ s, i, line, unit, none }: { s: SubjectSummary; i: number; li
       </div>
       {line ? (
         <>
-          <TrendChart line={line} color={s.tone.accent} unit={unit} />
+          <div className="col-span-3 row-start-2 min-w-0 sm:col-span-1 sm:row-start-auto">
+            <TrendChart line={line} color={s.tone.accent} unit={unit} />
+          </div>
           <Delta
             value={line.delta}
             span={line.labels?.[0] ? `since ${line.labels[0].replace(/^Week of /, "")}` : `over ${line.values.length - 1} ${unit}${line.values.length - 1 === 1 ? "" : "s"}`}
           />
         </>
       ) : (
-        <div className="col-span-2 flex items-center gap-3">
+        <div className="col-span-3 flex items-center gap-3 sm:col-span-2">
           <span aria-hidden className="h-0 flex-1 border-t-2 border-dashed border-[var(--rs-line-strong)]" />
           <p className="max-w-[150px] text-right text-[11.5px] leading-snug text-[var(--rs-ink-soft)]">{none}</p>
         </div>

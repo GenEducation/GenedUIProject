@@ -13,10 +13,6 @@ export interface OnboardingFacts {
 
 interface OnboardingState {
   users: Record<string, OnboardingFacts>;
-  /** This tab has passed the welcome screen (not kept: a reload greets them again, which is harmless). */
-  welcomed: boolean;
-
-  setWelcomed: () => void;
   confirmVoice: (userId: string) => void;
   markInProgress: (userId: string) => void;
   finishArrival: (userId: string) => void;
@@ -37,8 +33,6 @@ export const useOnboardingStore = create<OnboardingState>()(
   persist(
     (set) => ({
       users: {},
-      welcomed: false,
-      setWelcomed: () => set({ welcomed: true }),
       confirmVoice: (userId) => set((s) => patch(s, userId, { voiceConfirmed: true })),
       markInProgress: (userId) => set((s) => (s.users[userId]?.inProgress ? s : patch(s, userId, { inProgress: true }))),
       finishArrival: (userId) => set((s) => patch(s, userId, { inProgress: false })),

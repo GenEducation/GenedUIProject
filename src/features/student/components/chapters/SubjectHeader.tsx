@@ -18,8 +18,6 @@ interface SubjectHeaderProps {
   current: { number: number; title: string } | null;
   onBack: () => void;
   onContinue: () => void;
-  /** With the sidebar closed, its button floats over the top left on phones: the header makes room for it. */
-  sidebarOpen?: boolean;
 }
 
 /**
@@ -27,7 +25,7 @@ interface SubjectHeaderProps {
  * wave runs along them on hover), the grade, the student's standing and the Continue button spread down the right.
  * Subjects without a word-mark get their name set large. Replaces the plain page bar and the "Pick a chapter" title.
  */
-export function SubjectHeader({ subject, grade, chapterCount, progress, current, onBack, onContinue, sidebarOpen = true }: SubjectHeaderProps) {
+export function SubjectHeader({ subject, grade, chapterCount, progress, current, onBack, onContinue }: SubjectHeaderProps) {
   const art = wordmarkArt(subject);
   const eyebrow = [grade ? `Grade ${grade}` : null, chapterCount ? `${chapterCount} chapter${chapterCount === 1 ? "" : "s"}` : null]
     .filter(Boolean)
@@ -37,7 +35,7 @@ export function SubjectHeader({ subject, grade, chapterCount, progress, current,
     // The info is pinned to the right edge and the word-mark centred in the space between it and the back button:
     // the word-marks keep one letter size across subjects, so a short name splits its spare room either side
     // rather than leaving one wide gap.
-    <header className={`mb-6 flex flex-col gap-4 sm:flex-row sm:items-stretch sm:justify-between sm:gap-6 ${sidebarOpen ? "" : "pl-12 md:pl-0"}`}>
+    <header className={`mb-6 flex flex-col gap-4 sm:flex-row sm:items-stretch sm:justify-between sm:gap-6`}>
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <Button variant="outline" size="md" iconOnly pill aria-label="Back to home" onClick={onBack} className="!h-10 !w-10 shrink-0 !bg-white">
           <ArrowLeft size={18} />

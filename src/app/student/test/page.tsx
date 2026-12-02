@@ -2,7 +2,7 @@
 
 import { FEATURES } from "@/constants/features";
 import { motion, AnimatePresence } from "framer-motion";
-import { Sparkles, Loader2, ArrowLeft, Menu } from "lucide-react";
+import { Sparkles, Loader2, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { MomentArt } from "@/components/shared/MomentArt";
 import { UNANSWERED_ART } from "@/features/student/theme/momentArt";
@@ -15,8 +15,6 @@ import { AssessmentSidebar } from "@/features/student/components/test/Assessment
 import { PaperHeader } from "@/features/student/components/test/PaperHeader";
 import { SectionDivider } from "@/features/student/components/test/SectionDivider";
 import { AuthGuard } from "@/components/auth/AuthGuard";
-import { StudentHomeSidebar } from "@/features/student/components/StudentHomeSidebar";
-import { useSidebarStore } from "@/features/student/store/useSidebarStore";
 import { Question, PaperSection } from "@/features/student/types/test";
 
 interface GroupedSection {
@@ -46,26 +44,8 @@ function TestPageContent() {
 
   const [currentSectionIdx, setCurrentSectionIdx] = useState(0);
   const [showSubmitWarning, setShowSubmitWarning] = useState(false);
-  const { sidebarOpen, setSidebarOpen, applyResponsive } = useSidebarStore();
 
-  /* responsive sidebar */
-  useEffect(() => {
-    const handle = () => applyResponsive(window.innerWidth >= 1024);
-    handle();
-    window.addEventListener("resize", handle);
-    return () => window.removeEventListener("resize", handle);
-  }, [applyResponsive]);
 
-  const sidebarToggle = !sidebarOpen && (
-    <button aria-label="Open sidebar"
-      onClick={() => setSidebarOpen(true)}
-      className="fixed top-4 left-4 z-30 flex items-center justify-center rounded-[10px] cursor-pointer text-base transition-all"
-      style={{ width: 38, height: 38, background: "var(--surface-card)", border: "1px solid var(--surface-border)", color: "var(--ink)" }}
-      title="Open sidebar"
-    >
-      <Menu size={16} strokeWidth={1.75} />
-    </button>
-  );
 
   const hasPaperSections =
     currentTest?.paper_meta?.sections && currentTest.paper_meta.sections.length > 0;
@@ -166,8 +146,6 @@ function TestPageContent() {
   if (isLoading) {
     return (
       <div className="h-screen flex overflow-hidden">
-        <StudentHomeSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} onOpen={() => setSidebarOpen(true)} />
-        {sidebarToggle}
         <div className="flex-1 min-w-0 bg-[var(--canvas)] flex flex-col items-center justify-center p-6 text-center overflow-y-auto">
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
@@ -197,8 +175,6 @@ function TestPageContent() {
 
   return (
     <div className="h-screen flex overflow-hidden">
-      <StudentHomeSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} onOpen={() => setSidebarOpen(true)} />
-      {sidebarToggle}
     <div className="min-h-screen flex-1 min-w-0 bg-[var(--canvas)] flex flex-col overflow-y-auto">
       <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-[var(--surface-border)] px-6 py-4">
         <div className="max-w-[1400px] mx-auto flex items-center justify-between">
