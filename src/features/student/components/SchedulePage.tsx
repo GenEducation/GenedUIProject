@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { useStudentStore } from "@/features/student/store/useStudentStore";
 import { useScheduleStore } from "@/features/student/store/useScheduleStore";
 import { useTestStore } from "@/features/student/store/useTestStore";
-import { useSidebarStore } from "@/features/student/store/useSidebarStore";
 import {
   CalendarClock,
   Loader2,
@@ -17,9 +16,8 @@ import {
   CheckCircle2,
   Clock,
   AlertTriangle,
-  ArrowRight,
 } from "lucide-react";
-import { StudentHomeSidebar } from "./StudentHomeSidebar";
+import { StudentNav } from "./nav/StudentNav";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { TimePicker } from "@/components/ui/TimePicker";
 import { RescheduleModal, RescheduleModalTarget } from "@/components/shared/RescheduleModal";
@@ -31,7 +29,6 @@ import {
   type ExactSubject,
 } from "@/features/subjects/subjectCatalog";
 import { PageHeader } from "@/components/student/PageHeader";
-import { SidebarToggle } from "@/components/student/SidebarToggle";
 import { PageContainer } from "@/components/student/PageContainer";
 import { Select } from "@/components/ui/Select";
 import { bookingWindowEnd, formatDateDisplay, scheduledSessionStartMs, tomorrowDateString } from "@/utils/datetime";
@@ -43,7 +40,6 @@ export function SchedulePage() {
   const { sessions, isLoading, isBooking, bookError, loadScheduledSessions, bookSession, isRescheduling, rescheduleError, rescheduleSession } = useScheduleStore();
   const { loadTest } = useTestStore();
 
-  const { sidebarOpen, setSidebarOpen, applyResponsive } = useSidebarStore();
   const [sessionType, setSessionType] = useState<SessionType>("TEST");
   const [subject, setSubject] = useState<ExactSubject | "">("");
   const [topic, setTopic] = useState("");
@@ -54,12 +50,6 @@ export function SchedulePage() {
   const [rescheduleTarget, setRescheduleTarget] = useState<RescheduleModalTarget | null>(null);
   const [rescheduleConfirmation, setRescheduleConfirmation] = useState(false);
 
-  useEffect(() => {
-    const handle = () => applyResponsive(window.innerWidth >= 1024);
-    handle();
-    window.addEventListener("resize", handle);
-    return () => window.removeEventListener("resize", handle);
-  }, [applyResponsive]);
 
   useEffect(() => {
     if (studentProfile?.user_id) {
@@ -271,17 +261,15 @@ export function SchedulePage() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      <StudentHomeSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} onOpen={() => setSidebarOpen(true)} />
-      <SidebarToggle />
+      <StudentNav />
       <div className="flex-1 min-w-0 flex flex-col h-full bg-[var(--surface-page)] overflow-hidden font-sans">
         <PageHeader
           icon={<CalendarClock size={16} />}
           title="Schedule"
           onBack={() => window.location.href = '/student'}
-          sidebarOpen={sidebarOpen}
         />
 
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 custom-scrollbar">
+        <div className="student-scroll flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 custom-scrollbar">
           <PageContainer className="space-y-8 sm:space-y-12">
             {/* Booking Form */}
             <div className="bg-white rounded-[28px] sm:rounded-[40px] border border-[rgba(29,99,21,0.05)] shadow-sm overflow-hidden">
@@ -386,7 +374,6 @@ export function SchedulePage() {
                   fullWidth
                   onClick={handleBook}
                   disabled={isBooking || !subject || !scheduledDate || (sessionType === "TEST" && !topic)}
-                  trailingIcon={!isBooking && <ArrowRight size={16} />}
                 >
                   {isBooking ? (
                     <>

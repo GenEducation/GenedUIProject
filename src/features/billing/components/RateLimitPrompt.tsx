@@ -66,7 +66,9 @@ export const RateLimitPrompt: React.FC<RateLimitPromptProps> = ({ isVisible, onC
                       userId={studentProfile.user_id}
                       userName={studentProfile.username}
                       userEmail={studentProfile.email}
-                      className="w-full justify-center py-4 bg-[#287624] hover:bg-[#22661F] text-white text-[13px] font-black uppercase tracking-[0.15em] rounded-2xl shadow-xl shadow-[#287624]/30 transition-all active:scale-[0.96] border border-white/10"
+                      appearance="pill"
+                      tone="onDark"
+                      className="w-full"
                     >
                       Unlock Pro
                     </UpgradeButton>

@@ -52,7 +52,6 @@ export interface StudentProfile {
   age?: number;
   grade?: number;
   school_board?: string;
-  ai_name?: string;
   preferred_voice?: string;
   /** The picked tutor voice (an id from `GET /voices`); null or absent means the catalog's default. */
   tutor_voice?: string | null;

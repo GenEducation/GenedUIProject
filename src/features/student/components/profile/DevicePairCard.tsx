@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Info, KeyRound, Loader2, MonitorSmartphone } from "lucide-react";
+import { Info, KeyRound, Loader2 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { STUDENT_COLORS as C } from "../../theme/colors";
 import { MomentArt } from "@/components/shared/MomentArt";
@@ -13,7 +13,8 @@ import { asError } from "@/utils/errors";
 import { BotList, type BotListTheme } from "@/components/shared/BotList";
 import { listMyBots, removeMyBot, type PairedBot } from "../../services/botService";
 import { useStudentStore } from "../../store/useStudentStore";
-import { CardHeading, ProfileCard } from "./ProfileCard";
+import { PROFILE_ANCHOR } from "./profilePriority";
+import { CardActions, CardHeading, ProfileCard, StatusPill } from "./ProfileCard";
 
 const CODE_LENGTH = 6;
 
@@ -49,7 +50,14 @@ type Result = { kind: "paired" } | { kind: "approved" } | { kind: "error"; messa
  * The device shows a one-time code; the student types it here and we confirm
  * it (`POST /auth/device/pairing/confirm`).
  */
-export function DevicePairCard({ index }: { index: number }) {
+export function DevicePairCard({
+  index,
+  onBotsChange,
+}: {
+  index: number;
+  /** How many bots are paired (`null` while loading or unreadable), for the header's setup meter. */
+  onBotsChange?: (count: number | null) => void;
+}) {
   const studentId = useStudentStore((s) => s.studentProfile?.user_id);
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
@@ -59,6 +67,10 @@ export function DevicePairCard({ index }: { index: number }) {
   // The bots paired to this account (backend ADR 0043); null while loading, and left out if the list can't load.
   const [bots, setBots] = useState<PairedBot[] | null>(null);
   const [botsFailed, setBotsFailed] = useState(false);
+  const botCount = bots ? bots.length : null;
+  useEffect(() => {
+    onBotsChange?.(botCount);
+  }, [botCount, onBotsChange]);
 
   const loadBots = useCallback(async () => {
     try {
@@ -98,26 +110,30 @@ export function DevicePairCard({ index }: { index: number }) {
   };
 
   return (
-    <ProfileCard index={index}>
+    <ProfileCard id={PROFILE_ANCHOR.bot} index={index}>
       <CardHeading
-        icon={<MonitorSmartphone size={24} strokeWidth={1.9} />}
+        // Paired: a plug pushed home in its socket. Not yet: the socket waiting, its plug in front.
+        art={bots && bots.length > 0 ? DEVICE_PAIRED_ART : DEVICE_EMPTY_ART}
         title="Your Zoovi bot"
+        status={
+          bots === null ? null : bots.length > 0 ? (
+            <StatusPill tone="on">{bots.length === 1 ? "Paired" : `${bots.length} paired`}</StatusPill>
+          ) : (
+            <StatusPill tone="todo">Not paired</StatusPill>
+          )
+        }
         description="Pair a bot with the one-time code on its screen. A bot stays connected while you use it."
       />
 
       <div className="mt-5 sm:pl-[68px]">
-        {bots !== null && bots.length === 0 && !result && (
-          // Nothing paired: the socket waiting, its plug in front, a small lime light on.
-          <div className="mb-4 flex items-center gap-4 rounded-2xl bg-[var(--soft-surface)]/35 px-4 py-3">
-            <MomentArt art={DEVICE_EMPTY_ART} width={92} shadow={false} />
-            <div className="min-w-0">
-              <p className="text-[14px] font-bold text-[var(--text-primary)]">No bot paired yet.</p>
-              <p className="mt-0.5 text-[13px] leading-snug text-[var(--text-muted)]">Switch your bot on, then enter the code it shows.</p>
-            </div>
-          </div>
+        {bots !== null && bots.length === 0 && !result && !entering && (
+          // Nothing paired: the pill says so, the render shows the socket waiting; this says what to do.
+          <p className="text-[13px] leading-snug text-[var(--text-muted)]">
+            <strong className="font-bold text-[var(--text-mid)]">No bot paired yet.</strong> Switch your bot on, then enter the code it shows.
+          </p>
         )}
         {bots !== null && bots.length > 0 && (
-          <div className="mb-4">
+          <div className={entering ? "mb-4" : ""}>
             <BotList
               bots={bots}
               theme={BOT_THEME}
@@ -133,17 +149,7 @@ export function DevicePairCard({ index }: { index: number }) {
           <p className="mb-4 text-[13px] text-[var(--text-muted)]">Your paired bots couldn&apos;t be loaded right now.</p>
         )}
 
-        {!entering ? (
-          <Button
-            variant="secondary"
-            size="md"
-            onClick={() => { setEntering(true); setResult(null); }}
-            leadingIcon={<KeyRound size={16} />}
-            className="rounded-full px-6"
-          >
-            Enter code
-          </Button>
-        ) : (
+        {!entering ? null : (
           <>
             <div className="flex justify-start [&>div]:!justify-start [&>div]:flex-wrap">
               <SegmentedInput length={CODE_LENGTH} value={code} onChange={(v) => { setCode(v); if (result?.kind === "error") setResult(null); }} disabled={loading} />
@@ -161,7 +167,6 @@ export function DevicePairCard({ index }: { index: number }) {
                 onClick={handlePair}
                 disabled={!ready}
                 leadingIcon={loading ? <Loader2 size={16} className="animate-spin" /> : undefined}
-                className="rounded-full px-7"
               >
                 Pair device
               </Button>
@@ -170,7 +175,6 @@ export function DevicePairCard({ index }: { index: number }) {
                 size="md"
                 onClick={() => { setEntering(false); setCode(""); }}
                 disabled={loading}
-                className="rounded-full"
               >
                 Cancel
               </Button>
@@ -178,6 +182,19 @@ export function DevicePairCard({ index }: { index: number }) {
           </>
         )}
       </div>
+
+      {!entering && (
+        <CardActions>
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => { setEntering(true); setResult(null); }}
+            leadingIcon={<KeyRound size={16} />}
+          >
+            Enter code
+          </Button>
+        </CardActions>
+      )}
 
       {/* The answer, as a pop-up: paired (the plug pushes home, a lime glow) or not (the plug falls short). */}
       <Modal

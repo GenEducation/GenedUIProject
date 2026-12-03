@@ -162,7 +162,7 @@ function FactBody({
           className="mt-3 text-xs font-bold underline underline-offset-4 cursor-pointer"
           style={{ color: accent }}
         >
-          Tap to reveal →
+          Tap to reveal
         </button>
       )}
     </div>

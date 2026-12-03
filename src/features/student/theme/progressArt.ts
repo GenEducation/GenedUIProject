@@ -13,7 +13,7 @@
  */
 const BASE = "/student/dashboard";
 /** Bumped on every re-render: the files keep their names, so this is what makes browsers fetch the new ones. */
-const V = "?v=logo1";
+const V = "?v=craft1";
 
 export interface LayeredArt {
   base: string;
@@ -39,7 +39,7 @@ export const EMPTY_RECENT_ART = layered("empty-recent");
  * hover, like the subject cards. 264px frames, transparent WebP, in public/student/camp.
  */
 const CAMP = "/student/camp";
-const CAMP_V = "?v=camp4";
+const CAMP_V = "?v=camp5";
 
 export interface CampArt {
   still: string;

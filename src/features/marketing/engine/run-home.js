@@ -82,7 +82,7 @@ export async function runHome() {
   const show = (sel, at, d = .3) => tl.fromTo(sel, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: d, ease: 'power2.out' }, at);
   const hide = (sel, at, d = .3) => tl.to(sel, { autoAlpha: 0, y: -24, duration: d, ease: 'power2.in' }, at);
   const fade = (sel, at, to, d = .3) => tl.to(sel, { autoAlpha: to, duration: d }, at);
-  tl.set({}, {}, 15.7);
+  tl.set({}, {}, 14.5);
 
   // 0 – loader: the logo's dot lifts off, grows into the screen, and the bot appears around it; the letters step back
   const css = getComputedStyle(tokenRoot()), lime = css.getPropertyValue('--lime').trim(), cream = css.getPropertyValue('--face-screen').trim();
@@ -117,32 +117,59 @@ export async function runHome() {
   show('[data-b=outro]', 7.5);
   hide('[data-b=outro]', 8.0);
 
-  // 8.3 – the bot opens a window: a circle grows out of the screen
-  const winAt = (r) => () => { const s = stage.measure(P.face).screen; return `circle(${r === 'full' ? Math.hypot(G.vw, G.vh) : 0}px at ${s.x}px ${s.y}px)`; };
-  tl.fromTo('.window', { clipPath: winAt(0) }, { clipPath: winAt('full'), duration: .8, ease: 'power2.in' }, 8.3);
-  tl.fromTo('.window > *', { opacity: 0 }, { opacity: 1, duration: .3 }, 8.8);
-  tl.to('.window', { clipPath: winAt(0), duration: .6, ease: 'power2.inOut' }, 9.9);
+  // 8.3 – the Parent Dashboard still opens from the device in the same place,
+  // but its reveal runs on a clock (wired after ScrollTrigger is created)
+  // rather than being scrubbed backward and forward with the page.
+  const WINDOW_START = 8.3, WINDOW_END = 9.25;
+  let windowTween = null;
+  const windowClip = (full) => {
+    const s = stage.measure(P.face).screen;
+    return `circle(${full ? Math.hypot(G.vw, G.vh) : 0}px at ${s.x}px ${s.y}px)`;
+  };
+  const openWindow = (animate) => {
+    windowTween?.kill();
+    const window = $('.window'), parts = $$('.window > *');
+    gsap.set(window, { autoAlpha: 1, clipPath: windowClip(animate ? false : true) });
+    gsap.set(parts, { opacity: animate ? 0 : 1 });
+    if (!animate) return;
+    windowTween = gsap.timeline()
+      .to(window, { clipPath: windowClip(true), duration: .8, ease: 'power2.in' })
+      .to(parts, { opacity: 1, duration: .3, ease: 'power2.out' }, .5);
+  };
+  const closeWindow = (animate) => {
+    windowTween?.kill();
+    const window = $('.window');
+    if (!animate) {
+      gsap.set(window, { autoAlpha: 0, clipPath: windowClip(false) });
+      return;
+    }
+    windowTween = gsap.timeline()
+      .to(window, { clipPath: windowClip(false), duration: .45, ease: 'power2.inOut' })
+      .set(window, { autoAlpha: 0 });
+  };
+  life.undo.push(() => windowTween?.kill());
 
-  // 10.6 – one companion, two ways
-  pose(10.4, P.ways, .6);
-  show('[data-b=ways]', 10.6);
-  tl.fromTo('.twin', { autoAlpha: 0, scale: .7 }, { autoAlpha: 1, scale: 1, duration: .4, ease: 'power2.out', stagger: .1 }, 10.7);
-  fade('.cap', 10.9, 1);
-  fade('[data-b=ways], .twin, .cap', 11.6, 0);
+  // 9.4 – one companion, two ways. The dashboard keeps roughly one viewport
+  // of scroll space, rather than the old multi-page scrubbed reveal.
+  pose(9.2, P.ways, .6);
+  show('[data-b=ways]', 9.4);
+  tl.fromTo('.twin', { autoAlpha: 0, scale: .7 }, { autoAlpha: 1, scale: 1, duration: .4, ease: 'power2.out', stagger: .1 }, 9.5);
+  fade('.cap', 9.7, 1);
+  fade('[data-b=ways], .twin, .cap', 10.4, 0);
 
-  // 11.7 – approach: title beside the bot, then the bot glides into the centre and the pillars orbit in around it
-  pose(11.6, P.approach, .5);
-  show('[data-b=approach]', 11.85);
-  hide('[data-b=approach]', 12.45);
-  pose(12.45, P.pillars, .8);
-  pose(13.05, P.pillars2, 2.5);
+  // 10.5 – approach: title beside the bot, then the bot glides into the centre and the pillars orbit in around it
+  pose(10.4, P.approach, .5);
+  show('[data-b=approach]', 10.65);
+  hide('[data-b=approach]', 11.25);
+  pose(11.25, P.pillars, .8);
+  pose(11.85, P.pillars2, 2.5);
   $$('.pillars li').forEach((li, i) => {
     const a = -60 + i * 60;
-    tl.fromTo(li, { '--a': `${a - 60}deg`, '--r': .35, opacity: 0 }, { '--a': `${a}deg`, '--r': 1, opacity: 1, duration: .7, ease: 'power2.out' }, 12.6 + i * .08);
+    tl.fromTo(li, { '--a': `${a - 60}deg`, '--r': .35, opacity: 0 }, { '--a': `${a}deg`, '--r': 1, opacity: 1, duration: .7, ease: 'power2.out' }, 11.4 + i * .08);
   });
-  fade('.pillars li', 15.45, 0, .25);
-  // the ring is in place by 13.7; then each pillar gets an equal turn (0.28 units ≈ a quarter screen of scroll)
-  const focus = (t) => (t < 13.7 || t > 15.4 ? -1 : Math.min(5, Math.floor((t - 13.7) / .28)));
+  fade('.pillars li', 14.25, 0, .25);
+  // the ring is in place by 12.5; then each pillar gets an equal turn (0.28 units ≈ a quarter screen of scroll)
+  const focus = (t) => (t < 12.5 || t > 14.2 ? -1 : Math.min(5, Math.floor((t - 12.5) / .28)));
   let lastFocus = -2;
   const setFocus = (k) => { if (k === lastFocus) return; lastFocus = k;
     document.querySelectorAll('.pillars li').forEach((li, j) => li.classList.toggle('on', j === k));
@@ -150,10 +177,10 @@ export async function runHome() {
   };
 
   const faces = [[0, 'idle'], [1.3, 'happy'], [3.0, 'surprised'], ...C.does.beats.map((b, i) => [3.9 + i * .9, b.screen]),
-    [7.5, 'correct'], [8.3, 'happy'], [10.4, 'listening'], [11.6, 'happy']];
+    [7.5, 'correct'], [8.3, 'happy'], [9.2, 'listening'], [10.4, 'happy']];
   // the shell changes colour through the story (logo tokens), easing into each beat
   const SHELL = [[0, 'paper'], [1.3, 'lime'], [3.0, 'yellow'], [3.9, 'green'], [4.8, 'paper'], [5.7, 'lime'], [6.6, 'yellow'], [7.5, 'green'],
-    [8.3, 'paper'], [10.4, 'lime'], [11.6, 'yellow'], [12.45, 'green'], [13.9, 'paper'], [14.7, 'lime']];
+    [8.3, 'paper'], [9.2, 'lime'], [10.4, 'yellow'], [11.25, 'green'], [12.7, 'paper'], [13.5, 'lime']];
   let shown = null;
   tl.eventCallback('onUpdate', () => {
     const t = tl.time();
@@ -165,9 +192,9 @@ export async function runHome() {
   });
 
   // ↓ / the down button: each beat of the story where it is fully on screen (story times), then the sections below.
-  // Verbs: typed in by at + .57, leaving at at + .7. Pillars: each one's turn is 0.28 from 13.7.
-  const STORY_STEPS = [LOADED, 3.35, ...C.does.beats.map((b, i) => 3.9 + i * .9 + .63), 7.85, 9.4, 11.2, 12.2,
-    ...[0, 1, 2, 3, 4, 5].map((k) => 13.7 + k * .28 + .14)];
+  // Verbs: typed in by at + .57, leaving at at + .7. Pillars: each one's turn is 0.28 from 12.5.
+  const STORY_STEPS = [LOADED, 3.35, ...C.does.beats.map((b, i) => 3.9 + i * .9 + .63), 7.85, 8.8, 10.0, 11.0,
+    ...[0, 1, 2, 3, 4, 5].map((k) => 12.5 + k * .28 + .14)];
   let storyST = null;
   life.undo.push(registerStepper({
     lenis,
@@ -182,6 +209,20 @@ export async function runHome() {
     lenis?.start();
     storyST = ScrollTrigger.create({ trigger: '#story', start: 'top top', end: 'bottom bottom', scrub: true, invalidateOnRefresh: true,
       animation: tl.tweenFromTo(LOADED, tl.duration(), { paused: true, ease: 'none', immediateRender: false }) });
+    // Only the entry/exit thresholds come from scroll. The circular reveal
+    // itself advances on time, so reversing the page never rewinds the 3D
+    // transition or holds the user's upward scroll hostage.
+    const scrollAt = (time) => storyST.start + (storyST.end - storyST.start) * ((time - LOADED) / (tl.duration() - LOADED));
+    const windowST = ScrollTrigger.create({
+      start: () => scrollAt(WINDOW_START),
+      end: () => scrollAt(WINDOW_END),
+      invalidateOnRefresh: true,
+      onEnter: () => openWindow(true),
+      onEnterBack: () => openWindow(false),
+      onLeave: () => closeWindow(true),
+      onLeaveBack: () => closeWindow(false),
+    });
+    life.undo.push(() => windowST.kill());
     notifyStepper();   // the story can be stepped through now (the down button shows)
   };
   if (skipIntro) {

@@ -13,6 +13,8 @@
   --muted-light: #94A28A;
   --border: #E7E2D2;
   --paper: #FBF9F2;
+  --nav-text: #4F6646;       /* the student navigation's resting label and icon */
+  --nav-hover: #F2F5E5;      /* its hover wash */
   --navy-700: #22661F;
   --navy-300: #BFD88E;
   --emerald-600: #22661F;
@@ -64,6 +66,8 @@
 
   --radius-card: 24px; /* matches Profile's list cards, the actual majority usage — nothing consumed the old 16px value */
   --radius-control: 10px;
+  /* The brand's primary fill: the green-gradient pill (student portal buttons, toggles' selected segment). */
+  --primary-fill: linear-gradient(180deg, #2E8228 0%, #22661F 100%);
   --radius-pill: 999px;
 
   /* --- Button system ---------------------------------------------------
@@ -128,6 +132,8 @@
   --color-accent-deep: var(--accent-deep);
   --color-canvas: var(--canvas);
   --color-soft-surface: var(--soft-surface);
+  /* Auth + invite pages (AuthLayout / features/forms): body copy at full strength, never alpha tints of ink. */
+  --color-ink-mid: var(--text-mid);
 
   /* Tailwind utility generation (font-sans, font-serif) reads these — the
      real, inheritable custom properties are declared on :root above so
@@ -428,50 +434,6 @@ label:has(input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabl
     color-mix(in srgb, var(--navy) 7%, transparent) 100%);
 }
 
-/* ── Signup paused ───────────────────────────────────────────────────────
-   /register while SIGNUP_ENABLED is false (SignupPaused.tsx). The skyline
-   scene is choreographed in SkylineBuild.tsx with framer-motion;
-   CSS here covers the page's staggered entrance and the progress row. */
-.sp-rise {
-  opacity: 0;
-  animation: sp-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-}
-@keyframes sp-rise {
-  from { opacity: 0; transform: translateY(14px); }
-  to   { opacity: 1; transform: none; }
-}
-
-.sp-progress > span {
-  display: block;
-  width: 40%;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, transparent, var(--emerald) 30%, #3fd3a0 70%, transparent);
-  animation: sp-progress 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-}
-@keyframes sp-progress {
-  from { transform: translateX(-100%); }
-  to   { transform: translateX(250%); }
-}
-
-.sp-dots i {
-  font-style: normal;
-  animation: sp-dot 1.2s infinite;
-}
-.sp-dots i:nth-child(2) { animation-delay: 0.2s; }
-.sp-dots i:nth-child(3) { animation-delay: 0.4s; }
-@keyframes sp-dot {
-  0%, 60%, 100% { opacity: 0.2; }
-  30%           { opacity: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sp-rise { animation: none; opacity: 1; }
-  .sp-dots i { animation: none; }
-  .sp-progress > span { animation: none; width: 62%; transform: none; }
-}
-
-
 /* ── Illustration panel ──────────────────────────────────────────────────
    Decorative half of a split card (see the Schedule booking form). A single
    scene illustration sits on this ground, so the ground is a soft lavender
@@ -499,17 +461,15 @@ label:has(input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabl
 
 
 /* ── Placement form theme ────────────────────────────────────────────────
-   Deep Ocean + Citron, scoped to the placement (onboarding) surface only —
-   matching the vendored SVG asset pack's own palette (see
-   `public/placement/icons/`), rather than the app's default emerald/navy
-   brand, so these live on a class rather than :root. Light theme by
+   Brand green + citron, scoped to the placement (onboarding) surface, so
+   these live on a class rather than :root. Light theme by
    design — there is no dark variant.
 
    The --btn-* overrides retarget the shared Button component inside this
    scope, the same mechanism legacyBrandOverride.ts uses at the call site,
    but declared once here because every button in the flow wants it. */
 .placement-theme {
-  --pl-primary: #287624;          /* deep ocean — headings, selected state, CTA fill */
+  --pl-primary: #287624;          /* brand green — headings, selected state, CTA fill */
   --pl-primary-hover: #22661F;
   --pl-primary-active: #1B521A;
   --pl-accent: #A6CF08;           /* citron — progress fill, highlights, correct marks */
@@ -517,12 +477,12 @@ label:has(input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabl
   --pl-surface: #E8F0CC;          /* soft surface — rails, chips, answered ticks */
   --pl-card: #FFFFFF;
   --pl-ink: #1D6315;              /* body text */
-  --pl-ink-mid: rgb(18 45 48 / 0.66);
-  --pl-ink-faint: rgb(18 45 48 / 0.34);
-  --pl-border: rgb(7 94 99 / 0.14);
-  --pl-primary-soft: rgb(7 94 99 / 0.08);
-  --pl-primary-wash: rgb(7 94 99 / 0.14);
-  --pl-ring: rgb(7 94 99 / 0.32);
+  --pl-ink-mid: rgb(29 99 21 / 0.72);
+  --pl-ink-faint: rgb(29 99 21 / 0.38);
+  --pl-border: rgb(29 99 21 / 0.14);
+  --pl-primary-soft: rgb(40 118 36 / 0.08);
+  --pl-primary-wash: rgb(40 118 36 / 0.14);
+  --pl-ring: rgb(40 118 36 / 0.32);
   --pl-danger: #B42318;           /* unanswered questions: 6.5:1 on white */
   --pl-danger-soft: rgb(180 35 24 / 0.08);
 
@@ -541,7 +501,7 @@ label:has(input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabl
 }
 
 /* Secondary/outline/tertiary Buttons inside the flow read --primary for their
-   ink and border; without this they would sit emerald on a deep-ocean sheet. */
+   ink and border; without this they would take the page's button colours, not the sheet's. */
 .placement-theme :is(.pl-btn-quiet) {
   --btn-bg: transparent;
   --btn-bg-hover: var(--pl-primary-soft);
@@ -1126,7 +1086,9 @@ html[data-loader-resume] body::after {
   position: fixed;
   inset: 0;
   z-index: 99;
-  background: var(--canvas, #F7F4EA);
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 38%, rgba(166, 207, 8, 0.10), transparent 70%),
+    var(--canvas, #F7F4EA);
 }
 
 /* Student dashboard: each section rises in on load, staggered with animation-delay (StudentHome `rise`). CSS only, so
@@ -1134,3 +1096,174 @@ html[data-loader-resume] body::after {
 @keyframes dash-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .dash-rise { animation: dash-rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
 @media (prefers-reduced-motion: reduce) { .dash-rise { animation: none; } }
+
+/* ── Auth + invite pages (AuthLayout.tsx, features/forms) ────────────────
+   The marketing site's lime highlighter, outside .zv-site. */
+/* A highlighter stroke under one word of a headline; the text stays ink. */
+.zv-mark {
+  color: inherit;
+  background: linear-gradient(
+    transparent 60%,
+    var(--accent) 60%,
+    var(--accent) 90%,
+    transparent 90%
+  );
+  padding: 0 0.06em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Auth + invite backdrop (AuthLayout). Quiet on purpose: a dotted-notebook grid in faint ink that fades out towards
+   the edges and drifts very slowly, and a pale lime wash in the far corner behind the form. Fixed, behind everything. */
+.zv-auth-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.zv-auth-bg::before {
+  content: "";
+  position: absolute;
+  inset: -24px;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 15%, transparent) 1px, transparent 1.6px);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 35% 40%, black 15%, transparent 75%);
+  mask-image: radial-gradient(ellipse 75% 65% at 35% 40%, black 15%, transparent 75%);
+  animation: zv-grid-drift 60s linear infinite;
+}
+.zv-auth-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 92% 96%, color-mix(in srgb, var(--soft-surface) 85%, transparent), transparent 42%),
+    radial-gradient(circle at 4% 0%, color-mix(in srgb, var(--soft-surface) 55%, transparent), transparent 30%);
+}
+@keyframes zv-grid-drift {
+  to { transform: translate(24px, 24px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zv-auth-bg::before { animation: none; }
+}
+
+/* The auth top bar's action (AuthAside): the marketing site's pill (.zv-site .pill in marketing/styles/tokens.css),
+   which only works inside .zv-site. An ink pill with a little paper lip under it; on hover it lifts, its top-right
+   corner folds over to show lime, and the arrow nudges forward. --outline is the quiet version for "Log in". */
+.zv-pill {
+  --pill-bg: var(--ink);
+  --pill-fg: var(--paper);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 18px 0 20px;
+  border-radius: 999px;
+  border: 1.5px solid var(--pill-bg);
+  background: var(--pill-bg);
+  color: var(--pill-fg);
+  font: 700 15px/1 var(--font-body);
+  white-space: nowrap;
+  text-decoration: none;
+  box-shadow: 0 5px 0 -2px color-mix(in srgb, var(--ink) 18%, transparent);
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.35s ease, background 0.25s, color 0.25s;
+}
+.zv-pill::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: -2px;
+  top: -2px;
+  width: 0;
+  height: 0;
+  background: linear-gradient(225deg, var(--canvas) 0 50%, var(--accent) 50% 100%);
+  border-bottom-left-radius: 8px;
+  transition: width 0.4s ease, height 0.4s ease;
+}
+.zv-pill:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 9px 0 -3px color-mix(in srgb, var(--ink) 20%, transparent);
+}
+.zv-pill:hover::after { width: 20px; height: 20px; }
+.zv-pill:active { transform: translateY(1px); }
+.zv-pill:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.zv-pill--outline {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+}
+.zv-pill--outline:hover {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 9px 0 -3px color-mix(in srgb, var(--ink) 20%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .zv-pill, .zv-pill::after { transition: none; }
+  .zv-pill:hover { transform: none; }
+}
+
+
+
+/* ─── Student portal buttons ─────────────────────────────────────────────────────────────────────────────────────
+   One system for every Button in the student portal: pills, 32/40/48px tall, 13/14/15px bold text, and the brand's
+   primary (the green-gradient pill of the sign-in pages, "Continue Learning" and "Unlock Pro") with a soft
+   step shadow that lifts on hover. Secondary, outline, tertiary and destructive keep their colours and take the
+   shape. Scoped by the student layout's marker through :has(), so modals portalled to <body> get it too; the rest
+   of the app keeps Button's own defaults (Button.tsx reads these variables with those defaults as fallbacks). */
+body:has([data-portal="student"]) {
+  --btn-radius: 999px;
+  --btn-fs-sm: 13px;
+  --btn-fs-md: 14px;
+  --btn-fs-lg: 15px;
+  --btn-pad-sm: 6px 14px;
+  --btn-pad-md: 9px 20px;
+  --btn-pad-lg: 12px 26px;
+}
+body:has([data-portal="student"]) button[data-variant] {
+  font-weight: 700;
+}
+body:has([data-portal="student"]) button[data-size="sm"]:not([data-icon-only]) {
+  min-height: 32px;
+}
+body:has([data-portal="student"]) button[data-size="md"]:not([data-icon-only]) {
+  min-height: 40px;
+}
+body:has([data-portal="student"]) button[data-size="lg"]:not([data-icon-only]) {
+  min-height: 48px;
+}
+body:has([data-portal="student"]) button[data-variant="primary"] {
+  background-image: var(--primary-fill);
+  box-shadow: 0 5px 0 -2px rgba(29, 99, 21, 0.28);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s, opacity 0.15s;
+}
+body:has([data-portal="student"]) button[data-variant="primary"]:enabled:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 0 -3px rgba(29, 99, 21, 0.3);
+}
+body:has([data-portal="student"]) button[data-variant="primary"]:disabled {
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  body:has([data-portal="student"]) button[data-variant="primary"]:enabled:hover {
+    transform: none;
+  }
+}
+
+
+/* The student portal's floating dock (StudentNav, below 1024px): each page's scrolling area ends with room for it,
+   so the last card scrolls clear of the dock instead of under it. */
+:root {
+  --student-dock-clearance: calc(96px + env(safe-area-inset-bottom));
+}
+.student-scroll::after {
+  content: "";
+  display: block;
+  height: var(--student-dock-clearance);
+}
+@media (min-width: 1024px) {
+  .student-scroll::after { display: none; }   /* the sidebar from 1024px: no dock to clear */
+}

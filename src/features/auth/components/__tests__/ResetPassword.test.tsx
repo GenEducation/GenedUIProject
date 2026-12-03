@@ -9,14 +9,14 @@ import { ResetPassword } from "../ResetPassword";
 const resetPasswordMock = vi.mocked(resetPassword);
 
 function fillForm(overrides: Partial<Record<"email" | "otp" | "password" | "confirm", string>> = {}) {
-  fireEvent.change(screen.getByPlaceholderText("e.g. socrates@example.com"), {
+  fireEvent.change(screen.getByLabelText("Email address"), {
     target: { value: overrides.email ?? "kid@example.com" },
   });
-  fireEvent.change(screen.getByPlaceholderText("Enter 6-digit code"), {
+  fireEvent.change(screen.getByLabelText("6-digit code"), {
     target: { value: overrides.otp ?? "123456" },
   });
-  const password = screen.getByPlaceholderText("Enter your new password");
-  const confirm = screen.getByPlaceholderText("Confirm your new password");
+  const password = screen.getByLabelText("New password");
+  const confirm = screen.getByLabelText("Confirm new password");
   fireEvent.change(password, { target: { value: overrides.password ?? "newpassword1" } });
   fireEvent.change(confirm, { target: { value: overrides.confirm ?? "newpassword1" } });
 }
@@ -71,5 +71,27 @@ describe("ResetPassword", () => {
     fireEvent.click(screen.getByRole("button", { name: /reset password/i }));
 
     await waitFor(() => expect(screen.getByText("OTP expired")).toBeInTheDocument());
+  });
+
+  it("ties the password error to its field and moves focus there", async () => {
+    render(<ResetPassword token="tok" />);
+    fillForm({ password: "short1", confirm: "short1" });
+    fireEvent.click(screen.getByRole("button", { name: /reset password/i }));
+
+    const password = screen.getByLabelText("New password");
+    expect(password).toHaveAttribute("aria-invalid", "true");
+    expect(password).toHaveAccessibleDescription(/Password must be at least 8 characters/);
+    await waitFor(() => expect(password).toHaveFocus());
+  });
+
+  it("shows and hides the password with a labelled toggle", () => {
+    render(<ResetPassword token="tok" />);
+    const password = screen.getByLabelText("New password");
+    expect(password).toHaveAttribute("type", "password");
+    const [toggle] = screen.getAllByRole("button", { name: "Show password" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(toggle);
+    expect(password).toHaveAttribute("type", "text");
+    expect(screen.getAllByRole("button", { name: "Hide password" })[0]).toHaveAttribute("aria-pressed", "true");
   });
 });

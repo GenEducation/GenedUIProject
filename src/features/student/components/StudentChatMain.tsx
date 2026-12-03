@@ -1,5 +1,6 @@
 "use client";
 
+import { TUTOR_NAME } from "@/constants/tutor";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, Menu, Loader2, Volume2, VolumeX, Mic, MicOff, Square, Check, BookOpen, HelpCircle, GraduationCap, Pin } from "lucide-react";
 import React, { useRef, useEffect, useCallback } from "react";
@@ -17,11 +18,11 @@ import { ChatMessageBubble } from "./ChatMessageBubble";
 import { KaraokeRenderer } from "./KaraokeRenderer";
 import { StudentChatInput } from "./StudentChatInput";
 import { RateLimitPrompt } from "@/features/billing/components/RateLimitPrompt";
-import { useTutorialStore } from "@/features/tutorial/store/useTutorialStore";
 import { useSessionHeartbeat } from "@/hooks/useSessionHeartbeat";
 import { STRINGS } from "../constants/strings";
 import { getSubjectConfig } from "@/constants/subjectConfig";
 import { FunFactCard } from "@/components/shared/loaders/FunFactCard";
+
 
 interface StudentChatMainProps {
   activeChat: ChatSession;
@@ -375,8 +376,6 @@ export function StudentChatMain({
 
   const isNewChat = messages.length === 0 && !isHistoryLoading;
 
-  useTutorialStore();
-
   const chapterPct = typeof activeChat.chapter_completion_percentage === "number"
     ? Math.round(activeChat.chapter_completion_percentage)
     : null;
@@ -652,13 +651,13 @@ export function StudentChatMain({
                     New session: <span className="citron-mark">{activeChat.title}</span>
                   </h1>
                   <p style={{ fontSize: 16, color: "#3B5533", maxWidth: 400, margin: "0 auto", lineHeight: 1.6 }}>
-                    Ask anything about {activeChat.title}. {studentProfile?.ai_name || "Your Socratic guide"} is ready.
+                    Ask anything about {activeChat.title}. {TUTOR_NAME} is ready.
                   </p>
                 </div>
 
                 {/* Centered Input for New Chat */}
                 <div className="w-full max-w-4xl">
-                  <StudentChatInput chatTitle={activeChat.title} isCentered />
+                  <StudentChatInput isCentered />
                 </div>
               </motion.div>
             ) : (
@@ -712,7 +711,7 @@ export function StudentChatMain({
                 isVisible={isRateLimitHit}
                 onClose={() => setRateLimitHit(false)}
               />
-              <StudentChatInput chatTitle={activeChat.title} />
+              <StudentChatInput />
             </div>
           </div>
         )}

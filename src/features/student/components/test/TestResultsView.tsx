@@ -1,7 +1,8 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ArrowRight, BookOpen, MessageSquareText } from "lucide-react";
+import { BookOpen, MessageSquareText } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { MomentArt } from "@/components/shared/MomentArt";
 import { RESULT_ART, type MomentArtSrc } from "@/features/student/theme/momentArt";
 import { SubmitTestResponse, CreateChapterTestResponse, ZPDVerdict } from "../../types/test";
@@ -173,13 +174,9 @@ export function TestResultsView({ test, result, onClose }: TestResultsViewProps)
         </div>
       </div>
 
-      <button
-        onClick={onClose}
-        className="w-full py-4 bg-[var(--primary)] text-white rounded-2xl font-bold text-[16px] shadow-lg shadow-[var(--primary)]/20 flex items-center justify-center gap-2 hover:bg-[var(--primary-hover)] transition-all"
-      >
-        Continue Learning
-        <ArrowRight size={20} />
-      </button>
+      <Button variant="primary" size="lg" fullWidth onClick={onClose}>
+        Continue learning
+      </Button>
     </div>
   );
 }

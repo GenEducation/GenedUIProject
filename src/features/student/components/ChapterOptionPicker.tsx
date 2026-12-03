@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ChevronRight, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import React, { useMemo, useState } from "react";
 
 interface ChapterOptionPickerProps {
@@ -138,7 +138,6 @@ export function ChapterOptionPicker({ options, onSelect }: ChapterOptionPickerPr
           <span style={{ flex: 1, fontSize: 13.5, fontWeight: 600, color: TEXT, fontFamily: "var(--font-body)" }}>
             {o.title}
           </span>
-          <ChevronRight size={16} style={{ color: "var(--tutor-soft)", flexShrink: 0 }} />
         </motion.button>
       ))}
     </div>

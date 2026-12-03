@@ -240,6 +240,7 @@ def build_english(c, root):
     M.box(c, root, M.mat("grass"), (x1 - x0 - 0.08, 0.54, 0.035), loc=((x0 + x1) / 2, 0.02, lo + 0.012), bevel=0.01)
     # the "g" steps forward, its tail hooked over the front edge of the plinth
     g.location.z += 0.39                                                 # (the letters' local z is the world's -y)
+    g.location.x -= 0.07                                                 # a touch left: clear of the "l", even with the "n"
     bpy.context.view_layer.update()
     # the dot of the "i": a drop of ink
     ci, mn_i, mx_i = _centre(i_)

@@ -70,6 +70,18 @@ describe("StudyDeckLoader handoff", () => {
 });
 
 describe("StudyDeckLoader display", () => {
+  it("never advances beyond five renders while loading is slow", () => {
+    vi.useFakeTimers();
+    render(<StudyDeckLoader isVisible isComplete={false} onFinished={() => {}} />);
+
+    act(() => vi.advanceTimersByTime(10_000));
+
+    expect(screen.getByTestId("study-deck-loader")).toHaveAttribute(
+      "data-shown-renders",
+      String(MAX_RENDER_COUNT),
+    );
+  });
+
   it("shows a study object while loading, then the graduation cap and its word", async () => {
     const { container, rerender } = render(
       <StudyDeckLoader isVisible isComplete={false} minCycleMs={CYCLE} completionWord="see you soon!" onFinished={() => {}} />,

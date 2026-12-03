@@ -78,6 +78,7 @@ describe("Paired bots", () => {
     render(<DevicePairCard index={0} />);
     expect(await screen.findByText("Zoovi bot ·8CEA")).toBeInTheDocument();
     expect(screen.getByText(/Needs a new code after/)).toBeInTheDocument();
+    expect(screen.getByText("Paired")).toBeInTheDocument();
   });
 
   it("says when no bot is paired", async () => {

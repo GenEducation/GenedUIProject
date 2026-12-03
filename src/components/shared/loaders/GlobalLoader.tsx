@@ -17,7 +17,12 @@ export const GlobalLoader = () => {
   // here and let it go once the home page's visuals have loaded.
   useEffect(() => {
     if (!resumeLoaderAfterReload()) return;
-    const raf = requestAnimationFrame(clearResumeCover);
+    // The resumed deck mounts without a fade. Keep the pre-hydration cover for
+    // two paints so React has committed the real overlay before it is lifted.
+    let secondRaf = 0;
+    const firstRaf = requestAnimationFrame(() => {
+      secondRaf = requestAnimationFrame(clearResumeCover);
+    });
     let cancelled = false;
     void waitForPageVisuals().then(() => {
       const loader = useLoaderStore.getState();
@@ -25,7 +30,8 @@ export const GlobalLoader = () => {
     });
     return () => {
       cancelled = true;
-      cancelAnimationFrame(raf);
+      cancelAnimationFrame(firstRaf);
+      cancelAnimationFrame(secondRaf);
     };
   }, []);
   // Undefined for non-student roles and during login, which is fine — the fact
@@ -41,6 +47,7 @@ export const GlobalLoader = () => {
       onFinished={stopLoading}
       factSubject={subject}
       completionWord={reason === "logout" ? "see you soon!" : undefined}
+      instant={reason === "logout"}
     />
   );
 };

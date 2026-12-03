@@ -3,7 +3,9 @@
 import { useState, ChangeEvent, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { SIGNUP_ENABLED } from "@/constants/features";
-import { AuthShell } from "@/features/auth/components/AuthShell";
+import { AuthAside, AuthLayout } from "@/features/auth/components/AuthLayout";
+import { PreloadStudyDeck } from "@/features/auth/components/PreloadStudyDeck";
+import { LOGIN_SCENE } from "@/features/auth/authArt";
 import { SignIn } from "@/features/auth/components/SignIn";
 import { signIn } from "@/features/auth/authService";
 import { useStudentStore } from "@/features/student/store/useStudentStore";
@@ -21,12 +23,9 @@ export default function LoginPage() {
 
   const validateSignIn = () => {
     const errs: Record<string, string> = {};
-    if (!loginData.username.trim()) errs.username = "A username is required to sign in.";
-    if (!loginData.password.trim()) {
-      errs.password = "A password is required to sign in.";
-    } else if (loginData.password.length < 6) {
-      errs.password = "Your password must contain at least 6 characters.";
-    }
+    // Only "required" here: password rules belong to sign-up and reset, not to logging in with an existing one.
+    if (!loginData.username.trim()) errs.username = "Enter your username.";
+    if (!loginData.password) errs.password = "Enter your password.";
     return errs;
   };
 
@@ -67,7 +66,6 @@ export default function LoginPage() {
         name: token.name,
         grade: token.grade,
         school_board: token.school_board,
-        ai_name: token.ai_name,
         preferred_voice: token.preferred_voice,
         plan: token.plan,
         plan_expires_at: token.plan_expires_at,
@@ -130,7 +128,7 @@ export default function LoginPage() {
       const { googleSignIn } = await import("@/features/auth/authService");
       const res = await googleSignIn(token);
       persistAndRedirect(res);
-    } catch (err) {
+    } catch {
       useLoaderStore.getState().stopLoading();
       setErrors({ root: "Google Sign-In failed. Please try again or use your username/password." });
     } finally {
@@ -140,17 +138,27 @@ export default function LoginPage() {
 
   return (
     <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || ""}>
-      <AuthShell title="Welcome back" subtitle="Sign in to continue your learning journey.">
+      <PreloadStudyDeck />
+      <AuthLayout
+        title={<>Welcome <mark className="zv-mark">back</mark>.</>}
+        lead="Pick up your lessons, chapters and progress right where you left off."
+        art={LOGIN_SCENE}
+        aside={
+          <AuthAside prompt="New to Zoovi?" href="/get-an-invite" solid>
+            Get an invite
+          </AuthAside>
+        }
+      >
         <SignIn
-              loginData={loginData}
-              onChange={handleChange}
-              onSubmit={handleSubmit}
-              onSwitchToSignup={SIGNUP_ENABLED ? () => router.push(withRedirect("/register")) : undefined}
-              isSigningIn={isSigningIn}
-              errors={errors}
+          loginData={loginData}
+          onChange={handleChange}
+          onSubmit={handleSubmit}
+          onSwitchToSignup={SIGNUP_ENABLED ? () => router.push(withRedirect("/register")) : undefined}
+          isSigningIn={isSigningIn}
+          errors={errors}
           onGoogleSuccess={handleGoogleSuccess}
         />
-      </AuthShell>
+      </AuthLayout>
     </GoogleOAuthProvider>
   );
 }

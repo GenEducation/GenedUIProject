@@ -222,7 +222,7 @@ export const ChatMessageBubble = React.memo(
           </div>
         )}
 
-        <div className={`${isUser ? "max-w-[85%]" : "w-full"} space-y-2 ${isUser ? "items-end" : "items-start"} flex flex-col`}>
+        <div className={`${isUser ? "max-w-[85%]" : "min-w-0 flex-1"} space-y-2 ${isUser ? "items-end" : "items-start"} flex flex-col`}>
           {/* Message Content Bin */}
           {(isStreaming || message.statusText || message.text.length > 0 || (message.elements && message.elements.length > 0)) && (
             <div

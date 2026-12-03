@@ -153,11 +153,15 @@ const ON_DARK_SURFACE: Partial<Record<ButtonVariant, Surface>> = {
   },
 };
 
-/** Text sizes/padding collapsed from the 20+ ad-hoc px/py combos in the audit. */
+/**
+ * Text sizes/padding collapsed from the 20+ ad-hoc px/py combos in the audit. Each reads a `--btn-*` variable first,
+ * falling back to these values, so a portal can restyle its buttons in one place: the student portal sets them (pill,
+ * 32/40/48px tall) in globals.css under `body:has([data-portal="student"])`; everywhere else renders exactly as below.
+ */
 const SIZE_STYLES: Record<ButtonSize, React.CSSProperties> = {
-  sm: { padding: "6px 12px", fontSize: 12, lineHeight: "16px", gap: 6 },
-  md: { padding: "9px 16px", fontSize: 13.5, lineHeight: "20px", gap: 8 },
-  lg: { padding: "12px 20px", fontSize: 15, lineHeight: "22px", gap: 8 },
+  sm: { padding: "var(--btn-pad-sm, 6px 12px)", fontSize: "var(--btn-fs-sm, 12px)", lineHeight: "16px", gap: 6 },
+  md: { padding: "var(--btn-pad-md, 9px 16px)", fontSize: "var(--btn-fs-md, 13.5px)", lineHeight: "20px", gap: 8 },
+  lg: { padding: "var(--btn-pad-lg, 12px 20px)", fontSize: "var(--btn-fs-lg, 15px)", lineHeight: "22px", gap: 8 },
 };
 
 /** Square footprint for icon-only buttons, so they line up with text buttons. */
@@ -270,12 +274,14 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       data-variant={variant}
+      data-size={size}
+      data-icon-only={iconOnly || undefined}
       className={`${BASE_CLASS} ${POSITION_CLASS.test(className ?? "") ? "" : "relative"} ${fullWidth ? "w-full" : ""} ${className ?? ""}`}
       style={{
         fontFamily: t("--font-body", "ui-sans-serif, system-ui"),
         borderRadius: pill
           ? t("--radius-pill", "999px")
-          : t("--radius-control", "10px"),
+          : `var(--btn-radius, ${t("--radius-control", "10px")})`,
         ...surface,
         ...SIZE_STYLES[size],
         ...(iconOnly ? ICON_ONLY_STYLES[size] : null),

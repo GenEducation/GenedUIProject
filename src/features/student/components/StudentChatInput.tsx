@@ -1,5 +1,6 @@
 "use client";
 
+import { TUTOR_NAME } from "@/constants/tutor";
 import { motion, AnimatePresence } from "framer-motion";
 import { Send, Square } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
@@ -7,18 +8,17 @@ import { useStudentStore } from "../store/useStudentStore";
 import { InlineSubjectPicker } from "./InlineSubjectPicker";
 import type { ExactSubject } from "@/features/subjects/subjectCatalog";
 
+
 /* ── Text-only compositor ─────────────────────────────────────────────── */
 
 interface StudentChatInputProps {
-  chatTitle: string;
   isCentered?: boolean;
   isHub?: boolean;
 }
 
-export function StudentChatInput({ chatTitle, isCentered = false, isHub = false }: StudentChatInputProps) {
+export function StudentChatInput({ isCentered = false, isHub = false }: StudentChatInputProps) {
   const {
     sendMessage,
-    studentProfile,
     isAITyping,
     stopMessageGeneration,
     activeActivity,
@@ -135,7 +135,7 @@ export function StudentChatInput({ chatTitle, isCentered = false, isHub = false 
                 ? "Complete the activity above..."
                 : isHub
                   ? "Ask Anything..."
-                  : `Ask anything to ${studentProfile?.ai_name || chatTitle}...`
+                  : `Ask anything to ${TUTOR_NAME}...`
           }
           rows={1}
           className="flex-1 bg-transparent text-[15px] font-medium focus:outline-none resize-none overflow-y-auto min-h-[28px] max-h-[120px] md:max-h-[200px] leading-relaxed py-1"

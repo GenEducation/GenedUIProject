@@ -9,15 +9,13 @@ import { Button } from "@/components/ui/Button";
 import { useStudentStore } from "../../store/useStudentStore";
 import { useGuardianStatus } from "../../hooks/useGuardianStatus";
 import { studentService } from "../../services/studentService";
-import { usePlacementStore } from "@/features/placement/store/usePlacementStore";
-import { useTutorialStore } from "@/features/tutorial/store/useTutorialStore";
+import { useIsOnboarding } from "@/features/onboarding/useOnboardingStep";
 
 /** "Maybe later" holds for a week; after that, if the parent still has no account, it asks once more. */
 /** The parent sign-up form, which returns the new parent to the confirmation screen (`/parent`). */
 export const PARENT_SIGN_UP = `/register?role=parent&redirect=${encodeURIComponent("/parent")}`;
 export const GUARDIAN_POPUP_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 const snoozeKey = (studentId: string) => `gened_guardian_invite_snoozed_until:${studentId}`;
-const PLACEMENT_ENABLED = process.env.NEXT_PUBLIC_PLACEMENT_ENABLED !== "false";
 
 function snoozed(studentId: string): boolean {
   try {
@@ -28,7 +26,7 @@ function snoozed(studentId: string): boolean {
 }
 
 /**
- * After onboarding (named, placement done or not offered, tour over), a student
+ * After onboarding (the whole trail, arrival included), a student
  * whose verified parent email has no Zoovi account yet is told so, kindly, once:
  * they can carry on learning, their parent must create their own account with
  * that same email, and the accounts connect automatically once the parent
@@ -41,10 +39,9 @@ function snoozed(studentId: string): boolean {
 export function GuardianInvitePopup() {
   const router = useRouter();
   const studentProfile = useStudentStore((s) => s.studentProfile);
-  const placementPhase = usePlacementStore((s) => s.phase);
-  const tourActive = useTutorialStore((s) => s.isActive);
+  const isOnboarding = useIsOnboarding();
   const studentId = studentProfile?.user_id;
-  const onboarded = !!studentProfile?.name && (!PLACEMENT_ENABLED || placementPhase === "unavailable") && !tourActive;
+  const onboarded = !!studentId && !isOnboarding;
   const { status, setStatus } = useGuardianStatus(onboarded ? studentId : undefined);
   const [dismissed, setDismissed] = useState(false);
   const [note, setNote] = useState("");
@@ -177,10 +174,10 @@ export function GuardianInvitePopup() {
         )}
 
         <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center">
-          <Button variant="tertiary" onClick={dismiss} className="rounded-full sm:mr-auto">
+          <Button variant="tertiary" onClick={dismiss} className="sm:mr-auto">
             Maybe later
           </Button>
-          <Button variant="primary" onClick={() => router.push(PARENT_SIGN_UP)} className="rounded-full">
+          <Button variant="primary" onClick={() => router.push(PARENT_SIGN_UP)}>
             Create parent account
           </Button>
         </div>

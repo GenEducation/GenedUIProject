@@ -14,7 +14,7 @@
  */
 
 /** Bumped on every re-render: the files keep their names, so this is what makes browsers fetch the new ones. */
-const V = "?v=wm2";
+const V = "?v=wm3";
 const BASE = "/student/wordmarks";
 
 /** The sprites are drawn at this many device pixels per CSS pixel of the header (sharp on 1.5x screens). */

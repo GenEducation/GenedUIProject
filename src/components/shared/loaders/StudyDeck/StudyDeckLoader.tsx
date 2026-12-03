@@ -41,6 +41,9 @@ interface StudyDeckLoaderProps {
   minCycleMs?: number;
   // The word under the graduation cap.
   completionWord?: string;
+  // A logout resume already has a matching pre-hydration cover; do not fade
+  // the real overlay in a second time when it replaces that cover.
+  instant?: boolean;
 }
 
 /**
@@ -58,6 +61,7 @@ export const StudyDeckLoader: React.FC<StudyDeckLoaderProps> = ({
   factSubject,
   minCycleMs,
   completionWord,
+  instant = false,
 }) => {
   const reduceMotion = useReducedMotion();
   const [progress, setProgress] = useState(0);
@@ -169,10 +173,10 @@ export const StudyDeckLoader: React.FC<StudyDeckLoaderProps> = ({
     <AnimatePresence>
       {isVisible && (
         <motion.div
-          initial={{ opacity: 0 }}
+          initial={instant ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.3 }}
+          transition={{ duration: instant ? 0 : 0.3 }}
           className="study-deck fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden"
           data-testid="study-deck-loader"
           data-loader-overlay=""

@@ -15,16 +15,20 @@ import {
   type EducatorSignup,
 } from "./educatorForm";
 import {
+  CheckboxField,
   Chip,
   ChipGroup,
-  ConsentField,
-  DoneCard,
-  INPUT,
-  SendError,
+  FormAlert,
+  FormSection,
+  FormSuccess,
+  PRIMARY_LINK,
+  SelectField,
+  TEXT_LINK,
   TextField,
-  inputTone,
-  isIndianMobile,
-} from "./fields";
+} from "@/features/forms/fields";
+import { useFirstErrorFocus } from "@/features/forms/useFirstErrorFocus";
+import { SCHOOL_SENT_ART } from "@/features/student/theme/momentArt";
+import { isIndianMobile } from "./phone";
 
 type Status = "idle" | "sending" | "done" | "error";
 type Field =
@@ -40,18 +44,21 @@ type Field =
   | "heardFrom"
   | "consent";
 type Errors = Partial<Record<Field, string>>;
+type ClassName = (typeof CLASSES)[number];
+type Subject = (typeof SUBJECTS)[number];
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Ticks or unticks `v`, keeping the list in `order`'s order. */
-function toggle<T>(list: readonly T[], v: T, order: readonly T[]): T[] {
-  const next = list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
-  return order.filter((x) => next.includes(x));
+/** Toggle `value` in `list`, keeping the options' own order (the Google Form expects it). */
+function toggleIn<T extends string>(options: readonly T[], list: readonly T[], value: T): T[] {
+  const next = list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+  return options.filter((o) => next.includes(o));
 }
 
 /**
  * "Get an Invite" for teachers and schools: the parent form's sibling, with the questions an educator answers
- * (role, school, the classes and subjects they teach). Answers land in their own Google Form (educatorForm.ts).
+ * (role, school, the classes and subjects they teach). One page in three sections, so there is no step to lose
+ * your place in. Answers land in their own Google Form (educatorForm.ts).
  */
 export function EducatorInviteForm() {
   const [name, setName] = useState("");
@@ -63,13 +70,14 @@ export function EducatorInviteForm() {
   const [city, setCity] = useState("");
   const [board, setBoard] = useState<EducatorSignup["board"] | "">("");
   const [otherBoard, setOtherBoard] = useState("");
-  const [classes, setClasses] = useState<(typeof CLASSES)[number][]>([]);
-  const [subjects, setSubjects] = useState<(typeof SUBJECTS)[number][]>([]);
+  const [classes, setClasses] = useState<ClassName[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
   const [heardFrom, setHeardFrom] = useState<EducatorSignup["heardFrom"] | "">("");
   const [otherHeardFrom, setOtherHeardFrom] = useState("");
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<Status>("idle");
+  const { formRef, focusFirstError } = useFirstErrorFocus();
 
   const clear = (field: Field) => setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
 
@@ -96,7 +104,10 @@ export function EducatorInviteForm() {
     ev.preventDefault();
     const e = validate();
     setErrors(e);
-    if (Object.keys(e).length || !role || !board || !heardFrom) return;
+    if (Object.keys(e).length || !role || !board || !heardFrom) {
+      focusFirstError();
+      return;
+    }
     setStatus("sending");
     try {
       await submitEducatorInvite({
@@ -122,181 +133,177 @@ export function EducatorInviteForm() {
 
   if (status === "done") {
     return (
-      <DoneCard message={<>We&apos;ll WhatsApp your educator invite to +91 {normalisePhone(phone)} soon.</>}>
-        <Link
-          href={ROUTES.educators}
-          className="rounded-full bg-[#287624] px-6 py-3.5 text-sm font-bold text-white shadow-[0_8px_20px_-8px_rgba(40,118,36,0.7)] transition-colors hover:bg-[#22661F]"
-        >
+      <FormSuccess
+        title="You're on the list!"
+        art={SCHOOL_SENT_ART}
+        message={<>We&apos;ll WhatsApp your educator invite to +91 {normalisePhone(phone)} soon.</>}
+      >
+        <Link href={ROUTES.educators} className={PRIMARY_LINK}>
           Back to Zoovi for Educators
         </Link>
-      </DoneCard>
+      </FormSuccess>
     );
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-6 pt-1">
-      <div className="grid gap-5 sm:grid-cols-2">
+    <form ref={formRef} onSubmit={onSubmit} noValidate className="space-y-8">
+      <FormSection title="About you">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <TextField
+            id="educator-name"
+            label="Your full name"
+            value={name}
+            onChange={(e) => (setName(e.target.value), clear("name"))}
+            error={errors.name}
+            autoComplete="name"
+          />
+          <TextField
+            id="educator-phone"
+            label="WhatsApp number"
+            prefix="+91"
+            value={phone}
+            onChange={(e) => (setPhone(e.target.value), clear("whatsapp"))}
+            error={errors.whatsapp}
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            placeholder="98765 43210"
+          />
+        </div>
         <TextField
-          id="educator-name"
-          label="Your full name"
-          value={name}
-          onChange={(v) => (setName(v), clear("name"))}
-          error={errors.name}
-          autoComplete="name"
-          placeholder="e.g. Anita Rao"
+          id="educator-email"
+          label="Email address"
+          value={email}
+          onChange={(e) => (setEmail(e.target.value), clear("email"))}
+          error={errors.email}
+          type="email"
+          autoComplete="email"
+          placeholder="you@school.edu.in"
         />
-        <TextField
-          id="educator-phone"
-          label="WhatsApp number"
-          prefix="+91"
-          value={phone}
-          onChange={(v) => (setPhone(v), clear("whatsapp"))}
-          error={errors.whatsapp}
-          type="tel"
-          inputMode="numeric"
-          autoComplete="tel-national"
-          placeholder="98765 43210"
-        />
-      </div>
-
-      <TextField
-        id="educator-email"
-        label="Email address"
-        value={email}
-        onChange={(v) => (setEmail(v), clear("email"))}
-        error={errors.email}
-        type="email"
-        autoComplete="email"
-        placeholder="you@school.edu.in"
-      />
-
-      <ChipGroup legend="Your role" error={errors.role}>
-        {ROLES.map((r) => (
-          <Chip key={r} type="radio" name="role" checked={role === r} onChange={() => (setRole(r), clear("role"))}>
-            {r}
-          </Chip>
-        ))}
-        {role === "Other" && (
-          <input
+        <ChipGroup id="educator-role" legend="Your role" error={role === "Other" ? undefined : errors.role}>
+          {ROLES.map((r) => (
+            <Chip key={r} type="radio" name="role" checked={role === r} onChange={() => (setRole(r), clear("role"))}>
+              {r}
+            </Chip>
+          ))}
+        </ChipGroup>
+        {role === "Other" ? (
+          <TextField
+            id="educator-other-role"
+            label="Other role"
             value={otherRole}
             onChange={(e) => (setOtherRole(e.target.value), clear("role"))}
-            placeholder="Your role"
-            aria-label="Other role"
-            className={`${INPUT} mt-1 ${inputTone(!!errors.role)}`}
+            error={errors.role}
           />
-        )}
-      </ChipGroup>
+        ) : null}
+      </FormSection>
 
-      <div className="grid gap-5 sm:grid-cols-2">
-        <TextField
-          id="educator-school"
-          label="School / institution"
-          value={school}
-          onChange={(v) => (setSchool(v), clear("school"))}
-          error={errors.school}
-          autoComplete="organization"
-          placeholder="e.g. Delhi Public School"
+      <FormSection title="Your school">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <TextField
+            id="educator-school"
+            label="School / institution"
+            value={school}
+            onChange={(e) => (setSchool(e.target.value), clear("school"))}
+            error={errors.school}
+            autoComplete="organization"
+          />
+          <TextField
+            id="educator-city"
+            label="City"
+            value={city}
+            onChange={(e) => (setCity(e.target.value), clear("city"))}
+            error={errors.city}
+            autoComplete="address-level2"
+          />
+        </div>
+        <SelectField
+          id="educator-board"
+          label="School board"
+          value={board}
+          onValueChange={(value) => (setBoard(value), clear("board"))}
+          options={BOARDS}
+          placeholder="Select a board"
+          error={board === "Other" ? undefined : errors.board}
         />
-        <TextField
-          id="educator-city"
-          label="City"
-          value={city}
-          onChange={(v) => (setCity(v), clear("city"))}
-          error={errors.city}
-          autoComplete="address-level2"
-          placeholder="e.g. Pune"
-        />
-      </div>
-
-      <ChipGroup legend="School board" error={errors.board}>
-        {BOARDS.map((b) => (
-          <Chip key={b} type="radio" name="board" checked={board === b} onChange={() => (setBoard(b), clear("board"))}>
-            {b}
-          </Chip>
-        ))}
-        {board === "Other" && (
-          <input
+        {board === "Other" ? (
+          <TextField
+            id="educator-other-board"
+            label="Other board"
             value={otherBoard}
             onChange={(e) => (setOtherBoard(e.target.value), clear("board"))}
-            placeholder="Which board?"
-            aria-label="Other board"
-            className={`${INPUT} mt-1 ${inputTone(!!errors.board)}`}
+            error={errors.board}
           />
-        )}
-      </ChipGroup>
+        ) : null}
+      </FormSection>
 
-      <ChipGroup legend="Classes you teach" error={errors.classes}>
-        {CLASSES.map((c) => (
-          <Chip
-            key={c}
-            type="checkbox"
-            name="classes"
-            checked={classes.includes(c)}
-            onChange={() => (setClasses((prev) => toggle(prev, c, CLASSES)), clear("classes"))}
-          >
-            {c}
-          </Chip>
-        ))}
-      </ChipGroup>
-
-      <ChipGroup legend="Subjects you teach" error={errors.subjects}>
-        {SUBJECTS.map((s) => (
-          <Chip
-            key={s}
-            type="checkbox"
-            name="subjects"
-            checked={subjects.includes(s)}
-            onChange={() => (setSubjects((prev) => toggle(prev, s, SUBJECTS)), clear("subjects"))}
-          >
-            {s}
-          </Chip>
-        ))}
-      </ChipGroup>
-
-      <ChipGroup legend="How did you hear about us?" error={errors.heardFrom}>
-        {EDUCATOR_HEARD_FROM.map((h) => (
-          <Chip
-            key={h}
-            type="radio"
-            name="heardFrom"
-            checked={heardFrom === h}
-            onChange={() => (setHeardFrom(h), clear("heardFrom"))}
-          >
-            {h}
-          </Chip>
-        ))}
-        {heardFrom === "Other" && (
-          <input
+      <FormSection title="What you teach">
+        <ChipGroup id="educator-classes" legend="Classes you teach" hint="Pick all that apply." error={errors.classes}>
+          {CLASSES.map((c) => (
+            <Chip
+              key={c}
+              type="checkbox"
+              name="classes"
+              checked={classes.includes(c)}
+              onChange={() => (setClasses((prev) => toggleIn(CLASSES, prev, c)), clear("classes"))}
+            >
+              {c}
+            </Chip>
+          ))}
+        </ChipGroup>
+        <ChipGroup id="educator-subjects" legend="Subjects you teach" hint="Pick all that apply." error={errors.subjects}>
+          {SUBJECTS.map((s) => (
+            <Chip
+              key={s}
+              type="checkbox"
+              name="subjects"
+              checked={subjects.includes(s)}
+              onChange={() => (setSubjects((prev) => toggleIn(SUBJECTS, prev, s)), clear("subjects"))}
+            >
+              {s}
+            </Chip>
+          ))}
+        </ChipGroup>
+        <SelectField
+          id="educator-heard-from"
+          label="How did you hear about us?"
+          value={heardFrom}
+          onValueChange={(value) => (setHeardFrom(value), clear("heardFrom"))}
+          options={EDUCATOR_HEARD_FROM}
+          placeholder="Select an option"
+          error={heardFrom === "Other" ? undefined : errors.heardFrom}
+        />
+        {heardFrom === "Other" ? (
+          <TextField
+            id="educator-other-heard-from"
+            label="Where did you hear about us"
             value={otherHeardFrom}
             onChange={(e) => (setOtherHeardFrom(e.target.value), clear("heardFrom"))}
-            placeholder="Tell us where"
-            aria-label="Where did you hear about us"
-            className={`${INPUT} mt-1 ${inputTone(!!errors.heardFrom)}`}
+            error={errors.heardFrom}
           />
-        )}
-      </ChipGroup>
+        ) : null}
+      </FormSection>
 
-      <ConsentField checked={consent} onChange={(v) => (setConsent(v), clear("consent"))} error={errors.consent} />
+      <div className="space-y-5 border-t border-border pt-6">
+        <CheckboxField id="educator-consent" checked={consent} onCheckedChange={(v) => (setConsent(v), clear("consent"))} error={errors.consent}>
+          Yes, GenEd can contact me on WhatsApp about my invite and ask for feedback.
+        </CheckboxField>
 
-      {status === "error" ? <SendError /> : null}
+        {status === "error" ? <FormAlert>Couldn&apos;t send. Please check your connection and try again.</FormAlert> : null}
 
-      <Button type="submit" size="lg" fullWidth loading={status === "sending"}>
-        Request my educator invite
-      </Button>
+        <Button type="submit" size="lg" fullWidth loading={status === "sending"}>
+          Request my educator invite
+        </Button>
 
-      <div className="space-y-1.5 text-center text-sm font-medium text-[#3B5533]/60">
-        <p>
+        <p className="text-center text-sm text-ink-mid">
           Signing up as a parent?{" "}
-          <Link
-            href="/get-an-invite"
-            className="font-bold text-[#287624] transition-colors hover:text-[#22661F] hover:underline"
-          >
-            Get a parent invite
+          <Link href="/get-an-invite" className={TEXT_LINK}>
+            Parent invite
           </Link>
-        </p>
-        <p>
-          Have a question?{" "}
-          <Link href="/faq#schools" className="font-bold text-[#287624] transition-colors hover:text-[#22661F] hover:underline">
+          <span aria-hidden="true" className="mx-2">
+            ·
+          </span>
+          <Link href="/faq#schools" className={TEXT_LINK}>
             Read the FAQs
           </Link>
         </p>

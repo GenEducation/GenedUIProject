@@ -16,12 +16,12 @@ const C = {
 };
 
 /** The card's own gradient; the rendered scene is composited onto exactly this, so poster, video and card agree. */
-const SKY = "linear-gradient(180deg, #F4F8E6 0%, #E3EEC4 100%)";
+const SKY = "linear-gradient(180deg, #EDF2F7 0%, #F7EFDF 100%)";
 /** The subject scenes' wash: as strong behind the text, gone sooner, so the start of the progress path shows. */
-const WASH_SCENE = "linear-gradient(90deg, rgba(244,248,230,0.95) 0%, rgba(244,248,230,0.86) 40%, rgba(244,248,230,0) 66%)";
+const WASH_SCENE = "linear-gradient(90deg, rgba(246,244,238,0.95) 0%, rgba(246,244,238,0.86) 40%, rgba(246,244,238,0) 66%)";
 /** The title: a deeper forest green than body text, with a soft paper halo so it lifts off the scene. */
 const TITLE_INK = "rgb(16,58,12)";
-const HALO = "0 1px 0 rgba(255,255,255,0.7), 0 0 14px rgba(244,248,230,0.95), 0 0 2px rgba(244,248,230,0.9)";
+const HALO = "0 1px 0 rgba(255,255,255,0.7), 0 0 14px rgba(246,244,238,0.95), 0 0 2px rgba(246,244,238,0.9)";
 const FILL = "#8DB000";
 const REVEAL = "opacity .45s ease-out, transform .7s cubic-bezier(.3,1.5,.5,1)";
 
@@ -518,7 +518,7 @@ function RenderedContinueLearningCard({
         {/* Progress: a lime strip along the card's bottom edge, on the renders' stone-sage paper */}
         <div
           className="absolute inset-x-0 bottom-0 z-[1]"
-          style={{ height: 7, background: "rgba(228,233,214,0.92)" }}
+          style={{ height: 7, background: "rgba(226,221,208,0.92)" }}
           role="progressbar"
           aria-valuenow={percent}
           aria-valuemin={0}

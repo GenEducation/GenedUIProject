@@ -8,18 +8,14 @@ interface PageHeaderProps {
   title: string;
   /** Omit to render without a back button. */
   onBack?: () => void;
-  /** Whether the app sidebar is currently open. When false, the header gains
-   * left padding so its content clears the floating hamburger button that
-   * appears in its place. Defaults to true (no extra padding). */
-  sidebarOpen?: boolean;
   /** Optional right-aligned slot (e.g. a filter button). */
   actions?: React.ReactNode;
 }
 
-export function PageHeader({ icon, title, onBack, sidebarOpen = true, actions }: PageHeaderProps) {
+export function PageHeader({ icon, title, onBack, actions }: PageHeaderProps) {
   return (
     <header
-      className={`px-4 sm:px-8 py-6 flex items-center gap-3 sm:gap-6 bg-white border-b border-[rgba(29,99,21,0.05)] sticky top-0 z-20 transition-all ${!sidebarOpen ? "pl-16 md:pl-8" : ""}`}
+      className={`px-4 sm:px-8 py-6 flex items-center gap-3 sm:gap-6 bg-white border-b border-[rgba(29,99,21,0.05)] sticky top-0 z-20 transition-all`}
     >
       {onBack && (
         <button aria-label="Go back"

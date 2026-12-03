@@ -49,7 +49,7 @@ export function SubjectIcon({
  */
 const ART = "/student/subjects";
 /** Bumped on every re-render: the files keep their names, so this is what makes browsers fetch the new ones. */
-const V = "?v=subj5";
+const V = "?v=subj6";
 
 export interface SubjectArt {
   /** The resting picture (also the first frame of the hover move). */

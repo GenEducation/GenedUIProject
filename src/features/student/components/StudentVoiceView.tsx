@@ -1,5 +1,6 @@
 "use client";
 
+import { TUTOR_NAME } from "@/constants/tutor";
 import { useEffect, useState } from "react";
 import { ArrowLeft, BookOpen, Loader2, Mic, Sparkles, Menu, CheckCircle2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -13,6 +14,7 @@ import { ResizableSplitPane } from "./ResizableSplitPane";
 import dynamic from "next/dynamic";
 import { ConnectionQualityBanner } from "./ConnectionQualityBanner";
 
+
 // Lazy-loaded: pulls in pdfjs-dist, which is heavy. Only fetched when a
 // chapter PDF is actually opened.
 const ChapterPdfViewer = dynamic(
@@ -20,7 +22,6 @@ const ChapterPdfViewer = dynamic(
   { ssr: false }
 );
 import { StudentChatSidebar } from "./StudentChatSidebar";
-import { titleCase } from "../utils/displayName";
 
 // "idle" has no entry: the fresh-idle screen shows VoiceStage's own "Tap to
 // start" pill instead of a caption (see the ternary in VoiceStage.tsx) — a
@@ -46,7 +47,6 @@ export function StudentVoiceView() {
     beginPttUtterance,
     endPttUtterance,
     voicePrefs,
-    studentProfile,
     isRateLimitHit,
     rateLimitMessage,
     setRateLimitHit,
@@ -186,8 +186,7 @@ export function StudentVoiceView() {
       ? ""
       : STATUS_CAPTION[voiceSessionStatus] || "—";
 
-  const aiName = titleCase(studentProfile?.ai_name || "Zoovi");
-  const agentName = aiName;
+  const agentName = TUTOR_NAME;
   const subjectLabel = activeChat?.subject ? activeChat.subject : "Voice Session";
   const gradeLabel = activeChat?.grade ? ` · ${activeChat.grade}` : "";
 

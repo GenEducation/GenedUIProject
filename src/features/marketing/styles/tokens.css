@@ -649,6 +649,24 @@ html.rm .zv-site .grow { --g: 1; }
   .zv-site .nav-pages { gap: 12px; } .zv-site .nav-page { font-size: 14px; }
   .zv-site .nav-for { display: none; }
 }
+/* Small phones (up to ~420px): logo, three page links and Log in don't fit at the sizes above. The logo already goes
+   home, so the Home link goes; gaps and the Log in pill tighten. As a last resort the page links scroll sideways
+   instead of pushing Log in off the screen. */
+@media (max-width: 420px) {
+  .zv-site .nav { gap: 8px; }
+  .zv-site .nav-pages { gap: 10px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .zv-site .nav-pages::-webkit-scrollbar { display: none; }
+  .zv-site .nav-pages > .nav-page:first-child { display: none; }
+  .zv-site .nav-page { font-size: 13.5px; white-space: nowrap; }
+  .zv-site .nav .nav-login { min-height: 38px; padding: 0 14px; font-size: 13.5px; }
+}
+@media (max-width: 340px) {
+  .zv-site .nav { gap: 6px; }
+  .zv-site .nav-logo img { height: 21px; }
+  .zv-site .nav-pages { gap: 8px; }
+  .zv-site .nav-page { font-size: 13px; }
+  .zv-site .nav .nav-login { padding: 0 12px; font-size: 13px; }
+}
 
 /* ---------- Teacher Portal v2: only screens that exist in GenedUIProject (see TEACHER_PANELS in content.js) ---------- */
 .zv-site .tc-sides { position: relative; display: grid; }

@@ -108,6 +108,26 @@ const eslintConfig = defineConfig([
       "no-restricted-syntax": ["warn", HEX_LITERAL_SELECTOR, RAW_BUTTON_SELECTOR],
     },
   },
+  // Auth + invite pages were rebuilt on globals.css tokens (AuthLayout, features/forms): keep them hex-free.
+  // Same rule as above: both selectors, and this block stays after the button guard.
+  {
+    files: [
+      "src/features/auth/components/AuthLayout.tsx",
+      "src/features/auth/components/SignIn.tsx",
+      "src/features/auth/components/SignupPaused.tsx",
+      "src/features/auth/components/ResetPassword.tsx",
+      "src/features/forms/**/*.{ts,tsx}",
+      "src/features/invite/**/*.tsx",
+      "src/app/login/**/*.tsx",
+      "src/app/get-an-invite/**/*.tsx",
+      "src/app/forgot-password/**/*.tsx",
+      "src/app/reset-password/**/*.tsx",
+    ],
+    ignores: ["**/__tests__/**"],
+    rules: {
+      "no-restricted-syntax": ["warn", HEX_LITERAL_SELECTOR, RAW_BUTTON_SELECTOR],
+    },
+  },
   // Admin migration guard. Split by extension on purpose: the button guard
   // above covers .tsx only, so the .ts block here cannot collide with it,
   // while the .tsx block must re-list RAW_BUTTON_SELECTOR or it would switch

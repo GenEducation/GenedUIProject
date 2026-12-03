@@ -1,12 +1,12 @@
 "use client";
 
 import { FEATURES } from "@/constants/features";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { PanelLeftOpen, Library, type LucideIcon } from "lucide-react";
+import { Library, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import { useStudentStore } from "../store/useStudentStore";
-import { AUTO_OPEN_MIN, useIsMobile, useSidebarStore } from "../store/useSidebarStore";
+import { useIsMobile } from "../store/useSidebarStore";
 import { getStudentDisplayName } from "../utils/displayName";
 import { selectImminentSession } from "../utils/sessionSelection";
 import { asError } from "@/utils/errors";
@@ -21,19 +21,18 @@ import { ContinueLearningCard } from "./ContinueLearningCard";
 import { useNow } from "@/utils/useNow";
 import { StudentAvatar } from "./StudentAvatar";
 import { STUDENT_COLORS } from "../theme/colors";
-import { useTutorialStore } from "@/features/tutorial/store/useTutorialStore";
-import { StudentHomeSidebar } from "./StudentHomeSidebar";
+import { useIsOnboarding } from "@/features/onboarding/useOnboardingStep";
+import { StudentNav } from "./nav/StudentNav";
 import { StreakStats } from "./StreakStats";
 import { useTotalStudyMinutes } from "../hooks/useTotalStudyMinutes";
 import { useChaptersCompleted } from "../hooks/useChaptersCompleted";
-import { useDebouncedResize } from "@/hooks/useDebouncedResize";
 import { NotificationBell } from "@/components/NotificationBell";
 import { SessionStartingOverlay } from "./SessionStartingOverlay";
 import { GuardianInvitePopup } from "./guardian/GuardianInvitePopup";
 import { subjectArt } from "@/features/subjects/subjectPresentation";
 import { SubjectCard, SUBJECT_ART_OVERHANG } from "./SubjectCard";
 import { EMPTY_RECENT_ART } from "../theme/progressArt";
-import { ERROR_ART, NO_SUBJECTS_ART, WELCOME_ABOARD_ART } from "../theme/momentArt";
+import { ERROR_ART, NO_SUBJECTS_ART } from "../theme/momentArt";
 import { MomentArt } from "@/components/shared/MomentArt";
 import { Button } from "@/components/ui/Button";
 import { StreakCelebration } from "./StreakCelebration";
@@ -72,49 +71,20 @@ function SectionHeading({ icon: Icon, className = "", children }: { icon: Lucide
 // support.
 // Colour/label only — the subject cards show the subject's paper diorama
 // (subjectArt, SubjectCard), not a glyph.
-/** Each subject's mark on the dashboard, in the logo's own colours (theme/colors.ts). */
+/** Each subject's mark on the dashboard, in the subject colours (theme/colors.ts), matching its diorama. */
 const SUBJECTS_VISUAL: Record<string, { color: string; label: string }> = {
-  English:        { color: STUDENT_COLORS.logoDark, label: "English" },
-  Mathematics:    { color: STUDENT_COLORS.accentDeep, label: "Mathematics" },
-  Science:        { color: STUDENT_COLORS.logoGoldInk, label: "Science" },
-  "Social Science": { color: STUDENT_COLORS.growth, label: "Social Science" },
-  History:        { color: STUDENT_COLORS.logoDeep, label: "History" },
-  Geography:      { color: STUDENT_COLORS.tutorSoft, label: "Geography" },
-  "Social & Political Science": { color: STUDENT_COLORS.tutorLight, label: "Social & Political Science" },
+  English:        { color: STUDENT_COLORS.subjectEnglish, label: "English" },
+  Mathematics:    { color: STUDENT_COLORS.subjectMath, label: "Mathematics" },
+  Science:        { color: STUDENT_COLORS.subjectScience, label: "Science" },
+  "Social Science": { color: STUDENT_COLORS.subjectSocial, label: "Social Science" },
+  History:        { color: STUDENT_COLORS.subjectHistory, label: "History" },
+  Geography:      { color: STUDENT_COLORS.subjectGeography, label: "Geography" },
+  "Social & Political Science": { color: STUDENT_COLORS.subjectSocial, label: "Social & Political Science" },
+  Hindi:          { color: STUDENT_COLORS.subjectHindi, label: "Hindi" },
 };
 
 function subjectVisual(subject: string) {
   return SUBJECTS_VISUAL[subject] ?? { color: STUDENT_COLORS.tutor, label: subject };
-}
-
-/* ═══ WELCOME ABOARD ═══ */
-/** After a new student's first tour: a paper kite lifting off, then it fades away (or on a tap). */
-function WelcomeAboard({ onDone }: { onDone: () => void }) {
-  const [leaving, setLeaving] = useState(false);
-  useEffect(() => {
-    const fade = setTimeout(() => setLeaving(true), 2800);
-    const done = setTimeout(onDone, 3200);
-    return () => { clearTimeout(fade); clearTimeout(done); };
-  }, [onDone]);
-  return (
-    <div
-      role="status"
-      onClick={() => { setLeaving(true); setTimeout(onDone, 400); }}
-      className="absolute inset-0 z-50 flex items-center justify-center p-6 transition-opacity duration-400"
-      style={{ opacity: leaving ? 0 : 1, background: "rgba(247,244,234,0.55)", backdropFilter: "blur(2px)" }}
-    >
-      <div
-        className="lesson-rise flex flex-col items-center rounded-[28px] px-8 pb-7 pt-5 text-center shadow-[0_18px_50px_rgba(29,99,21,0.16)]"
-        style={{ background: C.card, border: `1px solid ${C.border}` }}
-      >
-        <MomentArt art={WELCOME_ABOARD_ART} width={170} float />
-        <p className="m-0 mt-1 text-[22px] font-extrabold" style={{ color: C.text, fontFamily: "var(--font-display)" }}>
-          You&apos;re all set!
-        </p>
-        <p className="m-0 mt-1 text-[14px]" style={{ color: C.textMid }}>Let&apos;s start learning.</p>
-      </div>
-    </div>
-  );
 }
 
 /** The subject cards' grid (and its loading placeholder): rows of three, room above each row for the dioramas. */
@@ -143,9 +113,9 @@ export function StudentHome() {
   const taxonomy = useTaxonomySubjects(studentProfile?.school_board);
   const catalogLoaded = useSubjectCatalog((s) => s.isLoaded);
   const catalogError = useSubjectCatalog((s) => s.error);
-  const { hasEnded, hasDismissedCelebration, dismissCelebration } = useTutorialStore();
+  // The streak modal waits until onboarding is over (its trail owns the screen until then).
+  const isOnboarding = useIsOnboarding();
 
-  const { sidebarOpen, setSidebarOpen, applyResponsive } = useSidebarStore();
   const isMobile = useIsMobile();
   // `undefined` while loading still shows the card, with 0 until it arrives;
   // `null` (failed) shows "—".
@@ -154,10 +124,6 @@ export function StudentHome() {
   const chaptersResult = useChaptersCompleted(studentProfile?.user_id);
   const chaptersLoading = chaptersResult === undefined && !!studentProfile?.user_id;
   const chapters = chaptersResult ?? null;
-  const [showConfetti,   setShowConfetti]   = useState(false);
-
-  /* responsive sidebar */
-  useDebouncedResize(() => applyResponsive(window.innerWidth >= AUTO_OPEN_MIN));
 
   /* data fetch */
   useEffect(() => {
@@ -165,16 +131,6 @@ export function StudentHome() {
     fetchStudentStats();
     if (FEATURES.schedule) loadScheduledSessions(studentProfile.user_id);
   }, [studentProfile]);
-
-  const hideCelebration = useCallback(() => setShowConfetti(false), []);
-
-  /* One-shot "welcome aboard" — only after a new student's first tour (a replay from Profile doesn't arm it) */
-  useEffect(() => {
-    if (!hasEnded || hasDismissedCelebration) return;
-    setShowConfetti(true);
-    // Mark as seen so it never fires again (persisted in localStorage via Zustand)
-    dismissCelebration();
-  }, [hasEnded, hasDismissedCelebration, dismissCelebration]);
 
   // Subjects come from the taxonomy for the student's grade: the new backend
   // has no per-student agent list. Each card opens the subject's chapter page
@@ -257,54 +213,32 @@ export function StudentHome() {
       {/* After onboarding: tells a student whose verified parent email has no account yet how they connect. */}
       <GuardianInvitePopup />
 
-      {/* ── SIDEBAR ── */}
-      <StudentHomeSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} onOpen={() => setSidebarOpen(true)} />
+      {/* ── NAVIGATION ── the floating dock, bottom centre */}
+      <StudentNav />
 
       {/* ── MAIN ── */}
       <main className="flex-1 overflow-hidden flex flex-col relative min-w-0">
-        {showConfetti && <WelcomeAboard onDone={hideCelebration} />}
-        <StreakCelebration userId={studentProfile?.user_id} stats={studentStats} held={showConfetti} />
+        <StreakCelebration userId={studentProfile?.user_id} stats={studentStats} held={isOnboarding} />
 
-        {/* Phone topbar: always there on a phone (the drawer slides over it), so opening the drawer doesn't shift
-            the page under it. */}
+        {/* Phone topbar: the Zoovi logo and the bell (the tab bar at the bottom does the navigating). */}
         {isMobile && (
           <div
-            className="flex items-center flex-shrink-0 border-b relative z-20"
-            style={{ padding: "12px 16px", borderColor: C.border, background: C.card }}
+            className="flex items-center justify-between flex-shrink-0 border-b relative z-20"
+            style={{ padding: "10px 16px", borderColor: C.border, background: C.card }}
           >
-            {/* hamburger on left */}
-            <button aria-label="Open sidebar"
-              onClick={() => setSidebarOpen(true)}
-              className="sidebar-toggle flex items-center justify-center rounded-[10px] border-none cursor-pointer flex-shrink-0"
-              style={{ width: 38, height: 38 }}
-              title="Open sidebar"
-            >
-              <PanelLeftOpen size={18} strokeWidth={1.75} />
-            </button>
-
-            {/* Logo centered */}
-            <div className="flex-1 flex justify-center">
-              <ZooviLogo height={38} priority />
-            </div>
-
-            {/* Notification bell on right, balancing the hamburger. The
-                sidebar's Profile nav item is the only profile entry point. */}
-            <div className="flex-shrink-0 flex items-center justify-end" style={{ minWidth: 38 }}>
-              {studentProfile?.user_id && (
-                <NotificationBell userId={studentProfile.user_id} align="right" />
-              )}
-            </div>
+            <ZooviLogo height={34} priority />
+            {studentProfile?.user_id && <NotificationBell userId={studentProfile.user_id} align="right" />}
           </div>
         )}
 
         {/* ── SCROLLABLE CONTENT ── */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden">
+        <div className="student-scroll flex-1 overflow-y-auto overflow-x-hidden">
           {/* bg decoration */}
           <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full pointer-events-none"
             style={{ background: `radial-gradient(circle, ${C.genPurple}06 0%, transparent 70%)` }} />
 
           {/* Content container — wider on large screens, proper padding */}
-          <div className="w-full mx-auto" style={{ maxWidth: 1360, padding: sidebarOpen && !isMobile ? "32px clamp(20px, 3vw, 40px) 48px" : "24px clamp(16px, 3vw, 40px) 40px" }}>
+          <div className="w-full mx-auto" style={{ maxWidth: 1360, padding: !isMobile ? "32px clamp(20px, 3vw, 40px) 48px" : "24px clamp(16px, 3vw, 40px) 40px" }}>
 
             {/* ── GREETING ── one quiet line: the avatar and the student's name (the hero below says what to do) */}
             <div className="dash-rise flex items-center justify-between mb-6 relative z-20" style={rise(0.06)}>
@@ -437,7 +371,7 @@ export function StudentHome() {
                 <div className="relative">
                   {/* Every subject on the page, in rows of three (no slider): room above each row for the dioramas
                       rising out of their cards. */}
-                  <div className={SUBJECT_GRID} style={subjectGridStyle}>
+                  <div data-hint="subjects" className={SUBJECT_GRID} style={subjectGridStyle}>
                     {subjectGroups.map((group) => {
                       const last = recentRows.find((r) => r.subject === group.subject);
                       return (
@@ -483,7 +417,6 @@ export function StudentHome() {
                 </div>
               )}
             </div>
-
 
           </div>
         </div>

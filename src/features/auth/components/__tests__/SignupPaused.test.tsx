@@ -8,7 +8,10 @@ describe("sign-up paused", () => {
   it("/register renders the paused page with a way back to log in", () => {
     render(<RegisterPage />);
     expect(screen.getByRole("heading", { name: /building something better/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
+    // Twice: the card's button and the top bar's pill. Both go to log in.
+    const logIns = screen.getAllByRole("link", { name: "Log in" });
+    expect(logIns).toHaveLength(2);
+    for (const link of logIns) expect(link).toHaveAttribute("href", "/login");
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 

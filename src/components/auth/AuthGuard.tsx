@@ -68,7 +68,6 @@ export function AuthGuard({ requiredRole, children }: AuthGuardProps) {
             name: profile.name,
             grade: profile.grade,
             school_board: profile.school_board,
-            ai_name: profile.ai_name,
             plan: profile.plan,
             plan_expires_at: profile.plan_expires_at,
           });

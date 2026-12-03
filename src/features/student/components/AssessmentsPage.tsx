@@ -6,15 +6,12 @@ import { useRouter } from "next/navigation";
 import { useAnalyticsStore } from "@/store/useAnalyticsStore";
 import { useStudentStore } from "@/features/student/store/useStudentStore";
 import { useTestStore } from "@/features/student/store/useTestStore";
-import { useSidebarStore } from "@/features/student/store/useSidebarStore";
 import {
   ClipboardCheck,
-  ChevronRight,
   Search,
   Filter,
   BookOpen,
   Sparkles,
-  ArrowRight,
   Loader2,
   Tag,
   History,
@@ -22,12 +19,11 @@ import {
 import { studentService } from "@/features/student/services/studentService";
 import { TypingStudentCharacter } from "@/components/shared/loaders/StudentLoader/TypingStudentCharacter";
 import { FunFactCard } from "@/components/shared/loaders/FunFactCard";
-import { StudentHomeSidebar } from "./StudentHomeSidebar";
+import { StudentNav } from "./nav/StudentNav";
 import { Button } from "@/components/ui/Button";
 import { STRINGS } from "../constants/strings";
 import { requireExactSubject } from "@/features/subjects/subjectCatalog";
 import { PageHeader } from "@/components/student/PageHeader";
-import { SidebarToggle } from "@/components/student/SidebarToggle";
 import { PageContainer } from "@/components/student/PageContainer";
 import { FIELD_CLASSNAME, FIELD_FOCUS_CLASSNAME } from "@/components/ui/fieldStyles";
 import { asError } from "@/utils/errors";
@@ -53,15 +49,7 @@ export function AssessmentsPage() {
   const [isStartingTest, setIsStartingTest] = useState(false);
   /** Subject of the test being generated, so the fun fact can match it. */
   const [startingTestSubject, setStartingTestSubject] = useState<string | null>(null);
-  const { sidebarOpen, setSidebarOpen, applyResponsive } = useSidebarStore();
 
-  /* responsive sidebar */
-  useEffect(() => {
-    const handle = () => applyResponsive(window.innerWidth >= 1024);
-    handle();
-    window.addEventListener("resize", handle);
-    return () => window.removeEventListener("resize", handle);
-  }, [applyResponsive]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -160,14 +148,12 @@ export function AssessmentsPage() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      <StudentHomeSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} onOpen={() => setSidebarOpen(true)} />
-      <SidebarToggle />
+      <StudentNav />
     <div className="flex-1 min-w-0 flex flex-col h-screen bg-[var(--surface-page)] overflow-hidden font-sans">
       <PageHeader
         icon={<ClipboardCheck size={16} />}
         title={STRINGS.practice.pageTitle}
         onBack={() => window.location.href = '/student'}
-        sidebarOpen={sidebarOpen}
       />
 
       {/* Search + Filter Section */}
@@ -188,7 +174,7 @@ export function AssessmentsPage() {
       </div>
 
       {/* Chapters Grid */}
-      <div className="flex-1 overflow-y-auto p-8 custom-scrollbar">
+      <div className="student-scroll flex-1 overflow-y-auto p-8 custom-scrollbar">
         <PageContainer width="wide" className="space-y-12">
           {/* Past Tests / History */}
           {(isLoadingTests || studentTests.length > 0) && (
@@ -317,7 +303,6 @@ export function AssessmentsPage() {
                           size="lg"
                           fullWidth
                           onClick={() => handleStartTest(chapter.document_title, chapter.subject)}
-                          trailingIcon={<ArrowRight size={16} />}
                         >
                           {STRINGS.practice.startCta}
                         </Button>

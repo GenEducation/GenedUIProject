@@ -1,140 +1,70 @@
 "use client";
 
 import { Button } from "@/components/ui/Button";
-import { PlacementHeader } from "./PlacementHeader";
-import { PlacementStepper } from "./PlacementStepper";
-import { MomentArt } from "@/components/shared/MomentArt";
-import { PLACEMENT_INTRO_ART } from "@/features/student/theme/momentArt";
+import { ArrowRight, Info, type LucideIcon } from "lucide-react";
+import { PLACEMENT_GLYPHS, PlacementIcon } from "./PlacementIcon";
 
 /**
- * The first screen. Its whole job is to lower the stakes: mixed subjects,
- * several question types, a real (not sandbagged) time estimate, and one
- * plain warning that this sitting can't be paused once started — no score
- * preview, no "get them all right!" framing, no mention of difficulty.
+ * The card before the test starts (its headline, art and time sit beside it, in onboarding's story column). Its whole
+ * job is to lower the stakes: mixed subjects, several question types, no timer, and one plain ask to finish in one
+ * sitting. No score preview, no "get them all right!" framing, no mention of difficulty.
  */
 export function PlacementIntro({
-  totalItems,
   subjects,
   grade,
   board,
   isStarting,
   onStart,
 }: {
-  totalItems: number;
   subjects: string[];
   grade: number | null;
   board: string | null;
   isStarting: boolean;
   onStart: () => void;
 }) {
-  // The bank's own pacing estimate is roughly 45 s an item; rounded to the
-  // nearest 5 so it reads as the guess it is.
-  const minutes = Math.max(5, Math.round((totalItems * 45) / 60 / 5) * 5);
-
+  const level = [grade ? `Grade ${grade}` : null, board].filter(Boolean).join(" · ");
   return (
-    <div className="px-6 sm:px-10 py-7 flex flex-col h-full">
-      <div className="space-y-4">
-        <PlacementHeader />
-        <PlacementStepper currentStep={1} />
-      </div>
+    <div className="flex flex-col">
+      <p className="m-0 text-sm font-bold text-ink">What to expect</p>
+      <ul className="m-0 mt-4 flex list-none flex-col gap-4 p-0">
+        <Feature
+          icon={PLACEMENT_GLYPHS.subjects}
+          title="Mixed subjects"
+          subtitle={subjects.length ? formatList(subjects) : "Questions from all your subjects"}
+        />
+        <Feature icon={PLACEMENT_GLYPHS.questions} title="Different question types" subtitle="Multiple choice, charts, maps and more" />
+        <Feature icon={PLACEMENT_GLYPHS.time} title="No timer" subtitle="Take the time you need on each question" />
+      </ul>
 
-      <div
-        className="mt-6 flex-1 grid gap-6 items-stretch"
-        style={{ gridTemplateColumns: "2fr 3fr" }}
-      >
-        <div
-          className="rounded-2xl overflow-hidden flex items-center justify-center p-4"
-          style={{ background: "var(--pl-surface)" }}
-        >
-          {/* Rising stepping posts, a marble waiting at the start: let's find your step. */}
-          <MomentArt art={PLACEMENT_INTRO_ART} width={240} float className="max-w-full" />
-        </div>
-
-        <div>
-          <h3
-            className="m-0 font-extrabold text-[22px]"
-            style={{ color: "var(--pl-primary)", fontFamily: "var(--font-display)" }}
-          >
-            Let&apos;s find your current level
-          </h3>
-          <p className="mt-2 mb-0 text-[14px] leading-relaxed" style={{ color: "var(--pl-ink-mid)" }}>
-            This test will help us understand what you already know
-            {subjects.length ? ` across ${formatList(subjects)}` : " across all your subjects"}.
-            You&apos;ll answer a few questions, and we&apos;ll use your responses to suggest the
-            right learning path for you.
-          </p>
-
-          <ul className="mt-5 mb-0 p-0 list-none space-y-3">
-            <Feature
-              icon="subjects-icon"
-              title="Mixed subjects"
-              subtitle="Questions from all your subjects"
-            />
-            <Feature
-              icon="questions-icon"
-              title="Multiple question types"
-              subtitle="MCQs, charts, maps, and more"
-            />
-            <Feature
-              icon="time-icon"
-              title={`Takes around ${minutes} minutes`}
-              subtitle="You can do it at your own pace"
-            />
-          </ul>
-        </div>
-      </div>
-
-      <div
-        className="mt-6 rounded-xl p-3.5 flex items-start gap-2.5"
-        style={{ background: "var(--pl-surface)" }}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element -- a small vendored decorative SVG, not a page asset next/image needs to optimize. */}
-        <img src="/placement/icons/info-icon.png" alt="" className="w-5 h-5 shrink-0 mt-0.5" />
-        <p className="m-0 text-[12.5px] leading-relaxed" style={{ color: "var(--pl-ink-mid)" }}>
-          <span className="font-semibold" style={{ color: "var(--pl-ink)" }}>
-            Once you start, you&apos;ll need to complete the test in one go.
-          </span>{" "}
-          Make sure you&apos;re in a quiet place and have a stable internet connection.
+      <div className="mt-6 flex items-start gap-2.5 rounded-[var(--radius-control)] bg-canvas p-3.5">
+        <Info size={18} strokeWidth={2.2} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
+        <p className="m-0 text-sm leading-relaxed text-ink-mid">
+          Try to finish in one sitting. Find a quiet spot with good internet.
         </p>
       </div>
 
-      <div className="mt-6 flex items-center justify-between gap-4">
-        <span
-          className="text-[11px] font-bold uppercase tracking-wider"
-          style={{ color: "var(--pl-ink-faint)" }}
-        >
-          {grade ? `Grade ${grade}` : "—"} {board ? `· ${board}` : ""}
-        </span>
-
-        <Button
-          variant="primary"
-          size="lg"
-          loading={isStarting}
-          onClick={onStart}
-          trailingIcon={
-            // eslint-disable-next-line @next/next/no-img-element -- a small vendored decorative SVG, not a page asset next/image needs to optimize.
-            <img src="/placement/icons/arrow-right.png" alt="" className="w-4 h-4" />
-          }
-        >
-          {isStarting ? "Getting ready" : "Start Test"}
-        </Button>
-      </div>
+      <Button
+        size="lg"
+        fullWidth
+        loading={isStarting}
+        onClick={onStart}
+        className="mt-6"
+        trailingIcon={<ArrowRight size={18} strokeWidth={2.4} />}
+      >
+        {isStarting ? "Getting ready" : "Start the test"}
+      </Button>
+      {level ? <p className="m-0 mt-3 text-center text-xs text-muted">Questions for {level}</p> : null}
     </div>
   );
 }
 
-function Feature({ icon, title, subtitle }: { icon: string; title: string; subtitle: string }) {
+function Feature({ icon, title, subtitle }: { icon: LucideIcon; title: string; subtitle: string }) {
   return (
     <li className="flex items-center gap-3">
-      {/* eslint-disable-next-line @next/next/no-img-element -- a small vendored decorative SVG, not a page asset next/image needs to optimize. */}
-      <img src={`/placement/icons/${icon}.png`} alt="" className="w-9 h-9 shrink-0" />
-      <div>
-        <p className="m-0 text-[13.5px] font-bold" style={{ color: "var(--pl-ink)" }}>
-          {title}
-        </p>
-        <p className="m-0 text-[12px]" style={{ color: "var(--pl-ink-mid)" }}>
-          {subtitle}
-        </p>
+      <PlacementIcon icon={icon} />
+      <div className="min-w-0">
+        <p className="m-0 text-[15px] font-bold text-ink">{title}</p>
+        <p className="m-0 text-sm text-ink-mid">{subtitle}</p>
       </div>
     </li>
   );

@@ -50,7 +50,6 @@ export interface AuthTokenResponse {
   phone?: string;
   age?: number;
   name?: string;
-  ai_name?: string;
   preferred_voice?: string;
   /** The tutor voice the student picked (an id from `GET /voices`), or null for the default. Returned by the profile
    *  routes (`GET`/`PATCH /auth/profile`), not by sign-in. */
@@ -282,7 +281,6 @@ export async function updateProfile(data: {
   user_id: string;
   name?: string;
   age?: number;
-  ai_name?: string;
   preferred_voice?: string;
   tutor_voice?: string;
 }): Promise<AuthTokenResponse> {

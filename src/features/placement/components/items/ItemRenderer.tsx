@@ -1,6 +1,7 @@
 "use client";
 
-import { AlertCircle, Globe } from "lucide-react";
+import { AlertCircle } from "lucide-react";
+import { PlacementIcon, subjectGlyph } from "../PlacementIcon";
 import { McqItem } from "./McqItem";
 import { TrueFalseItem } from "./TrueFalseItem";
 import { MultiSelectItem } from "./MultiSelectItem";
@@ -11,33 +12,6 @@ import { OrderItem } from "./OrderItem";
 import { MapPointItem } from "./MapPointItem";
 import { ChartItem } from "./ChartItem";
 import { langAttrs, type ItemWidgetProps } from "./itemProps";
-
-/**
- * A subject's icon, vendored from `public/placement/icons/` (see that
- * folder's source pack) — each file already bakes in its own rounded-square
- * background, so there is no separate tint/chip styling to maintain here.
- * Matched by substring so bank spellings that vary ("Social & Political
- * Science" vs "Social Science", "EVS" vs "Environmental Studies") still
- * resolve — this is decorative, never load-bearing, so a loose match beats
- * an exhaustive one that silently falls through to the default for anything
- * unanticipated.
- */
-const SUBJECT_ICONS: { match: RegExp; file: string }[] = [
-  { match: /math/i, file: "mathematics" },
-  { match: /science/i, file: "science" },
-  { match: /social|political|civics/i, file: "social-political-science" },
-  { match: /english/i, file: "english" },
-  { match: /hindi/i, file: "hindi" },
-  { match: /geography/i, file: "geography" },
-  { match: /history/i, file: "history" },
-  { match: /environmental|evs/i, file: "evs" },
-  { match: /econom/i, file: "economics" },
-];
-
-function subjectIconSrc(subject: string): string | null {
-  const match = SUBJECT_ICONS.find((s) => s.match.test(subject));
-  return match ? `/placement/icons/${match.file}.png` : null;
-}
 
 /**
  * Dispatches one placement item to its widget, and owns the chrome every item
@@ -59,7 +33,7 @@ export function ItemRenderer({ item, value, onChange, disabled, missing = false 
   missing?: boolean;
 }) {
   const { lang } = langAttrs(item);
-  const iconSrc = subjectIconSrc(item.subject);
+  const SubjectIcon = subjectGlyph(item.subject);
 
   return (
     <div
@@ -72,18 +46,7 @@ export function ItemRenderer({ item, value, onChange, disabled, missing = false 
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          {iconSrc ? (
-            // eslint-disable-next-line @next/next/no-img-element -- a tiny (24px) decorative vendored icon, not a page asset next/image needs to optimize.
-            <img src={iconSrc} alt="" className="w-6 h-6 shrink-0 rounded-lg" aria-hidden="true" />
-          ) : (
-            <span
-              className="inline-flex items-center justify-center w-6 h-6 shrink-0 rounded-lg"
-              style={{ background: "var(--pl-surface)", color: "var(--pl-ink-mid)" }}
-              aria-hidden="true"
-            >
-              <Globe size={13} strokeWidth={2.4} />
-            </span>
-          )}
+          <PlacementIcon icon={SubjectIcon} size={24} />
           <span
             className="text-[12px] font-bold truncate"
             style={{ color: "var(--pl-ink)" }}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { AuthShell } from "@/features/auth/components/AuthShell";
+import { AuthAside, AuthLayout } from "@/features/auth/components/AuthLayout";
 import { InviteForm } from "@/features/invite/InviteForm";
+import { INVITE_SCENE } from "@/features/auth/authArt";
 
 export const metadata: Metadata = {
   title: "Get an Invite | Zoovi",
@@ -11,12 +12,23 @@ export const metadata: Metadata = {
 /** Where every "Get an Invite" button on the marketing site lands (INVITE_HREF). */
 export default function GetAnInvitePage() {
   return (
-    <AuthShell
-      title="Get an invite"
-      subtitle="Tell us about your child and we'll WhatsApp you an invite."
-      width="xl"
+    <AuthLayout
+      width="md"
+      back="/for-parents"
+      title={
+        <>
+          Get your <mark className="zv-mark">invite</mark>
+        </>
+      }
+      lead="Daily updates and chapter-by-chapter progress for your child. Tell us about them and we'll WhatsApp you an invite when your place is ready."
+      art={INVITE_SCENE}
+      aside={
+        <AuthAside prompt="Have an account?" href="/login">
+          Log in
+        </AuthAside>
+      }
     >
       <InviteForm />
-    </AuthShell>
+    </AuthLayout>
   );
 }

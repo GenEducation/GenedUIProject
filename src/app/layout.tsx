@@ -3,7 +3,6 @@ import localFont from "next/font/local";
 import Script from "next/script";
 import "./globals.css";
 import { GlobalLoader } from "@/components/shared/loaders/GlobalLoader";
-import { TutorialVideoModal } from "@/components/shared/TutorialVideoModal";
 import { LOADER_RESUME_COVER_SCRIPT } from "@/features/auth/loaderResume";
 
 // Every font is self-hosted from src/fonts (built by scripts/build-fonts.py), so a build never depends on reaching
@@ -98,7 +97,6 @@ export default function RootLayout({
       <body className={`${nunitoSans.variable} ${mukta.variable} ${sourceSerif.variable} ${jetbrainsMono.variable} ${kalam.variable} ${fredoka.variable} ${nunito.variable} antialiased font-sans`}>
         <GlobalLoader />
         {children}
-        <TutorialVideoModal />
       </body>
     </html>
   );

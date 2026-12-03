@@ -6,8 +6,9 @@ progress drawn into the picture, starting where the card's progress bar ends:
     english   A voyage by lighthouse light, at dusk: a paper boat with a lime sail sets out from the jetty on the
               lighthouse of books' island and sails off across the bay into open water, a lime wake behind it, the
               lighthouse's beam tracking it the whole way. No destination: the voyage is open.
-    maths     The bridge is the progress bar: a parabolic arch plotted on a graph-paper pond, its face one panel per
-              step, each with a maths sign (lime up to where you are, the next gold and being set in, the rest paper).
+    maths     The bridge is the progress bar: a parabolic arch over a graph-paper pond, its face one plain panel per
+              step (lime up to where you are, the next gold and being set in, the rest paper). A big protractor stands
+              on the pond's x axis under the arch and keeps pace: its scale fills the same way, its needle sweeps 0-180.
     science   A planet tour: a small sun and five planets across the evening sky as tiny points, nothing joining them; the telescope, out through a slit in the dome, visits each in turn, and the planet in its sight
               grows where it is, magnified to show its features, ending on the ringed planet with its moon.
 
@@ -63,16 +64,34 @@ FPS = 30
 STATES = 19          # progress states 0..19 (of 19)
 W, H = 1440, 400
 
-M.PALETTE.update({
-    "sea": "#D2E5D0",        # the bay: a pale sea-green paper, a step off the stone sage
-    "pond": "#D9E8B4",
-    "hill": "#C9DCA0",
-    "hill_far": "#DCE7C2",
-    "hill_night": "#93AC7C",  # the far range at evening
-    "sky_low": "#E3EEC4",    # the card's own gradient, bottom
-    "sky_high": "#7F9F62",   # evening: the logo greens, softened
-})
+# The moments script's palette (M.PALETTE_NAME, --palette there; "craft" by default) decides the look here too:
+# craft gives the land and sky real colours (a blue bay and graph-paper pond, khaki and lavender-haze hills, a
+# periwinkle dusk) and the parts their role colours; "logo" keeps the earlier all-logo-greens scenes exactly.
+CRAFT = M.PALETTE_NAME != "logo"
+
+
+def pick(craft, logo):
+    return craft if CRAFT else logo
+
+
 mat, paper, accent, ink = M.mat, M.paper, M.accent, M.ink
+
+
+def role_mat(role, logo_key):
+    """A part's material by what it is (a role from the moments palette) under craft, its old logo colour otherwise."""
+    return mat(role if CRAFT else logo_key)
+
+
+M.PALETTE.update({
+    "sea": pick("#C4D8EE", "#D2E5D0"),        # the bay
+    "pond": pick("#DCE8F4", "#D9E8B4"),
+    "hill": pick("#C8CDA8", "#C9DCA0"),
+    "hill_far": pick("#DAD8E6", "#DCE7C2"),
+    "hill_night": pick("#8E8AA6", "#93AC7C"),  # the far range at evening
+    "sky_low": pick("#F7EFDF", "#E3EEC4"),    # the card's own gradient, bottom (ContinueLearningCard's SKY)
+    "sky_high": pick("#7F86B5", "#7F9F62"),   # evening
+    "meadow": "#C3CF8C",                       # craft: the wide fields, a softer, warmer grass so they don't shout
+})
 box, cyl, cone, ball, slab, mesh, sheet, rod, ring = M.box, M.cyl, M.cone, M.ball, M.slab, M.mesh, M.sheet, M.rod, M.ring
 
 
@@ -345,7 +364,7 @@ def boat(c, p, loc, heading):
             (-L * 0.55, Wd, Hh * 0.55), (-L * 0.4, 0, 0), (L * 0.4, 0, 0)]
     faces = [[0, 3, 2, 1], [0, 1, 4, 5], [3, 6, 7, 2], [5, 4, 7, 6], [0, 5, 6, 3], [1, 2, 7, 4]]
     mesh(c, b, paper(), hull, faces, thick=0.02)
-    rod(c, b, mat("logo_dark"), (0.02, 0, Hh), (0.02, 0, Hh + 0.62), r=0.014, verts=6)
+    rod(c, b, role_mat("beam", "logo_dark"), (0.02, 0, Hh), (0.02, 0, Hh + 0.62), r=0.014, verts=6)
     mesh(c, b, accent(), [(0.06, 0, Hh + 0.6), (0.06, 0, Hh + 0.06), (0.42, 0, Hh + 0.08)], [[0, 1, 2]], thick=0.02)
     mesh(c, b, accent(), [(-0.02, 0, Hh + 0.5), (-0.02, 0, Hh + 0.1), (-0.3, 0, Hh + 0.1)], [[0, 1, 2]], thick=0.02)
     return b
@@ -354,12 +373,12 @@ def boat(c, p, loc, heading):
 def build_english(sc, c, p):
     # dusk: a lighthouse works when the light goes, so the bay is at evening (the sky darkens in the entrance), the
     # daylight lowered, the water and hills a shade deeper; the lamp and its beam carry the light
-    M.PALETTE.update({"sea": "#BBD2BC", "hill": "#B9CF92", "hill_far": "#C9D8B0"})
+    M.PALETTE.update({"sea": pick("#A9C2E0", "#BBD2BC"), "hill": pick("#B4BC98", "#B9CF92"), "hill_far": pick("#C6C6DA", "#C9D8B0")})
     sun = bpy.data.objects.get("sun")
     if sun:
         sun.data.energy = 1.5
     sc.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
-    sky(c, p, 60, low="#D4E0BC", high="#4F6F42")
+    sky(c, p, 60, low=pick("#EAD9C6", "#D4E0BC"), high=pick("#5C6596", "#4F6F42"))
     no_lines()                                                            # the beam's collection: light has no ink line
     box(c, p, mat("sea"), (80, 60, 0.02), loc=(0, 20, -0.01), bevel=0)
     hills(c, p, sc, 34, -0.6, [(-0.1, 0.25, 2.2), (0.18, 0.5, 1.6), (0.44, 0.64, 2.0)], mat("hill_far"))
@@ -418,7 +437,7 @@ def build_english(sc, c, p):
         q = ja + run * t
         side = Vector((-run.y, run.x, 0)).normalized() * 0.32
         for sgn in (-1, 1):
-            rod(c, p, mat("logo_dark"), (q.x + side.x * sgn, q.y + side.y * sgn, -0.05), (q.x + side.x * sgn, q.y + side.y * sgn, 0.34), r=0.04, verts=6)
+            rod(c, p, role_mat("beam", "logo_dark"), (q.x + side.x * sgn, q.y + side.y * sgn, -0.05), (q.x + side.x * sgn, q.y + side.y * sgn, 0.34), r=0.04, verts=6)
     # wave curls scattered on the bay
     import random
     rnd = random.Random(4)
@@ -439,7 +458,7 @@ def build_english(sc, c, p):
         d_ = route[i + 1] - route[i - 1]
         q = route[i] + Vector((-d_.y, d_.x, 0)).normalized() * 0.6
         cone(c, p, mat(m), 0.14, 0.04, 0.34, loc=(q.x, q.y, 0.17), verts=8)
-        ring(c, p, mat("logo_dark"), 0.11, 0.025, loc=(q.x, q.y, 0.2))
+        ring(c, p, role_mat("roof", "logo_dark"), 0.11, 0.025, loc=(q.x, q.y, 0.2))
 
     def progress(done, total):
         # the boat at the student's step, a lime wake behind it back to the jetty (no markers ahead: open water),
@@ -484,7 +503,7 @@ def graph_mat():
     br.squash = 1.0
     br.inputs["Color1"].default_value = M.hex_rgb(M.PALETTE["pond"]) + (1,)
     br.inputs["Color2"].default_value = M.hex_rgb(M.PALETTE["pond"]) + (1,)
-    br.inputs["Mortar"].default_value = M.hex_rgb("#9DBB6A") + (1,)
+    br.inputs["Mortar"].default_value = M.hex_rgb(pick("#9DB6D6", "#9DBB6A")) + (1,)
     br.inputs["Scale"].default_value = 2.2
     br.inputs["Mortar Size"].default_value = 0.025
     br.inputs["Brick Width"].default_value = 0.6
@@ -540,13 +559,92 @@ def compass(c, p, loc, s, yaw):
     x, y, z = loc
     e = M._empty(c, p, "compass", loc=(x, y, z), rot=(0, 0, yaw))
     top = Vector((0, 0, s))
-    for side, m in ((-1, mat("logo_dark")), (1, mat("logo_dark"))):
+    for side, m in ((-1, role_mat("metal", "logo_dark")), (1, role_mat("metal", "logo_dark"))):
         foot = Vector((side * s * 0.38, 0, 0.0))
         rod(c, e, m, top, foot, r=0.04 * s, verts=8)
     cone(c, e, mat("logo_gold"), 0.06 * s, 0.0, 0.16 * s, loc=(s * 0.38, 0, 0.06 * s), rot=(180, 0, 0), verts=8)
     ball(c, e, mat("logo_gold"), 0.08 * s, loc=tuple(top))
-    rod(c, e, mat("logo_dark"), top, top + Vector((0, 0, 0.2 * s)), r=0.025 * s, verts=6)
+    rod(c, e, role_mat("metal", "logo_dark"), top, top + Vector((0, 0, 0.2 * s)), r=0.025 * s, verts=6)
     return e
+
+
+def half_ring(c, p, m, centre, r_in, r_out, d0, d1, thick):
+    """A flat ring segment standing up facing the camera, from d0 to d1 degrees on a protractor's scale (0 at the
+    left, 180 at the right), between radii r_in and r_out about `centre`; extruded toward the camera by `thick`."""
+    n = max(4, int(abs(d1 - d0) / 3) + 2)
+    def arc(r, rev):
+        idx = range(n - 1, -1, -1) if rev else range(n)
+        return [(r * math.cos(math.radians(180 - (d0 + (d1 - d0) * i / (n - 1)))),
+                 r * math.sin(math.radians(180 - (d0 + (d1 - d0) * i / (n - 1))))) for i in idx]
+    return slab(c, p, m, arc(r_out, False) + arc(r_in, True), thick, loc=tuple(centre), rot=(90, 0, 0), bevel=0.004)
+
+
+def acrylic():
+    """A protractor's clear plastic, tinted the palette's pale blue: mostly see-through, a little gloss."""
+    if "acrylic" in bpy.data.materials:
+        return bpy.data.materials["acrylic"]
+    m = bpy.data.materials.new("acrylic")
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = M.hex_rgb(pick("#E3ECF7", "#E4EFD2")) + (1,)
+    b.inputs["Roughness"].default_value = 0.2
+    M._set(b, ["Transmission Weight", "Transmission"], 0.6)
+    M._set(b, ["IOR"], 1.2)
+    return m
+
+
+def big_protractor(c, p, centre, R):
+    """A large protractor standing upright facing us, its straight edge on the base line through `centre`: the clear
+    body with the centre hole cut out, the base line and the centre mark. Its scale band and needle are drawn with
+    the progress (protractor_progress)."""
+    mark = role_mat("beam", "ink")
+    half_ring(c, p, acrylic(), centre, 0.13 * R, R - 0.3 * R, 0.0, 180.0, 0.06)
+    o0 = Vector((centre.x, centre.y - 0.1, centre.z))
+    rod(c, p, mark, o0 + Vector((-R, 0, 0.012)), o0 + Vector((R, 0, 0.012)), r=0.016, verts=5)      # the base line
+    ring(c, p, mark, 0.05 * R, 0.014, loc=tuple(o0 + Vector((0, 0, 0.012))), rot=(90, 0, 0))       # centre mark
+
+
+def protractor_progress(c, p, centre, R, lit, states):
+    """The big protractor's moving part, in step with the bridge: its scale band in one segment per step (lime up
+    to where you are, the next gold, the rest cream), bold ticks every 10 degrees (longer every 30) and the numbers
+    0..180 printed round it, and a gold needle from the centre reading how far along you are."""
+    mark = role_mat("beam", "ink")
+    band = 0.3 * R
+    step = 180.0 / states
+    for k in range(states):
+        m = accent() if k < lit else (mat("logo_gold") if k == lit else paper())
+        half_ring(c, p, m, centre + Vector((0, 0.005, 0)), R - band, R, k * step + 0.35, (k + 1) * step - 0.35, 0.08)
+    o0 = Vector((centre.x, centre.y - 0.1, centre.z))
+    for deg in range(0, 181, 10):
+        t = math.radians(180 - deg)
+        o = Vector((math.cos(t), 0, math.sin(t)))
+        L = 0.12 * R if deg % 30 == 0 else 0.07 * R
+        rod(c, p, mark, o0 + o * (R - 0.02), o0 + o * (R - 0.02 - L), r=0.022 if deg % 30 == 0 else 0.015, verts=5)
+        if deg % 30 == 0:
+            dl = min(max(deg, 7), 173)                                    # 0 and 180 lifted clear of the base
+            ol = Vector((math.cos(math.radians(180 - dl)), 0, math.sin(math.radians(180 - dl))))
+            label(c, p, str(deg), o0 + ol * (R - band * 0.76), 0.15, mark, rot=(90, deg - 90, 0))   # in the band
+    t = math.radians(180 - lit * step)                                    # the needle: 0 at the start, 180 when built
+    d = Vector((math.cos(t), 0, math.sin(t)))
+    base = Vector((centre.x, centre.y - 0.16, centre.z + 0.02))
+    rod(c, p, mat("logo_gold"), base, base + d * (R - band - 0.1), r=0.03, verts=8)
+    cone(c, p, mat("logo_gold"), 0.08, 0.0, 0.18, loc=tuple(base + d * (R - band - 0.02)), verts=12).rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+    ball(c, p, mat("logo_gold"), 0.08, loc=tuple(base))
+
+
+def label(c, p, body, loc, size, m, rot=(90, 0, 0)):
+    """A small upright number facing the camera, as a mesh (so it takes ink lines like everything else)."""
+    bpy.ops.object.text_add()
+    t = bpy.context.active_object
+    t.data.body = body
+    t.data.size = size
+    t.data.align_x = "CENTER"
+    t.data.align_y = "CENTER"
+    t.data.extrude = 0.008
+    bpy.ops.object.convert(target="MESH")
+    o = bpy.context.active_object
+    M._finish(o, c, m, tuple(loc), rot, (1, 1, 1), p, 0)
+    return o
 
 
 def protractor(c, p, loc, R, yaw):
@@ -564,7 +662,7 @@ def protractor(c, p, loc, R, yaw):
 
 
 def build_maths(sc, c, p):
-    box(c, p, mat("grass"), (80, 60, 0.02), loc=(0, 20, -0.02), bevel=0)
+    box(c, p, role_mat("meadow", "grass"), (80, 60, 0.02), loc=(0, 20, -0.02), bevel=0)
     hills(c, p, sc, 34, -0.6, [(-0.1, 0.3, 2.0), (0.25, 0.6, 1.5), (0.55, 0.85, 1.9), (0.8, 1.1, 1.6)], mat("hill_far"))
     # the bridge's ends, on the banks: from the end of the progress bar to the far right bank
     a, b = on_ground(sc, 0.37, 0.74), on_ground(sc, 0.965, 0.74)
@@ -579,7 +677,7 @@ def build_maths(sc, c, p):
     for (u, v, rs) in ((0.74, 0.88, (0.3, 0.55, 0.8)), (0.48, 0.78, (0.25, 0.45))):
         q = on_ground(sc, u, v, 0.03)
         for r in rs:
-            ripples.append(ring(c, p, mat("logo_dark"), r, 0.018, loc=(q.x, q.y, 0.03), scale=(1, 0.75, 1)))
+            ripples.append(ring(c, p, role_mat("ripple", "logo_dark"), r, 0.018, loc=(q.x, q.y, 0.03), scale=(1, 0.75, 1)))
     for (u, v, r, miss) in ((0.56, 0.9, 0.36, 0.25), (0.86, 0.84, 0.3, 0.5), (0.42, 0.92, 0.26, 0.0)):
         q = on_ground(sc, u, v, 0.03)
         slab(c, p, mat("logo_lime"), M._pie(r, miss), 0.04, loc=(q.x, q.y, 0.04), rot=(0, 0, 30 * u * 10), bevel=0.004)
@@ -594,8 +692,8 @@ def build_maths(sc, c, p):
     for (u, s) in ((0.47, 1.3), (0.53, 1.0), (0.9, 1.4), (0.96, 1.1), (0.2, 1.2), (0.27, 0.9)):
         q = on_ground(sc, u, 0.47)
         tree(c, p, (q.x, q.y + 3, 0), s=s * 1.6, m=mat("logo_dark" if s > 1.1 else "hill"))
-    # the bridge, built as you go: a parabolic arch whose face is one panel per step, each carrying a maths sign
-    # (lime up to where you are, the next gold and being set in, the rest paper), posts topped with the solids
+    # the bridge, built as you go: a parabolic arch whose face is one plain panel per step (lime up to where you
+    # are, the next gold and being set in, the rest paper); plain posts with gold caps and a gold top rail
     rise = 1.9
 
     def arch(u):                                                          # a parabola: y = rise (1 - (2u - 1)^2)
@@ -608,50 +706,41 @@ def build_maths(sc, c, p):
         d = at(u + 0.002) - at(u - 0.002)
         return math.degrees(math.atan2(d.z, d.x))
 
-    def deck(u, v):                                                       # the deck, paper on a dark frame
+    def deck(u, v):                                                       # the deck, paper on a wooden frame
         return (x0 + span * u, y0 + (v - 0.5) * 1.2, 0.3 + arch(u))
     sheet(c, p, paper(), deck, nu=80, nv=2, thick=0.1)
     def frame_(u, v):
         return (x0 + span * u, y0 + (v - 0.5) * 1.2, 0.3 + arch(u) - 0.1)
-    sheet(c, p, mat("logo_dark"), frame_, nu=80, nv=2, thick=0.14)
-    # the bridge's face, toward us: one square panel per step, lime up to where you are, the next gold and lifted
-    # out of its slot, about to be set in; the rest paper
+    sheet(c, p, role_mat("beam", "logo_dark"), frame_, nu=80, nv=2, thick=0.14)
     u0, u1 = 0.04, 0.96
     du = (u1 - u0) / STATES
-    # the railing: posts at every panel edge topped with the solids (cube, pyramid, sphere), a gold top rail
     yr = -0.56
-    edges = [u0 + du * k for k in range(STATES + 1)]
-    for i, u in enumerate(edges):
-        rod(c, p, mat("logo_dark"), at(u, yr, 0.04), at(u, yr, 0.62), r=0.03, verts=6)
-        top = at(u, yr, 0.7)
-        if i % 3 == 0:
-            box(c, p, mat("logo_gold"), (0.13, 0.13, 0.13), loc=tuple(top), bevel=0.01)
-        elif i % 3 == 1:
-            cone(c, p, mat("logo_gold"), 0.1, 0.0, 0.16, loc=tuple(top + Vector((0, 0, 0.02))), rot=(0, 0, 45), verts=4)
-        else:
-            ball(c, p, mat("logo_gold"), 0.072, loc=tuple(top))
+    for u in [u0 + du * k for k in range(STATES + 1)]:
+        rod(c, p, role_mat("beam", "logo_dark"), at(u, yr, 0.04), at(u, yr, 0.62), r=0.03, verts=6)
+        ball(c, p, mat("logo_gold"), 0.06, loc=tuple(at(u, yr, 0.68)))
     pts = [at(k / 80 * (u1 - u0) + u0, yr, 0.62) for k in range(81)]
     for a_, b_ in zip(pts, pts[1:]):
         rod(c, p, mat("logo_gold"), a_, b_, r=0.04, verts=6)
     # the arch is a parabola plotted on the graph-paper pond: x and y axes with ticks, the vertex dropped to the axis
     xa = Vector((x0 + 0.5, y0 - 1.0, 0.07))
-    arrow(c, p, xa, Vector((x1 - 0.4, y0 - 1.0, 0.07)), mat("logo_dark"), r=0.035)
+    arrow(c, p, xa, Vector((x1 - 0.4, y0 - 1.0, 0.07)), role_mat("dome", "logo_dark"), r=0.035)
     mid = (x0 + x1) / 2
-    arrow(c, p, Vector((mid, y0 - 1.0, 0.07)), Vector((mid, y0 - 1.0, 0.3 + rise - 0.45)), mat("logo_dark"), r=0.035)
+    # a big protractor stands on the pond's x axis under the arch, its centre on the axes' origin, as you would
+    # set one on a graph
+    prot_c, PROT_R = Vector((mid, y0 - 0.95, 0.07)), 1.5
+    big_protractor(c, p, prot_c, PROT_R)
     for k in range(1, 12):
         x = x0 + 0.5 + (x1 - x0 - 0.9) * k / 12
-        rod(c, p, mat("logo_dark"), (x, y0 - 1.0, 0.04), (x, y0 - 1.0, 0.2), r=0.018, verts=4)
-    # maths instruments round the pond: a set square, a compass, a protractor
-    q = on_ground(sc, 0.44, 0.9)
-    protractor(c, p, (q.x, q.y, 0.04), 0.75, 8)
+        rod(c, p, role_mat("dome", "logo_dark"), (x, y0 - 1.0, 0.04), (x, y0 - 1.0, 0.2), r=0.018, verts=4)
+    # maths instruments round the pond: a set square and a compass
     q = on_ground(sc, 0.94, 0.92)
     compass(c, p, (q.x, q.y, 0.0), 1.2, -15)
     q = on_ground(sc, 0.33, 0.66)
     set_square(c, p, (q.x, q.y, 0.0), 1.3, -10)
     for x in (x0, x1):                                                    # abutments on the banks, and end lamps
-        box(c, p, mat("logo_dark"), (0.7, 1.6, 0.5), loc=(x, y0, 0.25), bevel=0.03)
+        box(c, p, role_mat("wall", "logo_dark"), (0.7, 1.6, 0.5), loc=(x, y0, 0.25), bevel=0.03)
         box(c, p, paper(), (0.8, 1.7, 0.08), loc=(x, y0, 0.54), bevel=0.01)
-        rod(c, p, mat("logo_dark"), (x, y0 - 0.6, 0.55), (x, y0 - 0.6, 2.1), r=0.06, verts=8)
+        rod(c, p, role_mat("metal", "logo_dark"), (x, y0 - 0.6, 0.55), (x, y0 - 0.6, 2.1), r=0.06, verts=8)
         lamp_pair(lambda m, x=x: cyl(c, p, m, 0.12, 0.22, loc=(x, y0 - 0.6, 2.22), verts=10), on_frame=8 if x == x1 else 14)
         cone(c, p, mat("logo_gold"), 0.2, 0.05, 0.2, loc=(x, y0 - 0.6, 2.42), verts=8)
     # a stone path from under the button to the bridge's foot; flowers, reeds and clouds
@@ -684,28 +773,26 @@ def build_maths(sc, c, p):
                 M._key(o, "scale", f, (k, 0.75 * k, 1))
 
     def progress(done, total):
-        # the face: one panel per step, each with a maths sign; lime up to where you are, the next gold and lifted out
-        # of its slot about to be set in, the rest paper
+        # the face: one plain panel per step; lime up to where you are, the next gold and lifted out of its slot
+        # about to be set in, the rest paper. The protractor under the arch keeps pace: its scale fills the same
+        # way and its needle reads how far the bridge has come
         pc = prog()
         lit = round(done / total * STATES)
+        protractor_progress(pc, p, prot_c, PROT_R, lit, STATES)
         yf = -0.66
         for k in range(STATES):
             u = u0 + du * (k + 0.5)
             ang = slope(u)
             w = span * du / math.cos(math.radians(ang)) - 0.07
             q = at(u, yf, -0.28)
-            sign = "+-x/="[k % 5]
             if k < lit:
                 box(pc, p, accent(), (w, 0.08, 0.42), loc=tuple(q), rot=(0, -ang, 0), bevel=0.012)
-                symbol(pc, p, sign, q + Vector((0, -0.06, 0)), ang, 0.22, mat("logo_dark"))
             elif k == lit:
                 lifted = q + Vector((0, -0.35, 0.62))
                 box(pc, p, mat("logo_gold"), (w, 0.08, 0.42), loc=tuple(lifted), rot=(4, -ang + 9, 0), bevel=0.012)
-                symbol(pc, p, sign, lifted + Vector((0, -0.06, 0)), ang - 9, 0.22, mat("logo_dark"))
-                box(pc, p, mat("logo_dark"), (w, 0.04, 0.42), loc=tuple(q + Vector((0, 0.02, 0))), rot=(0, -ang, 0), bevel=0.004)
+                box(pc, p, role_mat("beam", "logo_dark"), (w, 0.04, 0.42), loc=tuple(q + Vector((0, 0.02, 0))), rot=(0, -ang, 0), bevel=0.004)
             else:
                 box(pc, p, paper(), (w, 0.08, 0.42), loc=tuple(q), rot=(0, -ang, 0), bevel=0.012)
-                symbol(pc, p, sign, q + Vector((0, -0.06, 0)), ang, 0.22, mat("hill"))
 
     return {"progress": progress, "track": front_track(8, 50)}
 
@@ -735,7 +822,7 @@ def sky(c, p, y, low=None, high=None):
     o = box(c, p, m, (90, 0.1, 30), loc=(0, y, 9), bevel=0)
     o.visible_shadow = False
     if ANIM:                                                              # evening falls: day sky to dusk
-        day = M.hex_rgb("#EEF4DA") + (1,)
+        day = M.hex_rgb(pick("#EFF1F2", "#EEF4DA")) + (1,)
         for el, fin in ((ramp.color_ramp.elements[0], M.hex_rgb(low) + (1,)), (ramp.color_ramp.elements[1], M.hex_rgb(high) + (1,))):
             for f, col in ((1, day), (8, day), (50, fin)):
                 el.color = col
@@ -745,7 +832,7 @@ def sky(c, p, y, low=None, high=None):
 
 def build_science(sc, c, p):
     sky(c, p, 60)
-    box(c, p, mat("grass"), (80, 60, 0.02), loc=(0, 20, -0.02), bevel=0)
+    box(c, p, role_mat("meadow", "grass"), (80, 60, 0.02), loc=(0, 20, -0.02), bevel=0)
     hills(c, p, sc, 40, -0.8, [(-0.1, 0.2, 2.2), (0.15, 0.45, 1.5), (0.4, 0.7, 1.9)], mat("hill"))
     for (u, s) in ((0.08, 1.4), (0.14, 1.0), (0.3, 1.2), (0.52, 1.0)):
         q = on_ground(sc, u, 0.82)
@@ -756,7 +843,7 @@ def build_science(sc, c, p):
     hc = on_ground(sc, 0.8, 0.95)
     centre = Vector((hc.x, hc.y + 4.0, 0))
     PLATEAU = 0.72
-    mound = cone(c, p, mat("grass"), 7.6, 2.9, PLATEAU + 0.5, loc=(centre.x, centre.y, (PLATEAU - 0.5) / 2), verts=64)
+    mound = cone(c, p, role_mat("meadow", "grass"), 7.6, 2.9, PLATEAU + 0.5, loc=(centre.x, centre.y, (PLATEAU - 0.5) / 2), verts=64)
     mound.scale = (1, 0.62, 1)
     for poly in mound.data.polygons:
         poly.use_smooth = True
@@ -779,14 +866,14 @@ def build_science(sc, c, p):
     cyl(c, p, mat("wood"), R_w + 0.42, 0.06, loc=(dome_c.x, dome_c.y, PLATEAU + 0.0), verts=48, bevel=0.01)   # a gravel apron
     # its door, toward us, lit from inside in the lighthouse's yellow; steps down to the path; a lit window
     door = Vector((dome_c.x, dome_c.y - R_w - 0.01, PLATEAU))
-    box(c, p, mat("logo_dark"), (0.5, 0.08, 0.74), loc=(door.x, door.y, PLATEAU + 0.37 + 0.12), bevel=0.01)
+    box(c, p, role_mat("roof", "logo_dark"), (0.5, 0.08, 0.74), loc=(door.x, door.y, PLATEAU + 0.37 + 0.12), bevel=0.01)
     box(c, p, glow("#F0D338", "glow_gold"), (0.36, 0.09, 0.6), loc=(door.x, door.y - 0.01, PLATEAU + 0.33 + 0.12), bevel=0.004)
     for k in range(3):
         box(c, p, paper(), (0.8 - 0.06 * k, 0.26, 0.08), loc=(door.x, door.y - 0.3 - 0.26 * k, PLATEAU - 0.02 - 0.12 * k), bevel=0.01)
     for a in (-38, 34):
         r_ = math.radians(a - 90)
         wx, wy = dome_c.x + math.cos(r_) * (R_w + 0.01), dome_c.y + math.sin(r_) * (R_w + 0.01)
-        box(c, p, mat("logo_dark"), (0.26, 0.06, 0.26), loc=(wx, wy, PLATEAU + 0.72), rot=(0, 0, a), bevel=0.006)
+        box(c, p, role_mat("roof", "logo_dark"), (0.26, 0.06, 0.26), loc=(wx, wy, PLATEAU + 0.72), rot=(0, 0, a), bevel=0.006)
         box(c, p, glow("#F0D338", "glow_gold"), (0.18, 0.07, 0.18), loc=(wx, wy, PLATEAU + 0.72), rot=(0, 0, a), bevel=0.003)
     # trees and bushes round the plateau's edge, standing on it
     for (dx, dy, kind, sz) in ((-2.4, 0.6, "tree", 1.3), (2.3, 0.9, "tree", 1.1), (2.0, -0.6, "bush", 0.32), (-1.9, -0.7, "bush", 0.28), (1.2, 1.3, "tree", 0.9)):
@@ -810,9 +897,9 @@ def build_science(sc, c, p):
     stone_path(c, p, sc, ((0.56, 1.0), (0.62, 0.95), (0.7, 0.93), (0.76, 0.91)), r=0.2)
     for i, (u, v) in enumerate(((0.6, 0.96), (0.7, 0.9))):
         q = on_ground(sc, u, v)
-        rod(c, p, mat("logo_dark"), (q.x, q.y, 0), (q.x, q.y, 0.7), r=0.03, verts=6)
+        rod(c, p, role_mat("metal", "logo_dark"), (q.x, q.y, 0), (q.x, q.y, 0.7), r=0.03, verts=6)
         lamp_pair(lambda m, q=q: cyl(c, p, m, 0.08, 0.14, loc=(q.x, q.y, 0.78), verts=8), on_frame=30 + 8 * i)
-        cone(c, p, mat("logo_dark"), 0.12, 0.02, 0.1, loc=(q.x, q.y, 0.9), verts=8)
+        cone(c, p, role_mat("metal", "logo_dark"), 0.12, 0.02, 0.1, loc=(q.x, q.y, 0.9), verts=8)
     for (u, v, s) in ((0.22, 0.42, 2.0), (0.5, 0.58, 1.4)):
         cloud(c, p, at_depth(sc, u, v, 40), s)
     # The journey: a tour of the planets. A small sun low on the left and five planets scattered up across the evening
@@ -827,7 +914,7 @@ def build_science(sc, c, p):
     stops = path([Vector((u, v, 0)) for u, v in ARC], 6)[1:]             # five stops after the sun's end
     planet_pos = [at_depth(sc, q.x, q.y, ys) for q in stops]
     U = 0.64 * k_                                                         # a planet unit, world size at that depth
-    M.PALETTE.update({"ice": "#DDEDE6", "rock": "#BDB8A4", "rock_dark": "#9A957F", "band": "#C9A417"})
+    M.PALETTE.update({"ice": pick("#DCE6F2", "#DDEDE6"), "rock": "#BDB8A4", "rock_dark": "#9A957F", "band": "#C9A417"})
 
     DOT_COLOURS = ["rock", "logo_lime", "ice", "logo_gold", "lime"]
     def planet(pc, i, q, U=U):
@@ -837,9 +924,9 @@ def build_science(sc, c, p):
             ball(pc, p, mat("rock"), R, loc=tuple(q))
             for (dx, dz, r) in ((0.3, 0.25, 0.28), (-0.35, -0.1, 0.22), (0.05, -0.4, 0.18)):
                 cyl(pc, p, mat("rock_dark"), R * r, R * 0.1, loc=(q.x + dx * R, q.y - R * 0.93, q.z + dz * R), rot=(90, 0, 0), verts=16)
-        elif i == 1:                                                      # a green world with swirling cloud bands
+        elif i == 1:                                                      # a world with swirling cloud bands (rust red under craft, lime under logo)
             R = U * 1.0
-            ball(pc, p, mat("logo_lime"), R, loc=tuple(q))
+            ball(pc, p, role_mat("roof", "logo_lime"), R, loc=tuple(q))
             for (zz, w) in ((0.35, 0.86), (-0.15, 0.95), (-0.55, 0.76)):
                 ring(pc, p, paper(), R * w, R * 0.06, loc=(q.x, q.y, q.z + zz * R), rot=(90 - 72, 0, 0), scale=(1, 1, 0.3))
         elif i == 2:                                                      # an icy world with a polar cap
@@ -851,7 +938,7 @@ def build_science(sc, c, p):
             ball(pc, p, mat("logo_gold"), R, loc=tuple(q))
             for (zz, w, m) in ((0.45, 0.9, "band"), (0.05, 1.0, "band"), (-0.4, 0.92, "band")):
                 ring(pc, p, mat(m), R * w, R * 0.07, loc=(q.x, q.y, q.z + zz * R), rot=(0, 0, 0), scale=(1, 1, 0.25))
-            ball(pc, p, mat("logo_dark"), R * 0.16, loc=(q.x + R * 0.45, q.y - R * 0.88, q.z - R * 0.2), scale=(1.4, 0.3, 0.8))   # a storm
+            ball(pc, p, role_mat("roof", "logo_dark"), R * 0.16, loc=(q.x + R * 0.45, q.y - R * 0.88, q.z - R * 0.2), scale=(1.4, 0.3, 0.8))   # a storm
         else:                                                             # the ringed planet, with its moon: the end
             R = U * 1.3
             ball(pc, p, accent(), R, loc=tuple(q))

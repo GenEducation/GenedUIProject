@@ -1,7 +1,8 @@
 /**
  * The Study Deck loader's cast: soft-clay study objects rendered in Blender
  * (source: scripts/render-study-deck.py → public/loaders/study/*.webp).
- * Order is the cycle order; the loader starts at a random one.
+ * Kept to five active renders so authentication never preloads or cycles
+ * through the older, unused frames. The loader starts at a random one.
  */
 export interface StudyObject {
   id: string;
@@ -26,7 +27,7 @@ export const COMPLETION_OBJECT: StudyObject = obj("cap", "all set!");
 let preloaded = false;
 
 /**
- * Warms the browser cache (and decodes) every render, so the loader's first
+ * Warms the browser cache (and decodes) the active renders, so the loader's first
  * frame — which appears right after the sign-in reply — never waits on the
  * network. Safe to call repeatedly; only the first call does anything.
  */

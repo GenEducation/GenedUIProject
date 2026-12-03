@@ -16,7 +16,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams("from=practice"),
 }));
 vi.mock("@/components/auth/AuthGuard", () => ({ AuthGuard: ({ children }: { children: React.ReactNode }) => children }));
-vi.mock("@/features/student/components/StudentHomeSidebar", () => ({ StudentHomeSidebar: () => null }));
+vi.mock("@/features/student/components/nav/StudentNav", () => ({ StudentNav: () => null }));
 vi.mock("@/features/student/components/test/AssessmentSidebar", () => ({ AssessmentSidebar: () => null }));
 
 import TestPage from "@/app/student/test/page";
@@ -73,6 +73,7 @@ describe("test-taking flow (integration)", () => {
 
     // Results round-trip stored, and the UI leaves the question view.
     await waitFor(() => expect(useTestStore.getState().testResult?.submission_id).toBe("sub-1"));
-    expect(screen.queryByRole("button", { name: /Submit Assessment/i })).not.toBeInTheDocument();
+    // (the question view fades out; the submit button keeps its label, with a spinner, until it's gone)
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Submit Assessment/i })).not.toBeInTheDocument());
   });
 });

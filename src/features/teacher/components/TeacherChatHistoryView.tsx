@@ -61,7 +61,7 @@ export function TeacherChatHistoryView() {
                     </div>
                   )}
                   <div
-                    className="max-w-[85%] px-4 py-3 text-[13px] leading-relaxed sm:px-6 sm:py-5 sm:text-[15px]"
+                    className="min-w-0 max-w-[85%] break-words px-4 py-3 text-[13px] leading-relaxed sm:px-6 sm:py-5 sm:text-[15px]"
                     style={{
                       borderRadius: "1.75rem",
                       borderTopRightRadius: fromStudent ? 6 : undefined,

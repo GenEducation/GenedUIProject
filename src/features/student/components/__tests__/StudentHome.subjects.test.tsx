@@ -9,7 +9,7 @@ vi.mock("framer-motion", async () =>
   (await import("@/features/partner/components/visuals/__tests__/framerPassthrough")).framerPassthrough(),
 );
 // Chrome around the subjects shelf is covered elsewhere.
-vi.mock("@/features/student/components/StudentHomeSidebar", () => ({ StudentHomeSidebar: () => null }));
+vi.mock("@/features/student/components/nav/StudentNav", () => ({ StudentNav: () => null }));
 vi.mock("@/components/NotificationBell", () => ({ NotificationBell: () => null }));
 
 import { StudentHome } from "../StudentHome";

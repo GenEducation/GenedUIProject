@@ -18,10 +18,10 @@ beforeEach(() => {
 });
 
 function requestOtp(email = "kid@example.com") {
-  fireEvent.change(screen.getByPlaceholderText("e.g. scholar@geneducation.ai"), {
+  fireEvent.change(screen.getByLabelText("Email address"), {
     target: { value: email },
   });
-  fireEvent.click(screen.getByRole("button", { name: /send otp code/i }));
+  fireEvent.click(screen.getByRole("button", { name: /send code/i }));
 }
 
 describe("forgot-password page", () => {
@@ -30,16 +30,17 @@ describe("forgot-password page", () => {
     requestOtp("kid@example.com");
 
     await waitFor(() => expect(requestPasswordResetMock).toHaveBeenCalledWith("kid@example.com"));
-    await waitFor(() => expect(screen.getByText(/code sent to kid@example.com/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/we sent a code to/i)).toHaveTextContent("kid@example.com"));
   });
 
   it("resets the password and shows the success state", async () => {
     render(<ForgotPasswordPage />);
     requestOtp("kid@example.com");
-    await waitFor(() => screen.getByPlaceholderText("6-digit code"));
+    await waitFor(() => screen.getByLabelText("6-digit code"));
 
-    fireEvent.change(screen.getByPlaceholderText("6-digit code"), { target: { value: "654321" } });
-    const [password, confirm] = screen.getAllByPlaceholderText("••••••••");
+    fireEvent.change(screen.getByLabelText("6-digit code"), { target: { value: "654321" } });
+    const password = screen.getByLabelText("New password");
+    const confirm = screen.getByLabelText("Confirm new password");
     fireEvent.change(password, { target: { value: "Mangoes8" } });
     fireEvent.change(confirm, { target: { value: "Mangoes8" } });
     fireEvent.click(screen.getByRole("button", { name: /reset password/i }));
@@ -51,21 +52,33 @@ describe("forgot-password page", () => {
         new_password: "Mangoes8",
       }),
     );
-    await waitFor(() => expect(screen.getByText(/successfully reset/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Password reset" })).toBeInTheDocument());
   });
 
   it("blocks a password the backend would refuse (no uppercase)", async () => {
     render(<ForgotPasswordPage />);
     requestOtp("kid@example.com");
-    await waitFor(() => screen.getByPlaceholderText("6-digit code"));
+    await waitFor(() => screen.getByLabelText("6-digit code"));
 
-    fireEvent.change(screen.getByPlaceholderText("6-digit code"), { target: { value: "654321" } });
-    const [password, confirm] = screen.getAllByPlaceholderText("••••••••");
+    fireEvent.change(screen.getByLabelText("6-digit code"), { target: { value: "654321" } });
+    const password = screen.getByLabelText("New password");
+    const confirm = screen.getByLabelText("Confirm new password");
     fireEvent.change(password, { target: { value: "abcdefg1" } });
     fireEvent.change(confirm, { target: { value: "abcdefg1" } });
     fireEvent.click(screen.getByRole("button", { name: /reset password/i }));
 
     expect(screen.getByText("Password needs an uppercase letter")).toBeInTheDocument();
     expect(resetPasswordMock).not.toHaveBeenCalled();
+  });
+
+  it("says what's missing, on the field, and focuses it", async () => {
+    render(<ForgotPasswordPage />);
+    fireEvent.click(screen.getByRole("button", { name: /send code/i }));
+
+    const email = screen.getByLabelText("Email address");
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(email).toHaveAccessibleDescription("Enter the email address on your account.");
+    await waitFor(() => expect(email).toHaveFocus());
+    expect(requestPasswordResetMock).not.toHaveBeenCalled();
   });
 });

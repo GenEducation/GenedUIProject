@@ -7,9 +7,8 @@ import {
   useStudentStore,
 } from "../store/useStudentStore";
 import { StudentChatInput } from "./StudentChatInput";
-import { ChevronRight, Clock, Bot, Menu, CalendarDays, Zap } from "lucide-react";
+import { Clock, Bot, Menu, CalendarDays, Zap } from "lucide-react";
 import { RateLimitPrompt } from "@/features/billing/components/RateLimitPrompt";
-import { useTutorialStore } from "@/features/tutorial/store/useTutorialStore";
 import { ActivityHeatmap } from "./ActivityHeatmap";
 import { StreakStats } from "./StreakStats";
 import { getSubjectConfig } from "@/constants/subjectConfig";
@@ -91,8 +90,6 @@ export function StudentChatHub({ toggleSidebar }: StudentChatHubProps) {
 
   const hasAgents = availableAgents.length > 0;
 
-  const { isActive, nextStep, completeAction, getCurrentStep } = useTutorialStore();
-
   return (
     <div className="flex-1 flex flex-col h-full bg-white overflow-hidden">
       <style>{animateGradientStyle}</style>
@@ -102,15 +99,7 @@ export function StudentChatHub({ toggleSidebar }: StudentChatHubProps) {
       {/* Mobile header */}
       <header className="lg:hidden flex items-center px-6 py-4 bg-white flex-shrink-0">
         <button aria-label="Open sidebar"
-          onClick={() => {
-            toggleSidebar();
-            const currentStep = getCurrentStep();
-            if (isActive && currentStep?.requiresAction === "open_sidebar") {
-              completeAction("open_sidebar");
-              nextStep();
-            }
-          }}
-          data-tutorial="hamburger-menu"
+          onClick={toggleSidebar}
           className="w-10 h-10 rounded-xl bg-[#F7F4EA] flex items-center justify-center text-[var(--primary-ink)]/60 hover:text-[var(--tutor)] transition-all"
         >
           <Menu size={20} />
@@ -176,7 +165,7 @@ export function StudentChatHub({ toggleSidebar }: StudentChatHubProps) {
                 onClick={() => setAgentPickerOpen(true)}
                 className="text-[10px] font-bold text-[var(--primary-ink)]/40 hover:text-[var(--tutor)] uppercase tracking-widest flex items-center gap-1 transition-colors"
               >
-                All Subjects <ChevronRight size={12} />
+                All Subjects
               </button>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -232,7 +221,7 @@ export function StudentChatHub({ toggleSidebar }: StudentChatHubProps) {
               isVisible={isRateLimitHit}
               onClose={() => setRateLimitHit(false)}
             />
-            <StudentChatInput chatTitle="New Session" isHub={true} />
+            <StudentChatInput isHub={true} />
           </div>
         </div>
       )}

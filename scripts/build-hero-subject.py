@@ -29,7 +29,7 @@ def _arg(name, default=None):
 
 SRC = os.path.abspath(_arg("--src"))
 OUT = os.path.abspath(_arg("--out"))
-TOP, BOTTOM = (0xF4, 0xF8, 0xE6), (0xE3, 0xEE, 0xC4)   # the card's gradient (ContinueLearningCard's SKY)
+TOP, BOTTOM = (0xED, 0xF2, 0xF7), (0xF7, 0xEF, 0xDF)   # the card's gradient (ContinueLearningCard's SKY): morning blue to cream
 STATES, COLS = 20, 5
 QUALITY = int(_arg("--quality", "84"))
 # The transparency is kept lossless unless asked: English's layer carries its see-through beam, a soft gradient that
