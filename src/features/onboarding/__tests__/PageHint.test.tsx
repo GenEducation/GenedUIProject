@@ -29,7 +29,7 @@ class InViewObserver {
 beforeEach(() => {
   // jsdom lays nothing out: give every element a box so the hint finds its target.
   Element.prototype.getBoundingClientRect = () => ({ x: 20, y: 100, top: 100, left: 20, right: 420, bottom: 160, width: 400, height: 60, toJSON: () => ({}) });
-  useStudentStore.getState().setStudentProfile({ user_id: "s1", username: "ada", email: "", role: "STUDENT", name: "Ada", ai_name: "Pip" });
+  useStudentStore.getState().setStudentProfile({ user_id: "s1", username: "ada", email: "", role: "STUDENT", name: "Ada" });
   usePlacementStore.setState({ phase: "unavailable" });
   useOnboardingStore.setState({ users: {} });
   route.pathname = "/student";
@@ -69,7 +69,7 @@ describe("PageHint: each page explains itself once", () => {
     render(<PageHint />);
     const note = await screen.findByRole("note", {}, { timeout: 2000 });
     expect(note).toHaveAccessibleName("Want a different voice?");
-    expect(note).toHaveTextContent("Change Pip's voice here any time.");
+    expect(note).toHaveTextContent("Change Zoovi's voice here any time.");
   });
 
   it("waits while onboarding is still on", async () => {

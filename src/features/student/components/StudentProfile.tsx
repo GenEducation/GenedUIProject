@@ -1,11 +1,12 @@
 "use client";
 
+import { TUTOR_NAME } from "@/constants/tutor";
 import { useEffect, useState } from "react";
 import { Lightbulb, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useStudentStore, type StudentProfile as StudentProfileType } from "../store/useStudentStore";
 import { useOnboardingStore } from "@/features/onboarding/store/useOnboardingStore";
-import { getStudentDisplayName, titleCase } from "../utils/displayName";
+import { getStudentDisplayName } from "../utils/displayName";
 import { fetchProfile } from "@/features/auth/authService";
 import { StudentNav } from "./nav/StudentNav";
 import { PlanRow } from "./profile/PlanRow";
@@ -17,6 +18,7 @@ import { DevicePairCard } from "./profile/DevicePairCard";
 import { LearningPreferencesCard } from "./profile/LearningPreferencesCard";
 import { useGuardianStatus } from "../hooks/useGuardianStatus";
 import { pickNeedsYou, setupSteps } from "./profile/profilePriority";
+
 
 export function StudentProfile() {
   const {
@@ -64,7 +66,6 @@ export function StudentProfile() {
           age: fresh.age ?? studentProfile.age,
           grade: fresh.grade ?? studentProfile.grade,
           school_board: fresh.school_board ?? studentProfile.school_board,
-          ai_name: fresh.ai_name ?? studentProfile.ai_name,
           preferred_voice: fresh.preferred_voice ?? studentProfile.preferred_voice,
           // The server is the source of truth for the pick, including "none" (null): never keep a stale cached one.
           tutor_voice: "tutor_voice" in fresh ? fresh.tutor_voice : studentProfile.tutor_voice,
@@ -105,7 +106,7 @@ export function StudentProfile() {
             <ProfileHero
               name={getStudentDisplayName(studentProfile)}
               gradeLine={gradeLine}
-              tutorName={titleCase(studentProfile?.ai_name || "Zoovi")}
+              tutorName={TUTOR_NAME}
               avatarId={avatarId}
               onEditAvatar={() => setAvatarPickerOpen(true)}
               setup={setup}

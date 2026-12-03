@@ -10,7 +10,7 @@
  */
 const BASE = "/student/hero";
 /** Bumped on every re-render: the files keep their names, so this is what makes browsers fetch the new ones. */
-const V = "?v=ink1";
+const V = "?v=craft1";
 
 export const HERO_TIDE = {
   width: 1440,

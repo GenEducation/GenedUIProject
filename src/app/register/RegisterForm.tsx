@@ -128,7 +128,6 @@ export function RegisterForm() {
           grade: authResponse.grade,
           school_board: authResponse.school_board,
           age: authResponse.age,
-          ai_name: authResponse.ai_name,
           preferred_voice: authResponse.preferred_voice,
           plan: authResponse.plan,
           plan_expires_at: authResponse.plan_expires_at,

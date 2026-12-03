@@ -50,7 +50,14 @@ TUNE = {
     "realistic": {"grass": "#5E8C34", "water": "#2F6E68", "water_deep": "#1B4A4F", "hill": "#93AE8C", "clay": "#B5603A"},
     "painted": {"grass": "#7DB04A", "water": "#4C9E99", "hill": "#B8D2A6", "sky_low": "#EDF3D2"},
 }
-C = {**BASE, **TUNE.get(STYLE, {})}
+# --palette craft (the default, matching render-student-moments.py): the sky on the card's morning-blue-to-cream
+# gradient, a blue river, khaki and lavender-haze far hills and cocoa ink; grass, bamboo and leaves stay green.
+# --palette logo keeps the earlier greens.
+PALETTE_NAME = _arg("--palette", "craft")
+CRAFT = {"sky_top": "#EDF2F7", "sky_low": "#F7EFDF", "water": "#4F86B8", "water_deep": "#2F5E8C", "foam": "#F4F7FA",
+         "hill": "#C8CDA8", "hill2": "#DAD8E6"}
+C = {**BASE, **TUNE.get(STYLE, {}), **(CRAFT if PALETTE_NAME != "logo" else {})}
+INK_LINE = "#3A2E2A" if PALETTE_NAME != "logo" else "#17500F"
 
 
 def lin(h):
@@ -725,7 +732,7 @@ def ink(sc, parts):
     ls.collection_negation = "EXCLUSIVE"
     style = ls.linestyle or bpy.data.linestyles.new("ink")
     ls.linestyle = style
-    style.color = tuple(lin("#17500F")[:3])
+    style.color = tuple(lin(INK_LINE)[:3])
     style.thickness = 1.7 * W / 1440
     style.caps = "ROUND"
     style.chaining = "PLAIN"

@@ -27,7 +27,6 @@ beforeEach(() => {
     username: "ada",
     role: "student",
     grade: 6,
-    ai_name: "Aanya",
   } as never);
 });
 

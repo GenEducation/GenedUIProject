@@ -71,15 +71,16 @@ function SectionHeading({ icon: Icon, className = "", children }: { icon: Lucide
 // support.
 // Colour/label only — the subject cards show the subject's paper diorama
 // (subjectArt, SubjectCard), not a glyph.
-/** Each subject's mark on the dashboard, in the logo's own colours (theme/colors.ts). */
+/** Each subject's mark on the dashboard, in the subject colours (theme/colors.ts), matching its diorama. */
 const SUBJECTS_VISUAL: Record<string, { color: string; label: string }> = {
-  English:        { color: STUDENT_COLORS.logoDark, label: "English" },
-  Mathematics:    { color: STUDENT_COLORS.accentDeep, label: "Mathematics" },
-  Science:        { color: STUDENT_COLORS.logoGoldInk, label: "Science" },
-  "Social Science": { color: STUDENT_COLORS.growth, label: "Social Science" },
-  History:        { color: STUDENT_COLORS.logoDeep, label: "History" },
-  Geography:      { color: STUDENT_COLORS.tutorSoft, label: "Geography" },
-  "Social & Political Science": { color: STUDENT_COLORS.tutorLight, label: "Social & Political Science" },
+  English:        { color: STUDENT_COLORS.subjectEnglish, label: "English" },
+  Mathematics:    { color: STUDENT_COLORS.subjectMath, label: "Mathematics" },
+  Science:        { color: STUDENT_COLORS.subjectScience, label: "Science" },
+  "Social Science": { color: STUDENT_COLORS.subjectSocial, label: "Social Science" },
+  History:        { color: STUDENT_COLORS.subjectHistory, label: "History" },
+  Geography:      { color: STUDENT_COLORS.subjectGeography, label: "Geography" },
+  "Social & Political Science": { color: STUDENT_COLORS.subjectSocial, label: "Social & Political Science" },
+  Hindi:          { color: STUDENT_COLORS.subjectHindi, label: "Hindi" },
 };
 
 function subjectVisual(subject: string) {

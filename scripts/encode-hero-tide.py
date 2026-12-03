@@ -37,7 +37,7 @@ FRAMES = os.path.abspath(_arg("--frames"))
 OUT = os.path.abspath(_arg("--out", os.path.join(ROOT, "public", "student", "hero")))
 NAME = _arg("--name", "tide")
 SMALL = "--no-small" not in argv
-TOP, BOTTOM = (0xF4, 0xF8, 0xE6), (0xE3, 0xEE, 0xC4)   # the card's gradient (ContinueLearningCard's SKY)
+TOP, BOTTOM = (0xED, 0xF2, 0xF7), (0xF7, 0xEF, 0xDF)   # the card's gradient (ContinueLearningCard's SKY): morning blue to cream
 
 
 def load_raw(path):

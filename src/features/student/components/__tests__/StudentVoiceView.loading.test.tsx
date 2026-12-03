@@ -37,7 +37,7 @@ describe("StudentVoiceView while restoring history", () => {
   beforeEach(() => {
     Element.prototype.scrollTo = vi.fn();
     useStudentStore.setState({
-      studentProfile: { user_id: "u1", ai_name: "Nia" },
+      studentProfile: { user_id: "u1" },
       activeChat: VOICE_SESSION,
       recentChats: [VOICE_SESSION],
       messages: [],

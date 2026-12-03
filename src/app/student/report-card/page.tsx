@@ -52,7 +52,6 @@ function ReportCardPageInner() {
         name:             p.name,
         grade:            p.grade,
         school_board:     p.school_board,
-        ai_name:          p.ai_name,
         preferred_voice:  p.preferred_voice,
         plan:             p.plan,
         plan_expires_at:  p.plan_expires_at,

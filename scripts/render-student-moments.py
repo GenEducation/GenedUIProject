@@ -1,7 +1,7 @@
 """Builds and renders the Student portal's "moment" illustrations in Blender.
 
-Paper-and-ink: stone-sage folded planes, thin ink-green outlines (Freestyle) and a
-single lime accent per scene. Each scene is one idea, told with as little as
+Paper-and-ink: warm cream folded planes, thin cocoa ink outlines (Freestyle), each part in its own real-world colour
+(PALETTES["craft"]; green only for grass, trees and leaves) and a single lime accent per scene. Each scene is one idea, told with as little as
 possible -- no books, bags or clocks, just a shape that carries the feeling:
 
     chapter-complete     the last jigsaw piece drops and clicks into place (animated)
@@ -112,9 +112,59 @@ for _kv in filter(None, (_arg("--statcol", "") or "").split(",")):
 ANIMATE = False      # set per job: builders add their hover keyframes only for rendered hover sequences
 TINT = "--tint" in argv
 # --paper HEX: try the whole set on another paper colour (a warm cream, a pale sage...) instead of white
+INK_LINE = "#17500F"
+
+# Role materials: what a part *is* (a castle wall, a dome, a kettle), not which logo colour it borrows. Under the
+# `logo` palette each role keeps the exact colour it had before roles existed (ROLE_LOGO), so the default output is
+# unchanged; the other palettes give each role a real-world colour and keep green for grass, trees and leaves, gold
+# where a thing is gold, and lime for the one accent per scene.
+ROLE_LOGO = {
+    "wall": "paper", "roof": "paper", "moon": "paper", "boat": "paper", "water_p": "paper",
+    "book_a": "paper", "book_b": "paper", "book_c": "paper", "book_d": "paper",
+    "water": "logo_pale", "dome": "logo_dark", "cover_a": "logo_dark", "cover_b": "logo_lime",
+    "beam": "logo_dark", "deck": "logo_lime", "cube": "logo_dark", "ripple": "logo_dark", "bead": "logo_dark",
+    "kettle": "logo_dark", "pack": "logo_lime", "pocket": "logo_dark", "char": "logo_deep",
+    "mtn_a": "logo_lime", "mtn_b": "logo_deep", "mtn_c": "logo_dark", "flap": "logo_dark", "metal": "logo_dark",
+}
+PALETTES = {
+    # A. Craft paper box: warm cream, cocoa ink, terracotta and periwinkle
+    "craft": dict(
+        line="#3A2E2A", paper="#F3EDE0", smoke="#ECE6DA", stone="#D6CFC2",
+        wall="#DCD3C2", roof="#D9734E", moon="#F7EFD9", boat="#F7EFD9", water_p="#BCD6F2", water="#A9CBEF",
+        book_a="#D9734E", book_b="#6E7FD6", book_c="#8FB8E6", book_d="#F4B99A",
+        dome="#6E7FD6", cover_a="#6E7FD6", cover_b="#D9734E", beam="#8A5A34", deck="#E3B07A", cube="#6E7FD6",
+        ripple="#5E8FCC", bead="#6E7FD6", kettle="#5E8FCC", pack="#D9734E", pocket="#6E7FD6", char="#5A4436",
+        mtn_a="#B9B4CB", mtn_b="#8E8AA6", mtn_c="#A39FB8", flap="#6E7FD6", metal="#7C8794",
+        ember="#D9734E", sky="#8FB8E6"),
+    # B. Field notebook: muted, graphite ink, denim, clay and ochre
+    "notebook": dict(
+        line="#2E3440", paper="#EFEBE3", smoke="#E8E5DE", stone="#CFCBC0",
+        wall="#D2CDC1", roof="#C17A54", moon="#F3EEDF", boat="#F3EEDF", water_p="#B5C8DD", water="#9DB7D4",
+        book_a="#C17A54", book_b="#4F78A8", book_c="#D79A9A", book_d="#3E8A86",
+        dome="#4F78A8", cover_a="#4F78A8", cover_b="#C17A54", beam="#6B5440", deck="#D3A23F", cube="#4F78A8",
+        ripple="#4F78A8", bead="#4F78A8", kettle="#4F78A8", pack="#C17A54", pocket="#4F78A8", char="#4A3F38",
+        mtn_a="#A7A9B4", mtn_b="#7E8291", mtn_c="#959AA8", flap="#4F78A8", metal="#6E747E",
+        ember="#C17A54", sky="#4F78A8"),
+    # C. Sunny playroom: bright, aubergine ink, tomato, cobalt and violet
+    "playroom": dict(
+        line="#2B2340", paper="#FFF8EC", smoke="#F3EEE6", stone="#DCD4CC",
+        wall="#F1E3D3", roof="#F2643D", moon="#FFF3C4", boat="#FFF8EC", water_p="#A6D8F7", water="#7FC4F5",
+        book_a="#F2643D", book_b="#3C7DD9", book_c="#8B6FD6", book_d="#3CC4C4",
+        dome="#8B6FD6", cover_a="#3C7DD9", cover_b="#F2643D", beam="#8A5A34", deck="#FF9EC0", cube="#8B6FD6",
+        ripple="#3C7DD9", bead="#3C7DD9", kettle="#3CC4C4", pack="#F2643D", pocket="#3C7DD9", char="#4A3550",
+        mtn_a="#B9A9E8", mtn_b="#8B6FD6", mtn_c="#A491E0", flap="#3C7DD9", metal="#6F6A86",
+        ember="#F2643D", sky="#3C7DD9"),
+}
+PALETTE_NAME = _arg("--palette", "craft")   # --palette logo: the earlier all-logo-colours look
+for _role, _key in ROLE_LOGO.items():
+    PALETTE[_role] = PALETTE[_key]
+if PALETTE_NAME != "logo":
+    _pal = dict(PALETTES[PALETTE_NAME])
+    INK_LINE = _pal.pop("line")
+    PALETTE.update(_pal)
+    STAT_COL.update({"streak": "ember", "time": "sky"})     # the chain an ember, the pad of days the sky; gold stays gold
 if "--paper" in argv:
     PALETTE["paper"] = argv[argv.index("--paper") + 1]
-INK_LINE = "#17500F"
 
 
 def srgb_to_linear(c):
@@ -1861,7 +1911,7 @@ def build_english_a(c, p):
     _layer("waves", m)
     for (x, y, r) in ((-0.62, 0.4, 0.11), (0.66, 0.36, 0.09)):
         ball(c, p, paper(), r, loc=(x, y, z + r * 0.45), scale=(1.3, 1, 0.75))
-    covers = ("logo_dark", "logo_lime", "logo_gold", "logo_dark", "logo_gold", "logo_lime")
+    covers = ("cover_a", "cover_b", "logo_gold", "logo_dark", "logo_gold", "cover_b")
     sizes = [(0.92, 0.68, 0.2), (0.84, 0.62, 0.18), (0.78, 0.58, 0.21), (0.72, 0.54, 0.17), (0.66, 0.5, 0.2), (0.6, 0.46, 0.17)]
     for i, (w, d, h) in enumerate(sizes):
         _hardcover(c, p, w, d, h, (0.02 * (i % 2), 0, z), yaw=(-9 if i % 2 else 8) + i * 2, band=i % 2 == 0, ribbon=i == 2, cover=mat(covers[i]))
@@ -1875,7 +1925,7 @@ def build_english_a(c, p):
     for k in range(4):
         a = 2 * math.pi * k / 4 + 0.6
         box(c, p, paper(), (0.06, 0.03, 0.14), loc=(0.145 * math.cos(a), 0.145 * math.sin(a), z + 0.22), rot=(0, 0, math.degrees(a) + 90), bevel=0.004)
-    cone(c, p, paper(), 0.3, 0.02, 0.26, loc=(0, 0, z + 0.48), verts=16)
+    cone(c, p, mat("roof"), 0.3, 0.02, 0.26, loc=(0, 0, z + 0.48), verts=16)
     rod(c, p, paper(), (0, 0, z + 0.6), (0, 0, z + 0.76), r=0.012, verts=6)
     ball(c, p, paper(), 0.035, loc=(0, 0, z + 0.62))
     lamp = Vector((0, 0, z + 0.22))
@@ -1919,15 +1969,15 @@ def build_maths_c(c, p):
     the ripples spread (keyframed for the rendered hover; layered for the still)."""
     p["layer_order"] = "ripples,fish,beads,sky,accent"
     z = _plinth_small(c, p)
-    cyl(c, p, mat("logo_pale"), 0.78, 0.03, loc=(0, -0.05, z + 0.015), verts=48, bevel=0.004)
+    cyl(c, p, mat("water"), 0.78, 0.03, loc=(0, -0.05, z + 0.015), verts=48, bevel=0.004)
     m = _mark()
-    ripples = [ring(c, p, mat("logo_dark"), r, 0.008, loc=(0.32, -0.42, z + 0.036), scale=(1, 0.75, 1)) for r in (0.12, 0.22, 0.32)]
+    ripples = [ring(c, p, mat("ripple"), r, 0.008, loc=(0.32, -0.42, z + 0.036), scale=(1, 0.75, 1)) for r in (0.12, 0.22, 0.32)]
     _layer("ripples", m)
     _empty(c, p, "pt_maths_ripple", loc=(0.32, -0.42, z + 0.036))
     slab(c, p, mat("logo_lime"), _pie(0.13, 0.25), 0.02, loc=(-0.48, -0.4, z + 0.035), rot=(0, 0, 20), bevel=0.003)
     slab(c, p, mat("logo_lime"), _pie(0.1, 0.5), 0.02, loc=(-0.25, -0.58, z + 0.035), rot=(0, 0, -40), bevel=0.003)
     slab(c, p, mat("logo_lime"), _pie(0.08, 0.0), 0.02, loc=(0.58, -0.12, z + 0.035), bevel=0.003)
-    box(c, p, mat("logo_dark"), (0.09, 0.09, 0.09), loc=(-0.6, -0.12, z + 0.06), rot=(0, 0, 25), bevel=0.006)
+    box(c, p, mat("cube"), (0.09, 0.09, 0.09), loc=(-0.6, -0.12, z + 0.06), rot=(0, 0, 25), bevel=0.006)
     cone(c, p, mat("logo_gold"), 0.08, 0.0, 0.1, loc=(0.12, -0.62, z + 0.08), rot=(0, 0, 45), verts=4)
     m = _mark()
     fish = _empty(c, p, "fish", loc=(-0.05, -0.32, z + 0.045), rot=(0, 0, 160))
@@ -1937,11 +1987,11 @@ def build_maths_c(c, p):
     _layer("fish", m)
     def deck(u, v):
         return (-0.75 + 1.5 * u, (v - 0.5) * 0.44, z + 0.06 + 0.42 * math.sin(math.pi * u))
-    sheet(c, p, mat("logo_lime"), deck, nu=40, nv=2, thick=0.07)
+    sheet(c, p, mat("deck"), deck, nu=40, nv=2, thick=0.07)
     for k in range(9):
         u = (k + 0.5) / 9
         a = math.pi * u
-        box(c, p, mat("logo_dark"), (0.012, 0.012, 0.07), loc=(-0.75 + 1.5 * u, -0.226, z + 0.06 + 0.42 * math.sin(a) - 0.05),
+        box(c, p, mat("beam"), (0.012, 0.012, 0.07), loc=(-0.75 + 1.5 * u, -0.226, z + 0.06 + 0.42 * math.sin(a) - 0.05),
             rot=(0, -math.degrees(math.atan2(0.42 * math.pi * math.cos(a), 1.5)), 0), bevel=0)
     def rail(u, v):
         return (-0.75 + 1.5 * u, -0.2 + (v - 0.5) * 0.03, z + 0.21 + 0.42 * math.sin(math.pi * u))
@@ -1949,10 +1999,10 @@ def build_maths_c(c, p):
     for k in range(8):
         u = (k + 0.5) / 8
         x, zz = -0.75 + 1.5 * u, z + 0.1 + 0.42 * math.sin(math.pi * u)
-        rod(c, p, mat("logo_dark"), (x, -0.2, zz), (x, -0.2, zz + 0.11), r=0.013, verts=5)
+        rod(c, p, mat("beam"), (x, -0.2, zz), (x, -0.2, zz + 0.11), r=0.013, verts=5)
     for x in (-0.82, 0.82):
-        box(c, p, mat("logo_dark"), (0.18, 0.5, 0.12), loc=(x, 0, z + 0.06), bevel=0.008)
-        rod(c, p, mat("logo_dark"), (x, -0.2, z + 0.12), (x, -0.2, z + 0.5), r=0.016, verts=6)
+        box(c, p, mat("beam"), (0.18, 0.5, 0.12), loc=(x, 0, z + 0.06), bevel=0.008)
+        rod(c, p, mat("beam"), (x, -0.2, z + 0.12), (x, -0.2, z + 0.5), r=0.016, verts=6)
         cone(c, p, mat("logo_gold"), 0.055, 0.02, 0.08, loc=(x, -0.2, z + 0.55), verts=8)
     for (x, y) in ((-0.72, 0.38), (-0.66, 0.42), (0.72, 0.36)):
         rod(c, p, mat("logo_dark"), (x, y, z + 0.03), (x + 0.03, y, z + 0.3), r=0.01, verts=5)
@@ -1960,18 +2010,18 @@ def build_maths_c(c, p):
     # lighthouse and the observatory)
     top, rows = 1.5, (1.3, 1.1, 0.9)
     for x in (-0.6, 0.6):
-        rod(c, p, mat("logo_dark"), (x, 0.24, z + 0.08), (x, 0.24, z + top), r=0.035, verts=8)
+        rod(c, p, mat("beam"), (x, 0.24, z + 0.08), (x, 0.24, z + top), r=0.035, verts=8)
         ball(c, p, mat("logo_gold"), 0.06, loc=(x, 0.24, z + top + 0.04))
-        box(c, p, mat("logo_dark"), (0.14, 0.14, 0.08), loc=(x, 0.24, z + 0.04), bevel=0.006)
-    rod(c, p, mat("logo_dark"), (-0.66, 0.24, z + top - 0.03), (0.66, 0.24, z + top - 0.03), r=0.034, verts=8)
-    rod(c, p, mat("logo_dark"), (-0.6, 0.24, z + 0.76), (0.6, 0.24, z + 0.76), r=0.026, verts=8)
+        box(c, p, mat("beam"), (0.14, 0.14, 0.08), loc=(x, 0.24, z + 0.04), bevel=0.006)
+    rod(c, p, mat("beam"), (-0.66, 0.24, z + top - 0.03), (0.66, 0.24, z + top - 0.03), r=0.034, verts=8)
+    rod(c, p, mat("beam"), (-0.6, 0.24, z + 0.76), (0.6, 0.24, z + 0.76), r=0.026, verts=8)
     for zz in rows:
         rod(c, p, ink(), (-0.6, 0.24, z + zz), (0.6, 0.24, z + zz), r=0.011, verts=6)
     bead = lambda mm, x, zz: ring(c, p, mm, 0.05, 0.042, loc=(x, 0.24, zz), rot=(0, 90, 0), scale=(1, 1, 1.25))
     m = _mark()
     for k in range(4):
         bead(mat("logo_gold"), -0.5 + k * 0.11, z + rows[0])
-    bottom = [bead(mat("logo_dark"), -0.5 + k * 0.11, z + rows[1]) for k in range(6)]
+    bottom = [bead(mat("bead"), -0.5 + k * 0.11, z + rows[1]) for k in range(6)]
     for k in range(3):
         bead(paper(), -0.5 + k * 0.11, z + rows[2])
     _layer("beads", m)
@@ -2024,19 +2074,19 @@ def build_science_a(c, p):
     which turns lime and grows, and stays there (keyframed for the rendered hover; layered for the still)."""
     p["layer_order"] = "stars,moon,scope,accent"
     z = _plinth_small(c, p)
-    cyl(c, p, paper(), 0.48, 0.48, loc=(-0.1, 0.1, z + 0.24), verts=32, bevel=0.008)
-    ring(c, p, paper(), 0.485, 0.02, loc=(-0.1, 0.1, z + 0.48))
-    ball(c, p, mat("logo_dark"), 0.48, loc=(-0.1, 0.1, z + 0.48), scale=(1, 1, 0.8))
+    cyl(c, p, mat("wall"), 0.48, 0.48, loc=(-0.1, 0.1, z + 0.24), verts=32, bevel=0.008)
+    ring(c, p, mat("wall"), 0.485, 0.02, loc=(-0.1, 0.1, z + 0.48))
+    ball(c, p, mat("dome"), 0.48, loc=(-0.1, 0.1, z + 0.48), scale=(1, 1, 0.8))
     for k in range(6):
         a = math.pi * k / 6
         def seam(u, v, a=a):
             t = math.pi * u
             return (-0.1 + math.cos(t) * 0.484 * math.cos(a), 0.1 + math.cos(t) * 0.484 * math.sin(a), z + 0.48 + math.sin(t) * 0.388)
-        sheet(c, p, mat("logo_dark"), seam, nu=20, nv=1, thick=0.012)
+        sheet(c, p, mat("dome"), seam, nu=20, nv=1, thick=0.012)
     box(c, p, ink(), (0.12, 0.03, 0.36), loc=(0.02, -0.27, z + 0.72), rot=(-38, 0, 18), bevel=0)
-    box(c, p, mat("logo_dark"), (0.11, 0.02, 0.22), loc=(-0.1, -0.385, z + 0.11), bevel=0.003)
+    box(c, p, mat("roof"), (0.11, 0.02, 0.22), loc=(-0.1, -0.385, z + 0.11), bevel=0.003)
     for k in range(2):
-        box(c, p, paper(), (0.26, 0.1, 0.035), loc=(-0.1, -0.45 - k * 0.08, z + 0.035 - k * 0.018), bevel=0.004)
+        box(c, p, mat("wall"), (0.26, 0.1, 0.035), loc=(-0.1, -0.45 - k * 0.08, z + 0.035 - k * 0.018), bevel=0.004)
     box(c, p, paper(), (0.09, 0.03, 0.09), loc=(-0.47, -0.12, z + 0.3), rot=(0, 0, -62), bevel=0.004)
     planet_at = Vector((0.68, -0.15, z + 1.5))
     moon_at = Vector((-0.7, 0.25, z + 1.42))
@@ -2049,7 +2099,7 @@ def build_science_a(c, p):
     scope.rotation_mode = "QUATERNION"
     scope.rotation_quaternion = d_rest.to_track_quat("Z", "Y")
     cyl(c, scope, mat("logo_gold"), 0.075, 0.78, loc=(0, 0, 0.39), verts=20, bevel=0.005)
-    ring(c, scope, mat("logo_dark"), 0.085, 0.018, loc=(0, 0, 0.77))
+    ring(c, scope, mat("metal"), 0.085, 0.018, loc=(0, 0, 0.77))
     cyl(c, scope, paper(), 0.036, 0.12, loc=(0, 0, -0.05), verts=12)
     _layer("scope", m)
     _empty(c, p, "pt_science_scope", loc=tuple(foot))
@@ -2057,7 +2107,7 @@ def build_science_a(c, p):
     cr += [(0.065 + 0.13 * math.cos(t), 0.13 * math.sin(t)) for t in [math.radians(a) for a in range(110, -111, -10)]]
     m = _mark()
     moon = _empty(c, p, "moon", loc=tuple(moon_at))
-    moon_paper = slab(c, moon, paper(), cr, 0.035, rot=(80, 0, 200), bevel=0.003)
+    moon_paper = slab(c, moon, mat("moon"), cr, 0.035, rot=(80, 0, 200), bevel=0.003)
     _layer("moon", m)
     _empty(c, p, "pt_science_moon", loc=tuple(moon_at))
     m = _mark()
@@ -2126,17 +2176,17 @@ def build_history(c, p):
     """A paper fort gate: two crenellated towers round an arched gateway, a lime banner flying above."""
     z = _plinth(c, p)
     for s in (-1, 1):
-        box(c, p, paper(), (0.42, 0.42, 1.0), loc=(s * 0.55, 0.05, z + 0.5), bevel=0.01)
+        box(c, p, mat("wall"), (0.42, 0.42, 1.0), loc=(s * 0.55, 0.05, z + 0.5), bevel=0.01)
         for i in range(2):
             for j in range(2):
-                box(c, p, paper(), (0.12, 0.12, 0.12), loc=(s * 0.55 + (i - 0.5) * 0.28, 0.05 + (j - 0.5) * 0.28, z + 1.06), bevel=0.005)
+                box(c, p, mat("wall"), (0.12, 0.12, 0.12), loc=(s * 0.55 + (i - 0.5) * 0.28, 0.05 + (j - 0.5) * 0.28, z + 1.06), bevel=0.005)
         box(c, p, ink(), (0.05, 0.02, 0.14), loc=(s * 0.55, -0.165, z + 0.7), bevel=0)           # arrow slit
-    wall = slab(c, p, paper(), [(-0.35, 0), (0.35, 0), (0.35, 0.85), (-0.35, 0.85)], 0.3, loc=(0, 0.2, z), rot=(90, 0, 0), bevel=0.008)
+    wall = slab(c, p, mat("wall"), [(-0.35, 0), (0.35, 0), (0.35, 0.85), (-0.35, 0.85)], 0.3, loc=(0, 0.2, z), rot=(90, 0, 0), bevel=0.008)
     arch = ([(-0.2, -0.05)] + [(0.2 * math.cos(math.pi - math.pi * i / 14), 0.42 + 0.2 * math.sin(math.pi * i / 14)) for i in range(15)] + [(0.2, -0.05)])[::-1]
     hole = slab(c, p, None, arch, 0.6, loc=(0, 0.45, z), rot=(90, 0, 0), bevel=0)
     subtract(wall, hole)
     for k in range(3):
-        box(c, p, paper(), (0.14, 0.3, 0.1), loc=(-0.24 + k * 0.24, 0.05, z + 0.9), bevel=0.005)
+        box(c, p, mat("wall"), (0.14, 0.3, 0.1), loc=(-0.24 + k * 0.24, 0.05, z + 0.9), bevel=0.005)
     rod(c, p, paper(), (0.55, 0.05, z + 1.12), (0.55, 0.05, z + 1.75), r=0.02, verts=8)
     def banner(u, v):
         return (0.55 - 0.02 + 0.45 * u, 0.05 + 0.04 * math.sin(u * 7), z + 1.72 - v * 0.24 + 0.05 * math.sin(u * 4))
@@ -2153,7 +2203,7 @@ def build_geography(c, p):
     gz = z + 1.0
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.6)
     g = bpy.context.active_object
-    _finish(g, c, paper(), (0, 0, gz), (0, 0, 0), (1, 1, 1), p, 0)
+    _finish(g, c, mat("water_p"), (0, 0, gz), (0, 0, 0), (1, 1, 1), p, 0)
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.625)
     land = bpy.context.active_object
     bm = bmesh.new()
@@ -2174,19 +2224,19 @@ def build_geography(c, p):
 def build_hindi(c, p):
     """A paper boat (kaagaz ki kashti) on a puddle, its lime sail up."""
     z = _plinth(c, p)
-    cyl(c, p, paper(), 0.95, 0.02, loc=(0, 0, z + 0.01), verts=48)                              # the puddle
+    cyl(c, p, mat("water_p"), 0.95, 0.02, loc=(0, 0, z + 0.01), verts=48)                              # the puddle
     for k, (r, x) in enumerate(((0.55, -0.1), (0.75, -0.05))):
         ring(c, p, paper(), r, 0.012, loc=(x, 0, z + 0.03), scale=(1.2, 0.7, 1))                 # ripples
     hull = [(-0.62, 0.0), (0.62, 0.0), (0.42, -0.22), (-0.42, -0.22)]
     bt = _empty(c, p, "boat", loc=(0, 0, z + 0.33), rot=(0, 0, -12))
     bt.scale = (1.45, 1.45, 1.45)
     for y in (-0.18, 0.18):
-        mesh(c, bt, paper(), [(x, y, zz) for x, zz in hull], [[0, 1, 2, 3]], thick=0.02)
-    mesh(c, bt, paper(), [(-0.42, -0.18, -0.22), (0.42, -0.18, -0.22), (0.42, 0.18, -0.22), (-0.42, 0.18, -0.22)], [[0, 1, 2, 3]], thick=0.02)
+        mesh(c, bt, mat("boat"), [(x, y, zz) for x, zz in hull], [[0, 1, 2, 3]], thick=0.02)
+    mesh(c, bt, mat("boat"), [(-0.42, -0.18, -0.22), (0.42, -0.18, -0.22), (0.42, 0.18, -0.22), (-0.42, 0.18, -0.22)], [[0, 1, 2, 3]], thick=0.02)
     for x in (-1, 1):
-        mesh(c, bt, paper(), [(x * 0.62, -0.18, 0), (x * 0.62, 0.18, 0), (x * 0.42, 0.18, -0.22), (x * 0.42, -0.18, -0.22)], [[0, 1, 2, 3]], thick=0.02)
+        mesh(c, bt, mat("boat"), [(x * 0.62, -0.18, 0), (x * 0.62, 0.18, 0), (x * 0.42, 0.18, -0.22), (x * 0.42, -0.18, -0.22)], [[0, 1, 2, 3]], thick=0.02)
     mesh(c, bt, accent(), [(-0.32, 0.0, 0.0), (0.32, 0.0, 0.0), (0.0, 0.0, 0.62)], [[0, 1, 2]], thick=0.025)   # sail
-    mesh(c, bt, paper(), [(-0.32, 0.0, 0.0), (0.0, 0.0, 0.62), (0.0, -0.17, 0.0)], [[0, 1, 2]], thick=0.015)
+    mesh(c, bt, mat("boat"), [(-0.32, 0.0, 0.0), (0.0, 0.0, 0.62), (0.0, -0.17, 0.0)], [[0, 1, 2]], thick=0.015)
     for (x, y) in ((0.75, 0.45), (-0.8, -0.4)):                          # a fallen leaf and a pebble
         ball(c, p, paper(), 0.07, loc=(x, y, z + 0.04), scale=(1.3, 1, 0.6))
 
@@ -2203,11 +2253,11 @@ def build_fallback(c, p):
     x = -W / 2 + 0.07
     for k, (w, h) in enumerate(((0.1, 0.4), (0.08, 0.36), (0.12, 0.42), (0.09, 0.3), (0.1, 0.38), (0.11, 0.41))):
         lean = 14 if k == 5 else 0
-        box(c, p, paper(), (w, D * 0.8, h), loc=(x + w / 2, 0, z + 0.05 + h / 2), rot=(0, lean, 0), bevel=0.006)
+        box(c, p, mat("book_" + "abcd"[k % 4]), (w, D * 0.8, h), loc=(x + w / 2, 0, z + 0.05 + h / 2), rot=(0, lean, 0), bevel=0.006)
         x += w + 0.015
     x = -W / 2 + 0.07
     for k, (w, h) in enumerate(((0.09, 0.38), (0.12, 0.42), (0.1, 0.34))):
-        box(c, p, paper(), (w, D * 0.8, h), loc=(x + w / 2, 0, z + 0.57 + h / 2), bevel=0.006)
+        box(c, p, mat("book_" + "abcd"[k % 4]), (w, D * 0.8, h), loc=(x + w / 2, 0, z + 0.57 + h / 2), bevel=0.006)
         x += w + 0.015
     box(c, p, accent(), (0.11, D * 0.85, 0.42), loc=(x + 0.12, -0.12, z + 0.57 + 0.2), rot=(-8, 0, 22), bevel=0.006)
     _book(c, p, 0.42, 0.3, 0.07, (0.35, -0.1, z + 0.57), yaw=6)
@@ -2264,7 +2314,7 @@ def build_camp_fire(c, p):
         a = 2 * math.pi * k / 12
         r = 0.068 + 0.012 * math.sin(k * 2.3)
         ball(c, p, mat("stone"), r, loc=(math.cos(a) * 0.42, math.sin(a) * 0.42, z + r * 0.6), scale=(1.25, 1, 0.75))
-    ball(c, p, mat("logo_deep"), 0.36, loc=(0, 0, z + 0.004), scale=(1, 1, 0.05))  # scorched ground
+    ball(c, p, mat("char"), 0.36, loc=(0, 0, z + 0.004), scale=(1, 1, 0.05))  # scorched ground
     L, r_ = 0.44, 0.042
     for layer in range(3):                                               # the crib: three layers of crossed logs
         zz = z + 0.045 + layer * 0.075
@@ -2326,9 +2376,9 @@ def build_camp_fire(c, p):
     # a kettle warming on a flat stone
     ball(c, p, mat("stone"), 0.11, loc=(0.56, -0.18, z + 0.05), scale=(1.3, 1.1, 0.5))
     ket = _empty(c, p, "kettle", loc=(0.56, -0.18, z + 0.1))
-    ball(c, ket, mat("logo_dark"), 0.1, loc=(0, 0, 0.08), scale=(1, 1, 0.85))
-    cyl(c, ket, mat("logo_dark"), 0.05, 0.04, loc=(0, 0, 0.17), verts=12)
-    rod(c, ket, mat("logo_dark"), (0.08, 0, 0.08), (0.17, 0, 0.15), r=0.014, verts=6)
+    ball(c, ket, mat("kettle"), 0.1, loc=(0, 0, 0.08), scale=(1, 1, 0.85))
+    cyl(c, ket, mat("kettle"), 0.05, 0.04, loc=(0, 0, 0.17), verts=12)
+    rod(c, ket, mat("kettle"), (0.08, 0, 0.08), (0.17, 0, 0.15), r=0.014, verts=6)
     ring(c, ket, mat("log"), 0.075, 0.008, loc=(0, 0, 0.18), rot=(90, 0, 0), scale=(1, 1, 0.9))
     # a log seat, a backpack leaning on it
     rod(c, p, mat("log"), (-0.72, 0.18, z + 0.075), (-0.32, 0.62, z + 0.075), r=0.075, verts=12)
@@ -2337,8 +2387,8 @@ def build_camp_fire(c, p):
         o.rotation_mode = "QUATERNION"
         o.rotation_quaternion = d.normalized().to_track_quat("Z", "Y")
     pack = _empty(c, p, "pack", loc=(-0.62, -0.08, z), rot=(0, 0, 40))
-    box(c, pack, mat("logo_lime"), (0.2, 0.13, 0.26), loc=(0, 0, 0.13), bevel=0.03)
-    box(c, pack, mat("logo_dark"), (0.16, 0.05, 0.11), loc=(0, -0.08, 0.1), bevel=0.02)
+    box(c, pack, mat("pack"), (0.2, 0.13, 0.26), loc=(0, 0, 0.13), bevel=0.03)
+    box(c, pack, mat("pocket"), (0.16, 0.05, 0.11), loc=(0, -0.08, 0.1), bevel=0.02)
     rod(c, pack, mat("log"), (-0.11, 0.06, 0.27), (0.11, 0.06, 0.27), r=0.035, verts=8)   # rolled mat
     for (x, y, s) in ((0.6, 0.42, 1.1), (0.74, 0.18, 0.85), (-0.1, 0.78, 0.9), (0.28, 0.7, 1.2)):
         _pine(c, p, x, y, z, s=s)
@@ -2403,9 +2453,9 @@ def build_camp_summit(c, p):
     a signpost at the path's foot, boulders and pines. Hover: the flag unfurls and waves."""
     from mathutils.bvhtree import BVHTree
     z = _plinth_small(c, p, r=1.05)
-    _mountain(c, p, mat("logo_lime"), 0.46, 0.8, (0.44, 0.36, z), seed=3, snow=paper(), snow_line=0.7)
-    _mountain(c, p, mat("logo_deep"), 0.42, 0.66, (-0.52, 0.4, z), seed=8, snow=paper(), snow_line=0.72)
-    main = _mountain(c, p, mat("logo_dark"), 0.8, 1.22, (-0.02, -0.04, z), seed=5, snow=paper(), snow_line=0.66)
+    _mountain(c, p, mat("mtn_a"), 0.46, 0.8, (0.44, 0.36, z), seed=3, snow=paper(), snow_line=0.7)
+    _mountain(c, p, mat("mtn_b"), 0.42, 0.66, (-0.52, 0.4, z), seed=8, snow=paper(), snow_line=0.72)
+    main = _mountain(c, p, mat("mtn_c"), 0.8, 1.22, (-0.02, -0.04, z), seed=5, snow=paper(), snow_line=0.66)
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
     bvh = BVHTree.FromObject(main, dg)
@@ -2492,17 +2542,17 @@ def build_camp_hourglass(c, p):
     z = _plinth_small(c, p, r=1.05)
     tent = _empty(c, p, "tent", loc=(-0.52, 0.5, z), rot=(0, 0, 28))
     w, d, h = 0.24, 0.32, 0.34
-    mesh(c, tent, paper(), [(-w, -d, 0), (w, -d, 0), (0, -d, h), (-w, d, 0), (w, d, 0), (0, d, h)],
+    mesh(c, tent, mat("roof"), [(-w, -d, 0), (w, -d, 0), (0, -d, h), (-w, d, 0), (w, d, 0), (0, d, h)],
          [[0, 1, 2], [3, 5, 4], [0, 2, 5, 3], [1, 4, 5, 2]], thick=0.015)
-    mesh(c, tent, mat("logo_dark"), [(-0.1, -d - 0.006, 0), (0.1, -d - 0.006, 0), (0, -d - 0.006, 0.22)], [[0, 1, 2]], thick=0.01)
+    mesh(c, tent, mat("flap"), [(-0.1, -d - 0.006, 0), (0.1, -d - 0.006, 0), (0, -d - 0.006, 0.22)], [[0, 1, 2]], thick=0.01)
     rod(c, tent, mat("log"), (0, -d - 0.04, 0), (0, -d - 0.04, h + 0.06), r=0.01, verts=5)
     lp = Vector((0.6, 0.44, z))
     rod(c, p, mat("log"), lp, lp + Vector((0, 0, 0.6)), r=0.02, verts=6)
     rod(c, p, mat("log"), lp + Vector((0, 0, 0.58)), lp + Vector((-0.14, 0, 0.58)), r=0.012, verts=5)
     lan = _empty(c, p, "lantern", loc=tuple(lp + Vector((-0.14, 0, 0.42))))
     cyl(c, lan, mat("logo_gold"), 0.05, 0.1, verts=10)
-    cone(c, lan, mat("logo_dark"), 0.07, 0.015, 0.05, loc=(0, 0, 0.075), verts=10)
-    cyl(c, lan, mat("logo_dark"), 0.055, 0.015, loc=(0, 0, -0.055), verts=10)
+    cone(c, lan, mat("metal"), 0.07, 0.015, 0.05, loc=(0, 0, 0.075), verts=10)
+    cyl(c, lan, mat("metal"), 0.055, 0.015, loc=(0, 0, -0.055), verts=10)
     cyl(c, p, mat("log"), 0.12, 0.12, loc=(-0.68, -0.22, z + 0.06), verts=14)
     cyl(c, p, mat("wood"), 0.105, 0.01, loc=(-0.68, -0.22, z + 0.125), verts=14)
     # the hourglass

@@ -24,7 +24,6 @@ function seed(step: Step) {
     email: "",
     role: "STUDENT",
     name: named ? "Togi" : "",
-    ai_name: "Zoovi",
     grade: 7,
     school_board: "CBSE",
   });

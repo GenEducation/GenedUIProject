@@ -1,11 +1,13 @@
 "use client";
 
+import { TUTOR_NAME } from "@/constants/tutor";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useStudentStore } from "@/features/student/store/useStudentStore";
-import { getStudentDisplayName, titleCase } from "@/features/student/utils/displayName";
+import { getStudentDisplayName } from "@/features/student/utils/displayName";
 import { ONBOARDING_ART } from "../../art";
 import { OnboardingBody } from "../OnboardingLayout";
+
 
 export interface TestStats {
   subjects: number;
@@ -32,7 +34,7 @@ function formatElapsed(startedAt: number | null, completedAt: number | null): st
 export function ArrivalStep({ onDone, titleId, stats }: { onDone: () => void; titleId: string; stats?: TestStats }) {
   const profile = useStudentStore((s) => s.studentProfile);
   const first = profile ? getStudentDisplayName(profile).split(/\s+/)[0] : "";
-  const tutor = titleCase(profile?.ai_name || "Zoovi");
+  const tutor = TUTOR_NAME;
   const elapsed = stats ? formatElapsed(stats.startedAt, stats.completedAt) : null;
   const facts = stats
     ? [

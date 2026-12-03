@@ -1,5 +1,6 @@
 "use client";
 
+import { TUTOR_NAME } from "@/constants/tutor";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Mic, MicOff, PhoneOff } from "lucide-react";
 import { useStudentStore } from "@/features/student/store/useStudentStore";
@@ -7,6 +8,7 @@ import { formatKey } from "@/features/student/components/PttHotkeyConfig";
 import type { VoiceSession } from "../voice/useVoiceSession";
 import { useUiText } from "../i18n";
 import { LessonLanguageSelect } from "./LessonLanguageSelect";
+
 
 const BARS = 13;
 /** A press shorter than this is a tap (it starts talking until the next tap); longer is a hold (it sends on release). */
@@ -28,9 +30,7 @@ interface VoiceWaveformProps {
  */
 export function VoiceWaveform({ session, onEnd }: VoiceWaveformProps) {
   const t = useUiText();
-  // The name the learner gave their tutor, as they wrote it (a lower-case "nia" reads as "Nia"); "Your tutor" until they have.
-  const given = useStudentStore((s) => s.studentProfile?.ai_name)?.trim();
-  const tutorName = given ? given.charAt(0).toLocaleUpperCase() + given.slice(1) : t("tutor");
+  const tutorName = TUTOR_NAME;
   const barsRef = useRef<HTMLDivElement>(null);
   // The animation loop reads the latest level and phase without restarting.
   const live = useRef({ level: 0, phase: session.phase, muted: session.muted });

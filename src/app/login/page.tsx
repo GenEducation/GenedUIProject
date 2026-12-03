@@ -66,7 +66,6 @@ export default function LoginPage() {
         name: token.name,
         grade: token.grade,
         school_board: token.school_board,
-        ai_name: token.ai_name,
         preferred_voice: token.preferred_voice,
         plan: token.plan,
         plan_expires_at: token.plan_expires_at,

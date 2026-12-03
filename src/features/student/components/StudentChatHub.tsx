@@ -221,7 +221,7 @@ export function StudentChatHub({ toggleSidebar }: StudentChatHubProps) {
               isVisible={isRateLimitHit}
               onClose={() => setRateLimitHit(false)}
             />
-            <StudentChatInput chatTitle="New Session" isHub={true} />
+            <StudentChatInput isHub={true} />
           </div>
         </div>
       )}

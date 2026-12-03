@@ -32,17 +32,19 @@ export const STUDENT_COLORS = {
   danger: "#E8635A",
   sky: "#5DADE2",
 
-  // Subject colors — tint icons/progress/card headers only, never a
-  // primary CTA fill (see Button component).
-  subjectEnglish: "#4A90D9",
-  subjectMath: "#2D6A4F",
-  subjectScience: "#D4820A",
+  // Subject colors — each subject's mark on the dashboard (the subject card's dot, hover edge and shadow), drawn
+  // from the subject renders' "craft" palette (scripts/render-student-moments.py) so the page isn't all logo green.
+  // Tint icons/progress/card headers only, never a primary CTA fill (see Button component). All ≥3:1 on white;
+  // subjectSocial also carries white labels (interactive/types.ts), so it stays ≥4.5:1.
+  subjectEnglish: "#4F7FE0",
+  subjectMath: "#6C5CE0",
+  subjectScience: "#C97A12",
   subjectSocial: "#B0543F",
-  subjectHindi: "#7B5EA7",
+  subjectHistory: "#A8743A",
+  subjectGeography: "#1A8F9C",
+  subjectHindi: "#C2507A",
 
-  // The Zoovi logo's folded-paper colours. The dashboard marks each subject with one of these (its dot on the subject
-  // card, the card's hover edge), so the page keeps to the logo's palette. logoGoldInk is the gold deepened a step so
-  // it still reads on white.
+  // The Zoovi logo's folded-paper colours. logoGoldInk is the gold deepened a step so it still reads on white.
   logoDark: "#2A6E22",
   logoDeep: "#18540C",
   logoGold: "#E0C21E",

@@ -4,7 +4,7 @@ import { uiText, type UiKey } from "../i18n";
 
 const KEYS: UiKey[] = [
   "checkpoint", "quickCheck", "yourAnswer", "checkAnswer", "hint", "calculator", "typeInChat", "gettingReady", "correct", "notQuite",
-  "unreadable", "lookingAtIt", "moveOn", "nextStep", "roundTricky", "tryNew", "keepGoing", "tutor",
+  "unreadable", "lookingAtIt", "moveOn", "nextStep", "roundTricky", "tryNew", "keepGoing",
   "listening", "muted", "hearing", "connecting", "reconnecting", "speaking", "thinking", "voiceOff", "modePush", "tapOrHold",
   "unmuteToSpeak", "listeningRelease", "listeningTap", "end", "backToTyping", "sessionTime", "chapterTime", "stepsDone", "lessonLanguage", "revisiting", "muteMic", "unmuteMic",
 ];

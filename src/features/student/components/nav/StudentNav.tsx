@@ -1,5 +1,6 @@
 "use client";
 
+import { TUTOR_NAME } from "@/constants/tutor";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -8,9 +9,10 @@ import { ZooviLogo } from "@/components/shared/ZooviLogo";
 import { MomentArt } from "@/components/shared/MomentArt";
 import { UpgradeButton } from "@/features/billing/UpgradeButton";
 import { useStudentStore } from "../../store/useStudentStore";
-import { getStudentDisplayName, titleCase } from "../../utils/displayName";
+import { getStudentDisplayName } from "../../utils/displayName";
 import { PRO_LOCK_ART } from "../../theme/momentArt";
 import { activeNavKey, studentNavItems, type StudentNavItem } from "./navItems";
+
 
 /**
  * The student portal's navigation, by screen (chosen by CSS, so nothing jumps on load):
@@ -91,7 +93,7 @@ function StudentSidebar({ items, active }: NavProps) {
             <span className="rounded-full bg-[var(--accent)] px-2 py-px text-[15px]">Pro</span>
           </h2>
           <p className="relative m-0 mt-1.5 max-w-[150px] text-[13px] leading-snug text-[var(--text-mid)]">
-            Keep learning with {titleCase(studentProfile!.ai_name || "Zoovi")}, no daily limits.
+            Keep learning with {TUTOR_NAME}, no daily limits.
           </p>
           <UpgradeButton
             appearance="pill"

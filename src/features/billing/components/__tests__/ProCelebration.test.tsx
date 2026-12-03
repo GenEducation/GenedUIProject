@@ -6,7 +6,7 @@ import { ProCelebration } from "../ProCelebration";
 
 beforeEach(() => {
   useProCelebration.setState({ open: false, expiresAt: null });
-  useStudentStore.setState({ studentProfile: { user_id: "u-synthetic", username: "synthetic", role: "STUDENT", grade: 6, ai_name: "zoovi" } });
+  useStudentStore.setState({ studentProfile: { user_id: "u-synthetic", username: "synthetic", role: "STUDENT", grade: 6 } });
 });
 
 describe("ProCelebration", () => {

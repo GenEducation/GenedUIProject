@@ -5,13 +5,14 @@
  * - English: a voyage by lighthouse light, at dusk. The lamp of the lighthouse of books lights; the paper boat sets
  *   out from the jetty on its island and sails off into open water, a lime wake behind it, the lighthouse's yellow
  *   beam tracking it. No destination: the voyage stays open.
- * - Mathematics: building the bridge. A parabolic arch plotted on a graph-paper pond; its face is a row of panels,
- *   each with a maths sign, set in and lit lime one by one (the next one gold, lowering in) until it is built.
+ * - Mathematics: building the bridge. A parabolic arch over a graph-paper pond; its face is a row of plain panels,
+ *   set in and lit lime one by one (the next one gold, lowering in) until it is built. A big protractor stands on
+ *   the pond's x axis under the arch and keeps pace: its scale fills lime the same way and its needle sweeps 0 to 180.
  * - Science: a planet tour. Evening falls over the observatory on its hilltop (its door and windows lit, a shooting
  *   star crossing) and the stars come out; beyond a small sun, five planets sit across the sky as tiny points
  *   (nothing joins them, so the tour's path stays a surprise). The telescope (out through the dome's slit) visits
  *   each in turn, and the planet in its sight grows where it is, magnified in a lime focus ring to show its features
- *   (rocky, cloudy green, icy, a banded gold giant), ending on the ringed planet with its moon.
+ *   (rocky, a rusty red world with cloud bands, icy, a banded gold giant), ending on the ringed planet with its moon.
  *
  * Two layers:
  * - the scene: an entrance video (desktop), its last frame as the poster, a phone poster framed for the strip above
@@ -24,7 +25,7 @@
  */
 
 /** Bumped on every re-render: the files keep their names, so this is what makes browsers fetch the new ones. */
-const V = "?v=hs10";
+const V = "?v=hs12";
 
 export interface ProgressSprite {
   src: string;

@@ -1,5 +1,6 @@
 "use client";
 
+import { TUTOR_NAME } from "@/constants/tutor";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -8,10 +9,10 @@ import { Button } from "@/components/ui/Button";
 import { MomentArt } from "@/components/shared/MomentArt";
 import { useStudentStore } from "@/features/student/store/useStudentStore";
 import { STUDENT_COLORS as C } from "@/features/student/theme/colors";
-import { titleCase } from "@/features/student/utils/displayName";
 import { useOnboardingStore } from "../store/useOnboardingStore";
 import { useIsOnboarding } from "../useOnboardingStep";
 import { hintFor } from "./pageHints";
+
 
 const CARD_W = 300;
 const GAP = 12;
@@ -122,7 +123,7 @@ export function PageHint() {
   }, [target, place]);
 
   const show = eligible && !!target && !!spot && !blocked;
-  const tutor = titleCase(profile?.ai_name || "Zoovi");
+  const tutor = TUTOR_NAME;
   const fill = (text: string) => text.replace(/\{tutor\}/g, tutor);
   const close = () => { if (userId && hint) dismissHint(userId, hint.id); };
 

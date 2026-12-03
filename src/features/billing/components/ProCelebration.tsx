@@ -1,14 +1,14 @@
 "use client";
 
+import { TUTOR_NAME } from "@/constants/tutor";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { MomentArt } from "@/components/shared/MomentArt";
-import { useStudentStore } from "@/features/student/store/useStudentStore";
 import { STUDENT_COLORS as C } from "@/features/student/theme/colors";
 import { PRO_UNLOCK_ART } from "@/features/student/theme/momentArt";
-import { titleCase } from "@/features/student/utils/displayName";
 import { formatDateDisplay } from "@/utils/datetime";
 import { useProCelebration } from "../proCelebrationStore";
+
 
 /**
  * The moment a student goes Pro: the Go Pro card's padlock unlocks (the key turns, the lime shackle swings open,
@@ -17,7 +17,7 @@ import { useProCelebration } from "../proCelebrationStore";
  */
 export function ProCelebration() {
   const { open, expiresAt, close } = useProCelebration();
-  const tutor = titleCase(useStudentStore((s) => s.studentProfile?.ai_name) || "Zoovi");
+  const tutor = TUTOR_NAME;
   const until = formatDateDisplay(expiresAt, "medium");
 
   return (

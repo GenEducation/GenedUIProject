@@ -11,7 +11,6 @@ export async function saveProfile(updates: Omit<Parameters<typeof updateProfile>
     name: res.name ?? current.name,
     age: res.age ?? current.age,
     school_board: res.school_board ?? current.school_board,
-    ai_name: res.ai_name ?? current.ai_name,
     tutor_voice: res.tutor_voice ?? updates.tutor_voice ?? current.tutor_voice,
   };
   useStudentStore.getState().setStudentProfile(next);
