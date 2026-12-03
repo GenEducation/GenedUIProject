@@ -9,6 +9,7 @@ const SIMULATED_CAP = 90;
 // One object per beat: quick enough to feel snappy, long enough to register.
 const OBJECT_INTERVAL_MS = 440;
 const REDUCED_INTERVAL_MS = 700;
+/** A quick visit shows three objects; a slow one stops swapping after five and waits on its last object. */
 export const MIN_RENDER_COUNT = 3;
 export const MAX_RENDER_COUNT = 5;
 // In a hand-off, navigate once the overlay has faded in and covers the page,
@@ -24,7 +25,7 @@ const CAP_DROP = { type: "spring", stiffness: 420, damping: 13, mass: 0.8 } as c
 interface StudyDeckLoaderProps {
   isVisible: boolean;
   // With isHandoff: the work is done, navigate (onCelebrated). Without it:
-  // the destination is ready, so finish once the deck has played through.
+  // the destination is ready, so finish once the short minimum sequence has shown.
   isComplete: boolean;
   // True while a post-auth navigation is in flight; the destination calls
   // finishLoading() (isHandoff → false) once its visuals have loaded.
@@ -47,9 +48,9 @@ interface StudyDeckLoaderProps {
 
 /**
  * The student (default) full-screen loader: Blender-rendered clay study
- * objects snap onto a small stage one after another, then a graduation cap
- * drops in. A quick transition shows three objects; a slow one stops swapping
- * after five and waits on its last object until the destination is ready.
+ * objects snap onto a small stage one after another, then a graduation cap drops in. A quick transition shows three
+ * objects; a slow transition shows at most five, then holds instead of cycling through every render. It leaves once
+ * the destination says it is ready (see AuthGuard / useLoaderStore.finishLoading).
  */
 export const StudyDeckLoader: React.FC<StudyDeckLoaderProps> = ({
   isVisible,
@@ -78,8 +79,7 @@ export const StudyDeckLoader: React.FC<StudyDeckLoaderProps> = ({
     ? MIN_RENDER_COUNT
     : Math.max(1, Math.min(MAX_RENDER_COUNT, Math.ceil(minCycleMs / interval)));
   const shownRenders = shownBeats + 1;
-  // Ready to finish: the destination is ready and the short minimum sequence
-  // has registered. It never waits for the entire asset deck.
+  // Ready to finish: the destination is ready and the short minimum sequence has registered.
   const ready =
     isVisible && isComplete && !isHandoff && shownRenders >= minimumRenders;
   // Read by the beat timer, so the finale lands on a beat: the last object
@@ -116,8 +116,8 @@ export const StudyDeckLoader: React.FC<StudyDeckLoaderProps> = ({
     return () => clearTimeout(raf);
   }, [isVisible, isDone]);
 
-  // The beat: next object, or — once ready — the finale. A slow destination
-  // holds the fifth object instead of looping through more renders.
+  // The beat: next object, or — once ready — the finale. A slow destination holds the fifth object instead of
+  // continuing through the whole asset deck.
   useEffect(() => {
     if (!isVisible || isDone) return;
 

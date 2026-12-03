@@ -21,7 +21,7 @@
  *   where it ever appears. The card places the crop over the scene and steps it through to the end.
  *
  * Made by scripts/render-hero-subject.py (Blender), scripts/encode-hero-tide.py and scripts/build-hero-subject.py,
- * into public/student/hero/<subject>/. Other subjects keep the tide (heroTide.ts).
+ * into public/student/hero/<subject>/. Other subjects use the media-free Continue Learning card.
  */
 
 /** Bumped on every re-render: the files keep their names, so this is what makes browsers fetch the new ones. */
@@ -100,7 +100,7 @@ const SCENES: Readonly<Record<string, HeroScene>> = {
   ),
 };
 
-/** The subject's hero scene, or null for subjects that keep the tide. */
+/** The subject's rendered hero scene, or null when the media-free card should be used. */
 export function heroScene(subject: string | undefined): HeroScene | null {
   return (subject && SCENES[subject]) || null;
 }

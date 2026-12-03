@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * Dev-only harness for the dashboard's Continue card: the English, Mathematics and Science heroes (and the tide for
- * any other subject), with no auth or backend. `?subject=Science` shows one; `?done=7&total=19` sets the steps.
+ * Dev-only harness for the dashboard's Continue card: the English, Mathematics and Science rendered heroes and the
+ * lightweight fallback for any other subject, with no auth or backend. `?subject=Science` shows one;
+ * `?done=7&total=19` sets the steps.
  * Reload to replay the entrance. Not linked from the app.
  */
 import { Suspense } from "react";

@@ -1,18 +1,13 @@
-"""Encodes the hero tide frames (from render-hero-tide.py --frames DIR) into the files the Continue card ships.
+"""Encodes rendered subject-hero frames into the files the Continue card ships.
 
 Each RGBA frame is laid over the card's own gradient (so the video's sky is the card's background exactly), then
 written out through Blender's sequencer, with no view transform, so colours pass through untouched:
 
-    public/student/hero/tide-1440.mp4 / .webm    desktop, 1440x400
-    public/student/hero/tide-960.mp4  / .webm    phones, 960x268
-    public/student/hero/tide-1440.webp / -960.webp   the last frame, shown at once as the poster
-    public/student/hero/tide.json                the crest's position across the card per frame (for the text)
-
     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P scripts/encode-hero-tide.py -- \\
-        --frames /path/to/frames
+        --frames /path/to/frames --out public/student/hero/english --name scene --no-small
 
-The subject heroes (render-hero-subject.py --mode frames) go through it too, into their own folder under another
-name, desktop size only (phones show their own poster):
+Subject heroes from render-hero-subject.py are written into their own folder and name, desktop size only (phones
+show their own poster):
 
         --frames DIR --out public/student/hero/english --name scene --no-small
 """
@@ -32,10 +27,13 @@ def _arg(name, default=None):
     return argv[argv.index(name) + 1] if name in argv else default
 
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-FRAMES = os.path.abspath(_arg("--frames"))
-OUT = os.path.abspath(_arg("--out", os.path.join(ROOT, "public", "student", "hero")))
-NAME = _arg("--name", "tide")
+FRAMES_ARG = _arg("--frames")
+OUT_ARG = _arg("--out")
+if not FRAMES_ARG or not OUT_ARG:
+    raise SystemExit("--frames and --out are required")
+FRAMES = os.path.abspath(FRAMES_ARG)
+OUT = os.path.abspath(OUT_ARG)
+NAME = _arg("--name", "scene")
 SMALL = "--no-small" not in argv
 TOP, BOTTOM = (0xED, 0xF2, 0xF7), (0xF7, 0xEF, 0xDF)   # the card's gradient (ContinueLearningCard's SKY): morning blue to cream
 

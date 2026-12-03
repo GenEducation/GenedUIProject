@@ -3,16 +3,13 @@
  * outlines, each in one of the logo's colours with the lime as its accent. Each says what its number is about and
  * stays the same whatever the number is:
  *
- * - current streak:     a paper chain in the logo's deep green, the newest link lime (don't break the chain)
- * - chapters completed: a honeycomb in the logo's gold, the finished cells filled in lime
- * - longest streak:     a gold trophy cup, a lime ribbon round it (the student-hub cards)
- * - time spent:         a tear-off pad of days in the logo's dark green, the top sheet lifting away in lime
  * - no chapters yet:    an arched garden gate swung open, stepping stones through
  *
  * Every scene comes as two layers in the same frame: `base` (the paper) and `accent` (only its lime parts, already
  * hidden where paper sits in front). Stacked they make the whole picture, and the page can animate the accent on its
  * own. Blender renders (scripts/render-student-moments.py), 512px (stats) and 900x600 (empty state) transparent
- * WebP, in public/student/dashboard.
+ * WebP, in public/student/dashboard. The older rendered stat cards were removed; the dashboard now uses the camp
+ * cards below and the compact chat hub uses icon-only stats.
  */
 const BASE = "/student/dashboard";
 /** Bumped on every re-render: the files keep their names, so this is what makes browsers fetch the new ones. */
@@ -28,10 +25,6 @@ const layered = (name: string): LayeredArt => ({
   accent: `${BASE}/${name}-accent.webp${V}`,
 });
 
-export const STREAK_ART = layered("streak");
-export const CHAPTERS_ART = layered("chapters");
-export const LONGEST_ART = layered("longest");
-export const TIME_ART = layered("time");
 export const EMPTY_RECENT_ART = layered("empty-recent");
 
 /**

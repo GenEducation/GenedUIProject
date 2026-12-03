@@ -13,7 +13,8 @@ export { LOADER_RESUME_KEY };
  *  3. an inline script in the root layout sees the flag and paints a plain
  *     canvas cover before anything else, so the home page never flashes;
  *  4. GlobalLoader picks the flag up (resumeLoaderAfterReload), starts the
- *     deck once, and finishes once the home page's visuals have loaded.
+ *     deck once, and finishes once the home page's visuals have loaded and the
+ *     deck has shown its short minimum sequence.
  */
 // One short task boundary gives the browser time to paint the cover before the
 // hard navigation. The animated deck deliberately starts only after reload.

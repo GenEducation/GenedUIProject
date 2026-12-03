@@ -14,7 +14,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// Short minimum for tests; production uses three renders.
+// Short minimum for tests that focus on handoff rather than sequence length.
 const CYCLE = 300;
 
 describe("StudyDeckLoader handoff", () => {
@@ -37,7 +37,7 @@ describe("StudyDeckLoader handoff", () => {
     expect(screen.getByRole("status")).toHaveTextContent(/^Loading$/);
   });
 
-  it("finishes once the destination is ready and the minimum renders have played", async () => {
+  it("finishes once the destination is ready and the short sequence has shown", async () => {
     const onFinished = vi.fn();
     const { rerender } = render(
       <StudyDeckLoader isVisible isComplete isHandoff minCycleMs={CYCLE} onCelebrated={() => {}} onFinished={onFinished} />,
@@ -50,13 +50,22 @@ describe("StudyDeckLoader handoff", () => {
     await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(1), { timeout: 3000 });
   });
 
-  it("honors a custom minimum when the destination is ready at once", async () => {
+  it("finishes after a short sequence when the destination is ready at once", async () => {
     const onFinished = vi.fn();
     render(<StudyDeckLoader isVisible isComplete minCycleMs={1500} onFinished={onFinished} />);
 
     await new Promise((r) => setTimeout(r, 1000));
     expect(screen.getByRole("status")).toHaveTextContent(/^Loading$/);
     await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(1), { timeout: 5000 });
+  });
+
+  it("stops swapping after five renders while a slow destination is still loading", () => {
+    vi.useFakeTimers();
+    render(<StudyDeckLoader isVisible isComplete={false} onFinished={() => {}} />);
+
+    act(() => vi.advanceTimersByTime(10_000));
+
+    expect(screen.getByTestId("study-deck-loader")).toHaveAttribute("data-shown-renders", String(MAX_RENDER_COUNT));
   });
 });
 

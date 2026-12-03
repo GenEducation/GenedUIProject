@@ -133,7 +133,7 @@ export function StudentChatHub({ toggleSidebar }: StudentChatHubProps) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2, delay: 0.05 }}
           >
-            <StreakStats data={studentStats} variant="card" />
+            <StreakStats data={studentStats} variant="strip" />
           </motion.section>
 
           {/* 3. Activity Heatmap */}

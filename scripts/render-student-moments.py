@@ -42,10 +42,6 @@ possible -- no books, bags or clocks, just a shape that carries the feeling:
 
 and the dashboard (public/student/dashboard):
 
-    streak               a paper chain, the newest link lime
-    chapters             a paper honeycomb, finished cells filled in lime
-    longest              a trophy cup folded from paper, a lime ribbon round it
-    time                 a tear-off pad of days, the top sheet lifting away
     empty-recent         an arched garden gate swung open, stepping stones through
 
 The pop-ups (school-sent .. no-subjects) are rendered the same way, as layers, so each can play one small move as
@@ -104,11 +100,6 @@ PALETTE = {
     "flame_core": "#FBEB8F",  # a flame's hot pale-yellow heart (the fire stays warm: no lime in it)
     "grass": "#A9C95A",       # the island tops: a soft grass green between the logo's leaf green and the paper   # the leaf green, washed pale: water and large quiet surfaces
 }
-# The progress stats: each in one logo colour, with the lime constant. --statcol streak=logo_gold,chapters=...
-STAT_COL = {"streak": "logo_deep", "chapters": "logo_gold", "longest": "logo_gold", "time": "logo_dark"}
-for _kv in filter(None, (_arg("--statcol", "") or "").split(",")):
-    _k, _v = _kv.split("=")
-    STAT_COL[_k] = _v
 ANIMATE = False      # set per job: builders add their hover keyframes only for rendered hover sequences
 TINT = "--tint" in argv
 # --paper HEX: try the whole set on another paper colour (a warm cream, a pale sage...) instead of white
@@ -700,18 +691,6 @@ def build_error(c, p):
     box(c, p, paper(), (2.6, 1.9, 0.02), loc=(0.2, -0.2, -0.01), bevel=0.004)
 
 
-# ---------------------------------------------------------------- dashboard
-def build_stat_streak(c, p):
-    """A paper chain, the newest link lime: don't break the chain."""
-    n = 5
-    for i in range(n):
-        x = i * 0.6
-        z = 0.5 + 0.35 * math.sin(i / (n - 1) * math.pi * 0.9)
-        # two colours, as in all four stats: the chain in the logo's gold, the newest link lime
-        m = accent() if i == n - 1 else mat(STAT_COL["streak"])
-        ring(c, p, m, 0.33, 0.12, loc=(x, 0, z), rot=(90 if i % 2 else 25, -20 + i * 10, 0), scale=(1.4, 1, 1))
-
-
 def ring(c, p, m, R, r, loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):
     bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=r, major_segments=64, minor_segments=16)
     o = bpy.context.active_object
@@ -738,52 +717,6 @@ MOMENTS = {
 
 def _ground(c, p, w, d, x=0.0, y=0.0):
     box(c, p, paper(), (w, d, 0.03), loc=(x, y, 0.015), bevel=0.005)
-
-
-def build_stat_chapters(c, p):
-    """Paper honeycomb, the cells filling up as chapters finish."""
-    r = 0.3
-    cells = [(0, 0), (1, 0), (-1, 0), (0.5, 0.87), (-0.5, 0.87), (0.5, -0.87), (-0.5, -0.87), (1.5, 0.87), (1.5, -0.87)]
-    filled = {0, 1, 3, 5}
-    for i, (u, v) in enumerate(cells):
-        x, y = u * r * 1.78, v * r * 1.78
-        h = 0.32 if i in filled else 0.18
-        # two colours: finished cells lime, the rest the logo's dark green
-        m = accent() if i in filled else mat(STAT_COL["chapters"])
-        o = cyl(c, p, m, r, h, loc=(x, y, h / 2), verts=6, bevel=0.012)
-        o.rotation_euler = (0, 0, math.radians(30))
-
-
-def build_stat_longest(c, p):
-    """A trophy cup folded from paper, a lime ribbon tied round it: your best run."""
-    bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.25, radius2=0.62, depth=0.75, end_fill_type="NOTHING")
-    cup = bpy.context.active_object
-    _finish(cup, c, mat(STAT_COL["longest"]), (0, 0, 1.12), (0, 0, 22.5), (1, 1, 1), p, 0)
-    cup.modifiers.new("solid", "SOLIDIFY").thickness = 0.03
-    for side in (-1, 1):
-        ring(c, p, mat(STAT_COL["longest"]), 0.2, 0.04, loc=(side * 0.6, 0, 1.18), rot=(90, 0, 0), scale=(0.8, 1, 1.2))
-    cyl(c, p, mat(STAT_COL["longest"]), 0.08, 0.4, loc=(0, 0, 0.55), verts=8)
-    cyl(c, p, mat(STAT_COL["longest"]), 0.45, 0.14, loc=(0, 0, 0.3), verts=8, bevel=0.01)
-    cyl(c, p, mat(STAT_COL["longest"]), 0.55, 0.1, loc=(0, 0, 0.08), verts=8, bevel=0.01)
-    ring(c, p, accent(), 0.43, 0.05, loc=(0, 0, 1.0), scale=(1, 1, 0.6))
-    for side in (-1, 1):
-        _tris(c, p, accent(), [((0.05 * side, -0.42, 0.98), (0.22 * side, -0.47, 0.62), (0.08 * side, -0.46, 0.66))], thick=0.02)
-
-
-def build_stat_time(c, p):
-    """A tear-off pad of paper days, the top sheet lifting away in lime."""
-    box(c, p, mat(STAT_COL["time"]), (1.1, 0.9, 0.32), loc=(0, 0, 0.16), bevel=0.012)
-    for z in (0.08, 0.16, 0.24):
-        box(c, p, mat(STAT_COL["time"]), (1.112, 0.912, 0.006), loc=(0, 0, z), bevel=0)
-    box(c, p, mat(STAT_COL["time"]), (1.12, 0.25, 0.08), loc=(0, 0.33, 0.36), bevel=0.01)     # the binding
-    for x in (-0.3, 0.0, 0.3):
-        ring(c, p, mat(STAT_COL["time"]), 0.07, 0.015, loc=(x, 0.33, 0.42), rot=(0, 90, 0))
-    def page(u, v):
-        x = (v - 0.5) * 1.06
-        y = 0.2 - u * 0.86
-        z = 0.33 + 0.45 * (u ** 2) * 0.9
-        return (x, y + 0.08 * u ** 2, z)
-    sheet(c, p, accent(), page, nu=30, nv=4, thick=0.01)
 
 
 def build_empty_recent(c, p):
@@ -2637,13 +2570,8 @@ SUBJECTS = {
 }
 
 
-# The dashboard's renders: slot -> (builder, size, elevation, margin, line weight).
-# The stats show at 104-150px, so their lines are drawn heavier.
+# The dashboard's empty state: slot -> (builder, size, elevation, margin, line weight).
 DASHBOARD = {
-    "streak": (build_stat_streak, (512, 512), 22, 0.08, 1.45),
-    "chapters": (build_stat_chapters, (512, 512), 40, 0.08, 1.45),
-    "longest": (build_stat_longest, (512, 512), 16, 0.08, 1.45),
-    "time": (build_stat_time, (512, 512), 34, 0.08, 1.45),
     "empty-recent": (build_empty_recent, (900, 600), 22, 0.07, 1.0),
 }
 # Rendered as a frame sequence: slot -> (builder, frame size, elevation, margin, line weight, frames). Written as

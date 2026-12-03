@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen } from "lucide-react";
 
 import { STUDENT_COLORS } from "../theme/colors";
-import { HERO_TIDE, type TideTrack } from "../theme/heroTide";
 import { heroScene, type HeroScene } from "../theme/heroScenes";
 
 /* ═══ TOKENS ═══ — sourced from STUDENT_COLORS (see theme/colors.ts) */
@@ -18,8 +17,6 @@ const C = {
 
 /** The card's own gradient; the rendered scene is composited onto exactly this, so poster, video and card agree. */
 const SKY = "linear-gradient(180deg, #EDF2F7 0%, #F7EFDF 100%)";
-/** A wash of the card's colour behind the text, so it reads over the scene. */
-const WASH = "linear-gradient(90deg, rgba(246,244,238,0.96) 0%, rgba(246,244,238,0.88) 46%, rgba(246,244,238,0) 100%)";
 /** The subject scenes' wash: as strong behind the text, gone sooner, so the start of the progress path shows. */
 const WASH_SCENE = "linear-gradient(90deg, rgba(246,244,238,0.95) 0%, rgba(246,244,238,0.86) 40%, rgba(246,244,238,0) 66%)";
 /** The title: a deeper forest green than body text, with a soft paper halo so it lifts off the scene. */
@@ -113,7 +110,7 @@ interface ContinueLearningCardProps {
   steps?: { done: number; total: number };
   /** A chapter finished once and open again (reviewing sections, or started over): a lime "Revisiting" tag. */
   revisiting?: boolean;
-  /** The chapter's subject: English, Mathematics and Science get their own scene (heroScenes.ts), others the tide. */
+  /** The chapter's subject: English, Mathematics and Science get their own rendered scene. */
   subject?: string;
   onStart: () => void;
   style?: React.CSSProperties;
@@ -127,7 +124,7 @@ interface ContinueLearningCardProps {
  */
 type Phase = "loading" | "waiting" | "playing" | "static";
 
-/** What the card plays: a subject's scene (heroScenes.ts) or the tide (heroTide.ts), in one shape. */
+/** What one of the three rendered subject heroes plays. */
 interface HeroMedia {
   width: number;
   height: number;
@@ -137,26 +134,19 @@ interface HeroMedia {
   video: { lg: { webm: string; mp4: string }; sm: { webm: string; mp4: string } | null };
   track: string;
   focusX: number;
-  /** The phone strip's frame and focus (a scene has its own phone framing; the tide reuses its desktop frame). */
+  /** The phone strip's frame and focus. */
   phone: { width: number; height: number; focusX: number };
   waitForVideo: number;
 }
 
-function heroMedia(scene: HeroScene | null): HeroMedia {
-  if (scene) {
-    return { width: scene.width, height: scene.height, poster: scene.poster, start: { lg: scene.start, sm: null }, video: { lg: scene.video, sm: null }, track: scene.track, focusX: scene.focusX, phone: scene.phone, waitForVideo: scene.waitForVideo };
-  }
-  return {
-    width: HERO_TIDE.width,
-    height: HERO_TIDE.height,
-    poster: HERO_TIDE.poster,
-    start: HERO_TIDE.start,
-    video: HERO_TIDE.video,
-    track: HERO_TIDE.track,
-    focusX: HERO_TIDE.focusX,
-    phone: { width: HERO_TIDE.width, height: HERO_TIDE.height, focusX: HERO_TIDE.focusX },
-    waitForVideo: HERO_TIDE.waitForVideo,
-  };
+function heroMedia(scene: HeroScene): HeroMedia {
+  return { width: scene.width, height: scene.height, poster: scene.poster, start: { lg: scene.start, sm: null }, video: { lg: scene.video, sm: null }, track: scene.track, focusX: scene.focusX, phone: scene.phone, waitForVideo: scene.waitForVideo };
+}
+
+interface RevealTrack {
+  fps: number;
+  frames: number;
+  crest: number[];
 }
 
 /** Where a frame-space crop lands in a box the frame covers (object-fit: cover at focusX, centred vertically). */
@@ -169,28 +159,29 @@ function placeCrop(box: { width: number; height: number }, frame: [number, numbe
 const PARTS = 4; // eyebrow, title, step count, button (the step count sits beside the button)
 
 /**
- * Dashboard hero for the chapter the student is part-way through. The whole card is one rendered scene. English,
- * Mathematics and Science have their own (heroScenes.ts): the subject card's diorama made grand, with a journey in
- * it (the boat's voyage to the lighthouse, the bridge built panel by panel, the constellation drawn star by star)
- * that plays through to its end as the scene comes in, and ripples the button when it gets there. Other subjects get a noria
- * on a river (heroTide.ts): a tide rolls in, turns the wheel and fills the bucket. Either way, on the first load of
- * the page the eyebrow, title, progress and button surface as the scene's front (the beam, the light, the crest)
- * passes them.
+ * Dashboard hero for the chapter the student is part-way through. English, Mathematics and Science use their
+ * rendered subject scenes; every other subject gets the lightweight card below without downloading 3D media.
  *
  * Delivery: the still of the last frame shows at once (the card is never blank); the video loads in the
- * background and plays only if it's ready within HERO_TIDE.waitForVideo, otherwise the text simply shows over
+ * background and plays only if it's ready within the scene's wait window, otherwise the text simply shows over
  * the still. Reduced motion and Save-Data skip the video entirely.
  */
-export function ContinueLearningCard({
+export function ContinueLearningCard(props: ContinueLearningCardProps) {
+  const scene = heroScene(props.subject);
+  return scene
+    ? <RenderedContinueLearningCard {...props} scene={scene} />
+    : <LightweightContinueLearningCard {...props} />;
+}
+
+function RenderedContinueLearningCard({
   session,
   chapterNumber,
   steps,
   revisiting = false,
-  subject,
   onStart,
   style,
-}: ContinueLearningCardProps) {
-  const scene = useMemo(() => heroScene(subject), [subject]);
+  scene,
+}: ContinueLearningCardProps & { scene: HeroScene }) {
   const media = useMemo(() => heroMedia(scene), [scene]);
   const percent = Math.max(0, Math.min(100, session.mastery));
   const eyebrow = [session.vis.label, chapterNumber ? `Chapter ${chapterNumber}` : null].filter(Boolean).join(" · ");
@@ -214,13 +205,13 @@ export function ContinueLearningCard({
   const videoRef = useRef<HTMLVideoElement>(null);
   const ringRef = useRef<HTMLSpanElement>(null);
   const partRefs = useRef<(HTMLElement | null)[]>([]);
-  const trackRef = useRef<TideTrack | null>(null);
+  const trackRef = useRef<RevealTrack | null>(null);
 
   // The journey drawn into a subject's scene: it always plays through to its end (the boat reaches the lighthouse,
   // the bridge is built, the constellation drawn), walking from the start on the first load and shown finished
   // otherwise. The student's own progress is the bar's job, not the picture's. Also where the layer sits over the
   // scene (measured from the scene box).
-  const target = scene ? scene.progress.states - 1 : 0;
+  const target = scene.progress.states - 1;
   const [pstate, setPstate] = useState(() => (first ? 0 : target));
   const [box, setBox] = useState<{ width: number; height: number; phone: boolean } | null>(null);
   const walkRaf = useRef(0);
@@ -241,7 +232,7 @@ export function ContinueLearningCard({
 
   // Walk by the clock: when there's no video to follow (phones, or the video came too late).
   const walkByClock = useCallback((delay: number) => {
-    if (!scene || walked.current) return;
+    if (walked.current) return;
     walked.current = true;
     const t0 = performance.now() + delay * 1000;
     const tick = () => {
@@ -251,13 +242,13 @@ export function ContinueLearningCard({
       else if (target > 0) ripple();
     };
     walkRaf.current = requestAnimationFrame(tick);
-  }, [scene, stateAt, target, ripple]);
+  }, [stateAt, target, ripple]);
   useEffect(() => () => cancelAnimationFrame(walkRaf.current), []);
 
   // The scene box: the layer's place over it, and which framing shows (the phone strip or the whole card).
   useEffect(() => {
     const el = sceneRef.current;
-    if (!scene || !el || typeof ResizeObserver === "undefined") return;
+    if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(([entry]) => {
       const r = entry.contentRect;
       setBox({ width: r.width, height: r.height, phone: window.matchMedia("(max-width: 639px)").matches });
@@ -296,7 +287,7 @@ export function ContinueLearningCard({
       }
       fetch(media.track)
         .then((r) => (r.ok ? r.json() : null))
-        .then((t: TideTrack | null) => { trackRef.current = t; })
+        .then((t: RevealTrack | null) => { trackRef.current = t; })
         .catch(() => {});
       const ready = preloaded ?? downloaded.get(src);
       if (ready) {
@@ -336,7 +327,7 @@ export function ContinueLearningCard({
     const offX = (rect.width - dispW) * media.focusX;
     const stacked = rect.width < 640;
     let raf = 0, rang = false;
-    if (scene) walked.current = true; // the progress follows the video from here
+    walked.current = true; // the progress follows the video from here
     const done = Array(PARTS).fill(false) as boolean[];
     const tick = () => {
       const t = v.currentTime;
@@ -353,19 +344,14 @@ export function ContinueLearningCard({
         if (reveal) { done[i] = true; changed = true; }
       }
       if (changed) setShown([...done]);
-      if (scene) {
-        // the progress walks up to the student's step; the button ripples when it gets there
-        const st = stateAt(t - scene.progressAt);
-        setPstate(st);
-        if (!rang && t >= scene.progressAt && st >= target) { rang = true; if (target > 0) ripple(); }
-      } else if (!rang && t >= HERO_TIDE.bucketFullAt) {
-        rang = true;
-        ripple();
-      }
+      // The rendered journey walks to its final state; the progress strip carries the student's actual percentage.
+      const st = stateAt(t - scene.progressAt);
+      setPstate(st);
+      if (!rang && t >= scene.progressAt && st >= target) { rang = true; if (target > 0) ripple(); }
       if (!v.ended) raf = requestAnimationFrame(tick);
       else {
         setShown(Array(PARTS).fill(true));
-        if (scene) setPstate(target);
+        setPstate(target);
       }
     };
     raf = requestAnimationFrame(tick);
@@ -380,10 +366,9 @@ export function ContinueLearningCard({
   const barFull = phase === "static" || textEarly || shown[3];
   const phone = box?.phone ?? false;
   const objectPosition = `${(phone ? media.phone.focusX : media.focusX) * 100}% 50%`;
-  const sprite = scene ? (phone ? scene.progress.sm : scene.progress.lg) : null;
-  const layer = scene && sprite && box ? placeCrop(box, sprite.frame, sprite.crop, phone ? media.phone.focusX : media.focusX) : null;
+  const sprite = phone ? scene.progress.sm : scene.progress.lg;
+  const layer = box ? placeCrop(box, sprite.frame, sprite.crop, phone ? media.phone.focusX : media.focusX) : null;
   const spritePos = (st: number) => {
-    if (!scene) return "0 0";
     const { cols, rows } = scene.progress;
     return `${cols > 1 ? ((st % cols) / (cols - 1)) * 100 : 0}% ${rows > 1 ? (Math.floor(st / cols) / (rows - 1)) * 100 : 0}%`;
   };
@@ -427,9 +412,9 @@ export function ContinueLearningCard({
               style={{ objectPosition, opacity: phase === "playing" ? 1 : 0 }}
             />
           )}
-          <div className="hidden sm:block absolute inset-y-0 left-0 w-[60%]" style={{ background: scene ? WASH_SCENE : WASH }} />
+          <div className="hidden sm:block absolute inset-y-0 left-0 w-[60%]" style={{ background: WASH_SCENE }} />
           {/* The lesson's progress, drawn into the scene: one frame of the sprite per state, over the scene */}
-          {scene && sprite && layer && (
+          {layer && (
             <div
               data-testid="hero-progress"
               data-state={pstate}
@@ -512,7 +497,7 @@ export function ContinueLearningCard({
               e.currentTarget.style.boxShadow = "0 10px 22px rgba(34,102,31,0.30), inset 0 1px 0 rgba(255,255,255,0.18)";
             }}
           >
-            {/* the ripple when the bucket fills */}
+            {/* the ripple when the rendered subject journey reaches its final state */}
             <span ref={ringRef} aria-hidden className="pointer-events-none absolute inset-0 rounded-full" />
             <span
               aria-hidden
@@ -549,6 +534,102 @@ export function ContinueLearningCard({
               transition: "width 0.9s cubic-bezier(0.22,1,0.36,1) .15s",
             }}
           />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A media-free Continue Learning hero for subjects without a dedicated scene. It keeps the same information and
+ * action as the rendered heroes, but its decoration is CSS and an inline icon, so it adds no image or video request.
+ */
+function LightweightContinueLearningCard({
+  session,
+  chapterNumber,
+  steps,
+  revisiting = false,
+  onStart,
+  style,
+}: ContinueLearningCardProps) {
+  const percent = Math.max(0, Math.min(100, session.mastery));
+  const eyebrow = [session.vis.label, chapterNumber ? `Chapter ${chapterNumber}` : null].filter(Boolean).join(" · ");
+
+  return (
+    <div className="relative mb-8 mt-2" style={style} data-testid="hero-lightweight">
+      <div
+        className="relative flex min-h-[280px] overflow-hidden rounded-[26px]"
+        style={{
+          background: "linear-gradient(135deg, #F4F8E6 0%, #E8F0D2 55%, #DCE8B8 100%)",
+          border: "1px solid rgba(29,99,21,0.10)",
+        }}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute rounded-full"
+          style={{ width: 330, height: 330, right: -80, top: -110, background: "rgba(166,207,8,0.16)" }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute hidden place-items-center rounded-full sm:grid"
+          style={{ width: 170, height: 170, right: "clamp(24px, 8vw, 120px)", top: "50%", transform: "translateY(-50%)", color: "rgba(29,99,21,0.34)", background: "rgba(255,255,255,0.42)", border: "1px solid rgba(29,99,21,0.10)" }}
+        >
+          <BookOpen size={76} strokeWidth={1.35} />
+        </div>
+
+        <div className="relative z-[1] flex max-w-[760px] flex-col justify-end" style={{ padding: "clamp(24px, 3.2vw, 44px)", paddingRight: "clamp(24px, 25vw, 350px)" }}>
+          <div
+            className="flex flex-wrap items-center gap-2 font-bold uppercase"
+            style={{ color: C.textMid, letterSpacing: "0.12em", fontSize: "clamp(11px, 0.95vw, 12px)" }}
+          >
+            <span>{eyebrow}</span>
+            {revisiting && (
+              <span className="rounded-full normal-case" style={{ background: "#A6CF08", color: TITLE_INK, letterSpacing: "0.02em", padding: "2px 10px" }}>
+                Revisiting
+              </span>
+            )}
+          </div>
+
+          <h2
+            className="m-0 mt-2 font-extrabold"
+            style={{ color: TITLE_INK, fontFamily: "var(--font-display)", fontSize: "clamp(30px, 4.4vw, 58px)", lineHeight: 1.02, textWrap: "balance" }}
+          >
+            {session.title}
+          </h2>
+
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+            {/* eslint-disable-next-line no-restricted-syntax -- this hero CTA has a bespoke icon-pill treatment */}
+            <button
+              type="button"
+              onClick={onStart}
+              className="group/cta relative inline-flex cursor-pointer items-center rounded-full border-none font-bold outline-none focus-visible:ring-4 focus-visible:ring-[rgba(166,207,8,0.55)] transition-transform hover:-translate-y-0.5"
+              style={{ background: "linear-gradient(180deg, #2E8228 0%, #22661F 100%)", color: "#FFFFFF", gap: 12, padding: "6px clamp(20px, 2.2vw, 26px) 6px 6px", fontSize: "clamp(14px, 1.35vw, 16px)", fontFamily: "var(--font-body)", boxShadow: "0 10px 22px rgba(34,102,31,0.26)" }}
+            >
+              <span
+                aria-hidden
+                className="grid place-items-center rounded-full transition-transform duration-300 group-hover/cta:scale-110 group-hover/cta:-rotate-6"
+                style={{ width: "clamp(34px, 3vw, 40px)", height: "clamp(34px, 3vw, 40px)", background: "#A6CF08", color: "#1D6315", boxShadow: "inset 0 -2px 0 rgba(29,99,21,0.18)" }}
+              >
+                <BookOpen size={18} strokeWidth={2.4} />
+              </span>
+              <span>Continue Learning</span>
+            </button>
+            <span className="font-bold" style={{ color: C.textMid, fontSize: "clamp(12px, 1.05vw, 14px)" }}>
+              {steps && steps.total > 0 ? `${steps.done} of ${steps.total} steps · ${percent}%` : `${percent}% done`}
+            </span>
+          </div>
+        </div>
+
+        <div
+          className="absolute inset-x-0 bottom-0 z-[1]"
+          style={{ height: 7, background: "rgba(228,233,214,0.92)" }}
+          role="progressbar"
+          aria-valuenow={percent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={`${session.title} progress`}
+        >
+          <div className="h-full" style={{ width: `${percent}%`, background: FILL, borderRadius: "0 4px 4px 0" }} />
         </div>
       </div>
     </div>
