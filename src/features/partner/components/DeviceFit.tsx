@@ -33,7 +33,7 @@ const REFUSAL: Record<string, string> = {
   too_many_entries: "too many pairs (at most 4)",
   too_many_blanks: "too many blanks (at most 2)",
   entry_too_long: "a choice or entry is too long",
-  stem_too_long: "the question is over 500 characters",
+  stem_too_long: "the question text is too long for the device",
   not_ascii: "uses characters the device cannot show",
   not_renderable: "the device cannot draw it",
   figure_not_allowed: "needs a picture the device cannot show",

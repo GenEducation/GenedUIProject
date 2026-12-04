@@ -4,6 +4,7 @@ import type {
   AuthoringResponse,
   BankPackage,
   BankQuestionContent,
+  ShortenSuggestion,
   RejectionReason,
   ChapterCorrection,
   DeviceReview,
@@ -322,6 +323,23 @@ export const sourcesService = {
         method: "POST",
         body: JSON.stringify({ question }),
       })
+    ).json(),
+
+  /** A suggested shorter version of a question the device refuses only for its length. Nothing is stored: the partner saves
+   * it with `editQuestion`. 422 when the question is not refused for length; 503 when no suggestion can be made now. */
+  suggestShorter: async (
+    id: string,
+    questionId: string,
+    version: number,
+  ): Promise<ShortenSuggestion> =>
+    (
+      await authFetch(
+        `${sourcePath(id)}/bank/questions/${questionId}/shorten`,
+        {
+          method: "POST",
+          body: JSON.stringify({ version }),
+        },
+      )
     ).json(),
 
   /** Ask for more questions for one part of the chapter, with optional short hints (a context or style). */

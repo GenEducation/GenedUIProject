@@ -1152,6 +1152,7 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
       <DeviceReviewModal
         subject={deviceFor}
         onClose={() => setDeviceFor(null)}
+        onOpenVisuals={setVisualsFor}
       />
 
       {/* Visual review popup */}

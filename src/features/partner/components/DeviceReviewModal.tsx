@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -15,6 +15,8 @@ import { Modal } from "@/components/ui/Modal";
 import { asError } from "@/utils/errors";
 import { sourcesService } from "../services/sourcesService";
 import { refusalText } from "./DeviceFit";
+import { DevicePicturesPanel } from "./DevicePicturesPanel";
+import { DeviceQuestionsPanel } from "./DeviceQuestionsPanel";
 import type { Subject } from "../store/usePartnerStore";
 import type {
   DevicePictureTally,
@@ -24,15 +26,25 @@ import type {
 
 /**
  * The device review of one chapter (backend `GET /v1/sources/{id}/device-review`): how many of its questions and pictures the
- * touch device can show, why the rest cannot, and step by step whether learners can finish there. Read only: the backend decides
- * every number; this file only words it.
+ * touch device can show, why the rest cannot, and step by step whether learners can finish there; then the questions and
+ * pictures to fix, with the bank's and the visual review's own actions (`DeviceQuestionsPanel`, `DevicePicturesPanel`). The
+ * backend decides every number; this file only words it.
  */
 
 interface DeviceReviewModalProps {
   /** The chapter to review; null keeps the popup closed. */
   subject: Subject | null;
   onClose: () => void;
+  /** Opens the chapter's visual review (re-crops and redraws). */
+  onOpenVisuals?: (subject: Subject) => void;
 }
+
+type Tab = "overview" | "questions" | "pictures";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "overview", label: "Overview" },
+  { id: "questions", label: "Questions to fix" },
+  { id: "pictures", label: "Pictures" },
+];
 
 const card = "rounded-2xl border border-[#1D6315]/10 bg-white p-4";
 const label =
@@ -52,6 +64,7 @@ function percent(part: number, whole: number): string {
 export function DeviceReviewModal({
   subject,
   onClose,
+  onOpenVisuals,
 }: DeviceReviewModalProps) {
   return (
     <Modal
@@ -59,17 +72,39 @@ export function DeviceReviewModal({
       onClose={onClose}
       size="full"
       title={subject ? `Device review for ${subject.title}` : "Device review"}
-      panelStyle={{ maxWidth: "min(920px, 100%)", background: "#F7F4EA" }}
+      panelStyle={{ maxWidth: "min(1080px, 100%)", background: "#F7F4EA" }}
     >
       {/* Keyed so each chapter starts from an empty, loading state. */}
-      {subject && <ReviewBody key={subject.source_id} subject={subject} />}
+      {subject && (
+        <ReviewBody
+          key={subject.source_id}
+          subject={subject}
+          onOpenVisuals={
+            onOpenVisuals
+              ? () => {
+                  onClose();
+                  onOpenVisuals(subject);
+                }
+              : undefined
+          }
+        />
+      )}
     </Modal>
   );
 }
 
-function ReviewBody({ subject }: { subject: Subject }) {
+function ReviewBody({
+  subject,
+  onOpenVisuals,
+}: {
+  subject: Subject;
+  onOpenVisuals?: () => void;
+}) {
   const [reviews, setReviews] = useState<DeviceReview[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("overview");
+  const [round, setRound] = useState(0);
+  const reload = useCallback(() => setRound((n) => n + 1), []);
 
   useEffect(() => {
     let gone = false;
@@ -86,7 +121,7 @@ function ReviewBody({ subject }: { subject: Subject }) {
     return () => {
       gone = true;
     };
-  }, [subject.source_id]);
+  }, [subject.source_id, round]);
 
   if (error)
     return (
@@ -105,11 +140,66 @@ function ReviewBody({ subject }: { subject: Subject }) {
     return (
       <p className="p-6 text-sm text-[#1D6315]/60">No device to review for.</p>
     );
+  const first = reviews[0];
+  const count = (t: Tab) =>
+    t === "questions"
+      ? first.questions.total - first.questions.compatible
+      : t === "pictures"
+        ? first.pictures.total - first.pictures.ready
+        : null;
   return (
-    <div className="space-y-6 p-4 sm:p-6">
-      {reviews.map((r) => (
-        <ProfileReview key={r.profile} review={r} />
-      ))}
+    <div className="space-y-5 p-4 sm:p-6">
+      <div
+        role="tablist"
+        aria-label="Device review"
+        className="flex w-full flex-wrap gap-1 rounded-2xl border border-[#1D6315]/5 bg-white p-1 sm:w-auto sm:self-start"
+      >
+        {TABS.map((t) => {
+          const active = t.id === tab;
+          const n = count(t.id);
+          return (
+            // eslint-disable-next-line no-restricted-syntax -- a tab, styled like the visual review's tabs, not a Button
+            <button
+              key={t.id}
+              id={`device-tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-controls="device-tabpanel"
+              onClick={() => setTab(t.id)}
+              className={`whitespace-nowrap rounded-xl px-3.5 py-1.5 text-[11px] font-black uppercase tracking-widest transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#287624] ${
+                active
+                  ? "bg-[#287624] text-white"
+                  : "text-[#1D6315]/65 hover:bg-[#287624]/5 hover:text-[#1D6315]"
+              }`}
+            >
+              {t.label}
+              {n ? ` · ${n}` : ""}
+            </button>
+          );
+        })}
+      </div>
+      <div
+        id="device-tabpanel"
+        role="tabpanel"
+        aria-labelledby={`device-tab-${tab}`}
+      >
+        {tab === "overview" &&
+          reviews.map((r) => <ProfileReview key={r.profile} review={r} />)}
+        {tab === "questions" && (
+          <DeviceQuestionsPanel
+            sourceId={subject.source_id}
+            onChanged={reload}
+          />
+        )}
+        {tab === "pictures" && (
+          <DevicePicturesPanel
+            pictures={first.pictures}
+            onChanged={reload}
+            onOpenVisuals={onOpenVisuals}
+          />
+        )}
+      </div>
     </div>
   );
 }
