@@ -949,3 +949,44 @@ export interface PartnerBook {
   chapters: number;
   last_used_at: string;
 }
+
+/** How a set of questions fares on a device (backend `device_review.QuestionTally`). */
+export interface DeviceQuestionTally {
+  total: number;
+  compatible: number;
+  accepted: number;
+  accepted_compatible: number;
+  /** Compatible only because the card writes a symbol in plain characters. */
+  rewritten: number;
+  /** Refused only for their length: the device shortener can still fix them. */
+  length_only: number;
+  /** Refusal code → how many questions the device refuses for it. */
+  refusals: Record<string, number>;
+}
+
+export interface DeviceStepReview {
+  section_key: string;
+  title: string;
+  /** From the accepted questions; null before the chapter has a blueprint. */
+  ready: boolean | null;
+  questions: DeviceQuestionTally;
+}
+
+export interface DevicePictureTally {
+  total: number;
+  ready: number;
+  refused: number;
+  waiting: number;
+  not_marked: number;
+  problems: Record<string, number>;
+}
+
+/** `GET /v1/sources/{id}/device-review`: one per device profile. Read only. */
+export interface DeviceReview {
+  profile: string;
+  display_table: string;
+  ready: boolean | null;
+  questions: DeviceQuestionTally;
+  steps: DeviceStepReview[];
+  pictures: DevicePictureTally;
+}

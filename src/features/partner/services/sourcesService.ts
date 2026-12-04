@@ -6,6 +6,7 @@ import type {
   BankQuestionContent,
   RejectionReason,
   ChapterCorrection,
+  DeviceReview,
   ExcludedPagesDecision,
   LearningOutcome,
   PartnerBook,
@@ -183,6 +184,12 @@ export const sourcesService = {
   report: async (id: string): Promise<string> => {
     const response = await authFetch(`${sourcePath(id)}/report`);
     return response.text();
+  },
+
+  /** How much of the chapter's questions and pictures each device can show. Read only; empty counts before any bank exists. */
+  deviceReview: async (id: string): Promise<DeviceReview[]> => {
+    const response = await authFetch(`${sourcePath(id)}/device-review`);
+    return response.json();
   },
 
   /** The chapter's newest release and its proposals. 404 until a ready run has been staged for review. */
