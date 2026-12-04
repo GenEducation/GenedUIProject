@@ -62,20 +62,27 @@ def sprite(folder, out_path, prefix="p", count=STATES, cols=COLS):
     x0, y0 = max(0, box[0] - PAD), max(0, box[1] - PAD)
     x1, y1 = min(w, box[2] + PAD), min(h, box[3] + PAD)
     cw, ch = x1 - x0, y1 - y0
+    cols = max(1, min(cols, 4096 // cw))   # never past 4096 px a side (phones' GPUs; scripts/check-render-budget.mjs)
     rows = -(-count // cols)
     grid = Image.new("RGBA", (cw * cols, ch * rows), (0, 0, 0, 0))
     for i, f in enumerate(frames):
         grid.paste(f.crop((x0, y0, x1, y1)), ((i % cols) * cw, (i // cols) * ch))
     grid.save(out_path, "WEBP", quality=QUALITY, alpha_quality=ALPHA, method=6)
     print(f"[build] {out_path}  {os.path.getsize(out_path) / 1e3:.0f} KB  crop {x0},{y0} {cw}x{ch} of {w}x{h}")
-    return {"frame": [w, h], "crop": [x0, y0, cw, ch]}
+    return {"frame": [w, h], "crop": [x0, y0, cw, ch], "cols": cols}
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    meta = {"states": STATES, "cols": COLS, "rows": -(-STATES // COLS)}
-    meta["lg"] = sprite(os.path.join(SRC, "progress"), os.path.join(OUT, "progress.webp"))
-    meta["sm"] = sprite(os.path.join(SRC, "progress-phone"), os.path.join(OUT, "progress-phone.webp"))
+    lg_args = (os.path.join(SRC, "progress"), os.path.join(OUT, "progress.webp"))
+    sm_args = (os.path.join(SRC, "progress-phone"), os.path.join(OUT, "progress-phone.webp"))
+    lg = sprite(*lg_args)
+    sm = sprite(*sm_args, cols=lg["cols"])
+    if sm["cols"] < lg["cols"]:   # both sizes share one layout: the narrower fit wins
+        lg = sprite(*lg_args, cols=sm["cols"])
+    cols = lg.pop("cols")
+    sm.pop("cols")
+    meta = {"states": STATES, "cols": cols, "rows": -(-STATES // cols), "lg": lg, "sm": sm}
     moon = os.path.join(SRC, "moon")
     if os.path.isdir(moon):
         n = len([f for f in os.listdir(moon) if f.startswith("m") and f.endswith(".png")])

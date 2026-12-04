@@ -76,8 +76,9 @@ function scene(key: HeroScene["key"], folder: string, meta: Meta, progressAt: nu
       states: meta.states,
       cols: meta.cols,
       rows: meta.rows,
-      lg: { src: `${base}/progress.webp${V}`, ...meta.lg },
-      sm: { src: `${base}/progress-phone.webp${V}`, ...meta.sm },
+      // The layout is in the URL too: a grid re-laid (scripts/repack-sprite.py, ≤ 4096 px a side) must not meet a cached old one.
+      lg: { src: `${base}/progress.webp${V}&cols=${meta.cols}`, ...meta.lg },
+      sm: { src: `${base}/progress-phone.webp${V}&cols=${meta.cols}`, ...meta.sm },
     },
     progressAt,
     waitForVideo: 1200,
@@ -87,7 +88,7 @@ function scene(key: HeroScene["key"], folder: string, meta: Meta, progressAt: nu
 // progress.json from scripts/build-hero-subject.py, per subject
 const SCENES: Readonly<Record<string, HeroScene>> = {
   English: scene("english", "english", { states: 20, cols: 5, rows: 4, lg: { frame: [1440, 400], crop: [589, 68, 572, 332] }, sm: { frame: [960, 480], crop: [75, 102, 594, 347] } }, 1.5),
-  Mathematics: scene("mathematics", "maths", { states: 20, cols: 5, rows: 4, lg: { frame: [1440, 400], crop: [540, 50, 882, 253] }, sm: { frame: [960, 480], crop: [23, 84, 919, 263] } }, 1.3),
+  Mathematics: scene("mathematics", "maths", { states: 20, cols: 4, rows: 5, lg: { frame: [1440, 400], crop: [540, 50, 882, 253] }, sm: { frame: [960, 480], crop: [23, 84, 919, 263] } }, 1.3),
   Science: scene(
     "science",
     "science",

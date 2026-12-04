@@ -2845,6 +2845,9 @@ def render_split(sc, coll, folder, slot):
 KEEP_START = {"pro-unlock"}
 
 
+MAX_SPRITE_PX = 4096
+
+
 def render_sprite(sc, folder, slot, frames, cols=None, still="last"):
     """Render frames 1..n into one WebP the page steps through: side by side, or in a grid of `cols` columns (long
     sequences, which would pass WebP's 16k-pixel width), plus one frame on its own as the still (`still`: the last
@@ -2864,6 +2867,11 @@ def render_sprite(sc, folder, slot, frames, cols=None, still="last"):
         os.remove(path)
     sc.render.image_settings.file_format = fmt
     sc.render.image_settings.color_depth = "8"
+    if not cols and w * frames > MAX_SPRITE_PX:
+        # phones' GPUs cap one image at 4096 px a side: a grid as few rows as fit (scripts/check-render-budget.mjs)
+        rows_n = -(-frames // (MAX_SPRITE_PX // w))
+        cols = -(-frames // rows_n)
+        print(f"[moments] {slot}-sprite: {frames} frames in a grid, cols {cols} (set it in momentArt.ts)")
     if cols:
         blank = np.zeros_like(strip[0])
         rows = [strip[i:i + cols] + [blank] * (cols - len(strip[i:i + cols])) for i in range(0, frames, cols)]

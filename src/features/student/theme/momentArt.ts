@@ -37,7 +37,7 @@
  */
 const BASE = "/student/moments";
 /** Bumped on every re-render: the files keep their names, so this is what makes browsers fetch the new ones. */
-const V = "?v=sage2";
+const V = "?v=sage3";
 
 export interface MomentArtSrc {
   src: string;
@@ -45,8 +45,9 @@ export interface MomentArtSrc {
   height: number;
   /** Layered art: the parts drawn over `src` (bottom to top), each with its own one-off move. */
   layers?: MomentLayer[];
-  /** Rendered motion: the frames side by side in one image, stepped through once. `src` is the last frame. */
-  sprite?: { src: string; frames: number; fps: number };
+  /** Rendered motion: the frames in one image, a grid `cols` wide (≤ 4096 px a side, scripts/repack-sprite.py),
+   *  stepped through once. `src` is the last frame. */
+  sprite?: { src: string; frames: number; cols: number; fps: number };
 }
 
 export interface MomentLayer {
@@ -63,17 +64,17 @@ const art = (name: string, width: number, height: number): MomentArtSrc => ({
   height,
 });
 
-/** A rendered move: `<name>-sprite.webp` holds its frames side by side, `<name>.webp` is the last frame. */
-const animated = (name: string, size: number | [number, number], frames: number, fps = 24): MomentArtSrc => ({
+/** A rendered move: `<name>-sprite.webp` holds its frames in a grid `cols` wide, `<name>.webp` is the last frame. */
+const animated = (name: string, size: number | [number, number], frames: number, cols: number, fps = 24): MomentArtSrc => ({
   ...art(name, ...(typeof size === "number" ? ([size, size] as const) : size)),
-  sprite: { src: `${BASE}/${name}-sprite.webp${V}`, frames, fps },
+  sprite: { src: `${BASE}/${name}-sprite.webp${V}`, frames, cols, fps },
 });
 
-export const CHAPTER_COMPLETE_ART = animated("chapter-complete", 320, 22);
+export const CHAPTER_COMPLETE_ART = animated("chapter-complete", 320, 22, 11);
 /** Streak up: a paper chain, its newest lime link swings in and snaps on. */
-export const STREAK_UP_ART = animated("streak-up", 360, 18);
+export const STREAK_UP_ART = animated("streak-up", 360, 18, 9);
 /** New longest streak: the paper trophy, its lime ribbon drops on and ties tight, and it hops. */
-export const STREAK_RECORD_ART = animated("streak-record", 360, 24);
+export const STREAK_RECORD_ART = animated("streak-record", 360, 24, 8);
 export const REVISIT_ART = art("revisit", 900, 600);
 export const PLACEMENT_INTRO_ART = art("placement-intro", 640, 640);
 export const PLACEMENT_COMPLETE_ART = art("placement-complete", 640, 640);
@@ -93,11 +94,11 @@ const layered = (name: string, width: number, height: number, layers: [string, s
 });
 
 // Origins are the pivots the render script marks (pt_* empties), as % of the frame.
-export const SCHOOL_SENT_ART = animated("school-sent", 360, 26);
-export const GUARDIAN_LINKED_ART = animated("guardian-linked", [420, 336], 22);
-export const LINK_FAILED_ART = animated("link-failed", [420, 336], 22);
-export const DEVICE_PAIRED_ART = animated("device-paired", 360, 22);
-export const DEVICE_EMPTY_ART = animated("device-empty", 360, 20);
+export const SCHOOL_SENT_ART = animated("school-sent", 360, 26, 9);
+export const GUARDIAN_LINKED_ART = animated("guardian-linked", [420, 336], 22, 8);
+export const LINK_FAILED_ART = animated("link-failed", [420, 336], 22, 8);
+export const DEVICE_PAIRED_ART = animated("device-paired", 360, 22, 11);
+export const DEVICE_EMPTY_ART = animated("device-empty", 360, 20, 10);
 export const PROFILE_START_ART = layered("profile-start", 512, 512, [["tag", "68.5% 34.1%"]]);
 export const INVITE_PARENT_ART = layered("invite-parent", 512, 512, [["card"], ["pocket"]]);
 export const TIMES_UP_ART = layered("times-up", 512, 512, [["accent", "48% 40.7%"]]);
@@ -106,21 +107,21 @@ export const NO_SUBJECTS_ART = layered("no-subjects", 512, 512, [["accent", "47.
 
 // Onboarding (first visit): three small moves for its stops.
 /** A paper camp gate swings open, its lime sign swaying. */
-export const ONBOARD_GATE_ART = animated("onboard-gate", 360, 22);
+export const ONBOARD_GATE_ART = animated("onboard-gate", 360, 22, 11);
 /** A little paper loudspeaker; lime sound rings pop out and spread. */
-export const ONBOARD_VOICE_ART = animated("onboard-voice", 360, 20);
+export const ONBOARD_VOICE_ART = animated("onboard-voice", 360, 20, 10);
 /** Go Pro: an old Indian brass padlock (a taala) in paper, its lime shackle locked (PRO_UNLOCK_ART's first frame,
  *  cropped to the lock). */
 export const PRO_LOCK_ART = art("pro-unlock-start", 247, 247);
 /** You're Pro: the paisley cover swings aside, the key slides in and turns, the lime shackle pops up and swings
  *  open, three lime sparkles burst out. */
-export const PRO_UNLOCK_ART = animated("pro-unlock", 360, 30);
+export const PRO_UNLOCK_ART = animated("pro-unlock", 360, 30, 10);
 /** Profile, learning preferences: a paper headset drops onto its stand, its lime mic swings into place. */
-export const PROFILE_PREFS_ART = animated("profile-prefs", 360, 20);
+export const PROFILE_PREFS_ART = animated("profile-prefs", 360, 20, 10);
 /** A lime flag drops onto a small paper summit, plants and settles. */
-export const ONBOARD_SUMMIT_ART = animated("onboard-summit", 360, 22);
+export const ONBOARD_SUMMIT_ART = animated("onboard-summit", 360, 22, 11);
 /** Meet your tutor: a paper speech bubble with ink hello lines; a lime hand pops up behind it and waves twice. */
-export const ONBOARD_GREET_ART = animated("onboard-greet", 360, 22);
+export const ONBOARD_GREET_ART = animated("onboard-greet", 360, 22, 11);
 
 export const RESULT_ART = {
   above: art("result-above", 512, 512),

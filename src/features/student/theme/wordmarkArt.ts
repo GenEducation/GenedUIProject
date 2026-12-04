@@ -14,7 +14,7 @@
  */
 
 /** Bumped on every re-render: the files keep their names, so this is what makes browsers fetch the new ones. */
-const V = "?v=wm3";
+const V = "?v=wm4";
 const BASE = "/student/wordmarks";
 
 /** The sprites are drawn at this many device pixels per CSS pixel of the header (sharp on 1.5x screens). */
@@ -46,11 +46,11 @@ const art = (key: string, m: Meta): WordmarkArt => ({
   hover: { src: `${BASE}/${key}-hover.webp${V}`, ...m.hover },
 });
 
-// sizes printed by scripts/build-subject-wordmark.py
+// sizes printed by scripts/build-subject-wordmark.py; grids re-laid ≤ 4096 px a side by scripts/repack-sprite.py
 const ART: Readonly<Record<string, WordmarkArt>> = {
-  Science: art("science", { width: 769, height: 300, enter: { frames: 16, cols: 6, rows: 3 }, hover: { frames: 12, cols: 6, rows: 2 } }),
-  English: art("english", { width: 800, height: 300, enter: { frames: 16, cols: 6, rows: 3 }, hover: { frames: 12, cols: 6, rows: 2 } }),
-  Mathematics: art("maths", { width: 1147, height: 300, enter: { frames: 20, cols: 6, rows: 4 }, hover: { frames: 12, cols: 6, rows: 2 } }),
+  Science: art("science", { width: 769, height: 300, enter: { frames: 16, cols: 4, rows: 4 }, hover: { frames: 12, cols: 4, rows: 3 } }),
+  English: art("english", { width: 800, height: 300, enter: { frames: 16, cols: 4, rows: 4 }, hover: { frames: 12, cols: 4, rows: 3 } }),
+  Mathematics: art("maths", { width: 1147, height: 300, enter: { frames: 20, cols: 3, rows: 7 }, hover: { frames: 12, cols: 3, rows: 4 } }),
 };
 
 /** The subject's word-mark, or null for subjects that get a plain title. */

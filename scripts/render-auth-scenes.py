@@ -315,7 +315,16 @@ def render_scene(sc, folder, slot, span):
         strip.append(_tint_shadows(px))
         os.remove(path)
     if not STILL:
-        M._save_raw(np.concatenate(strip, axis=1), w * len(strip), h, os.path.join(folder, f"{slot}-sprite.webp"), quality=82)
+        # a grid, not a strip: phones' GPUs cap one image at 4096 px a side (cols in authArt.ts; check-render-budget.mjs)
+        n = len(strip)
+        rows_n = -(-n // (4096 // w))
+        cols = -(-n // rows_n)
+        blank = np.zeros_like(strip[0])
+        rows = [strip[i:i + cols] + [blank] * (cols - len(strip[i:i + cols])) for i in range(0, n, cols)]
+        # Blender's pixels run bottom-up, so the first row of frames goes last
+        sheet = np.concatenate([np.concatenate(r, axis=1) for r in rows][::-1], axis=0)
+        M._save_raw(sheet, w * cols, h * len(rows), os.path.join(folder, f"{slot}-sprite.webp"), quality=82)
+        print(f"[auth] {slot}-sprite: {n} frames, cols {cols}")
         # the first frame on its own: the page shows it at once (it is small) while the strip loads, then plays on
         M._save_raw(strip[0], w, h, os.path.join(folder, f"{slot}-start.webp"))
     M._save_raw(strip[-1], w, h, os.path.join(folder, f"{slot}.webp"))

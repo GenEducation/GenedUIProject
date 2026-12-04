@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { MomentArtSrc } from "@/features/student/theme/momentArt";
+import { spriteKeyframes, spritePosition, spriteSize } from "./spriteGrid";
 
 /** A beat before the move, so the pop-up's own entrance lands first. */
 const DELAY_MS = 150;
 
 /**
- * Rendered motion: steps once through a strip of frames (background-position, stepped), then holds the last one.
+ * Rendered motion: steps once through a grid of frames (background-position, stepped), then holds the last one.
  *
  * Driven from here with the Web Animations API rather than a stylesheet rule, so it plays wherever the component
  * renders, and its resting state is the last frame: if the animation can't run, or under reduced motion, you see the
@@ -40,14 +41,13 @@ export function MomentSprite({ art }: { art: MomentArtSrc }) {
     const el = ref.current;
     if (state !== "ready" || !el || typeof el.animate !== "function") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const anim = el.animate([{ backgroundPosition: "0% 0" }, { backgroundPosition: "100% 0" }], {
+    const anim = el.animate(spriteKeyframes(sprite), {
       duration: (sprite.frames / sprite.fps) * 1000,
       delay: DELAY_MS,
-      easing: `steps(${sprite.frames}, jump-none)`,
       fill: "backwards",
     });
     return () => anim.cancel();
-  }, [state, sprite.frames, sprite.fps]);
+  }, [state, sprite]);
 
   if (state === "failed") {
     // eslint-disable-next-line @next/next/no-img-element
@@ -59,8 +59,8 @@ export function MomentSprite({ art }: { art: MomentArtSrc }) {
       className="h-full w-full"
       style={{
         backgroundImage: state === "ready" ? `url(${sprite.src})` : undefined,
-        backgroundSize: `${sprite.frames * 100}% 100%`,
-        backgroundPosition: "100% 0",
+        backgroundSize: spriteSize(sprite),
+        backgroundPosition: spritePosition(sprite, sprite.frames - 1),
         backgroundRepeat: "no-repeat",
       }}
     />

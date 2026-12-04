@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { AuthScene } from "../authArt";
+import { spriteKeyframes, spritePosition, spriteSize } from "@/components/shared/spriteGrid";
 
 /** A beat before the move, so the page has settled first. */
 const DELAY_MS = 150;
@@ -43,10 +44,9 @@ export function SceneArt({ art }: { art: AuthScene }) {
     const el = ref.current;
     if (state !== "playing" || !el) return;
     const { frames, fps } = art.sprite;
-    const anim = el.animate([{ backgroundPosition: "0% 0" }, { backgroundPosition: "100% 0" }], {
+    const anim = el.animate(spriteKeyframes(art.sprite), {
       duration: (frames / fps) * 1000,
       delay: DELAY_MS,
-      easing: `steps(${frames}, jump-none)`,
       fill: "both",
     });
     return () => anim.cancel();
@@ -64,8 +64,8 @@ export function SceneArt({ art }: { art: AuthScene }) {
           className="absolute inset-0"
           style={{
             backgroundImage: `url(${art.sprite.src})`,
-            backgroundSize: `${art.sprite.frames * 100}% 100%`,
-            backgroundPosition: "100% 0",
+            backgroundSize: spriteSize(art.sprite),
+            backgroundPosition: spritePosition(art.sprite, art.sprite.frames - 1),
             backgroundRepeat: "no-repeat",
           }}
         />

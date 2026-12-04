@@ -46,8 +46,10 @@ def box(im):
 
 def grid(cells, path):
     w, h = cells[0].size
-    rows = -(-len(cells) // COLS)
-    cols = min(COLS, len(cells))
+    # at most COLS across, and never past 4096 px a side (phones' GPUs; scripts/check-render-budget.mjs)
+    cols = max(1, min(COLS, len(cells), 4096 // w))
+    rows = -(-len(cells) // cols)
+    cols = -(-len(cells) // rows)
     out = Image.new("RGBA", (w * cols, h * rows), (0, 0, 0, 0))
     for i, c in enumerate(cells):
         out.paste(c, ((i % cols) * w, (i // cols) * h))

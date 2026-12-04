@@ -14,7 +14,7 @@
  */
 const BASE = "/auth";
 /** Bumped on every re-render: the files keep their names, so this is what makes browsers fetch the new ones. */
-const V = "?v=2";
+const V = "?v=3";
 
 export interface AuthScene {
   /** The last frame: the scene at rest (reduced motion, or the strip failed). */
@@ -23,8 +23,8 @@ export interface AuthScene {
   start: string;
   width: number;
   height: number;
-  /** The move: `frames` frames side by side, stepped through once at `fps`. */
-  sprite: { src: string; frames: number; fps: number };
+  /** The move: `frames` frames in a grid `cols` wide (≤ 4096 px, scripts/repack-sprite.py), stepped through once at `fps`. */
+  sprite: { src: string; frames: number; cols: number; fps: number };
 }
 
 const scene = (name: string): AuthScene => ({
@@ -32,7 +32,7 @@ const scene = (name: string): AuthScene => ({
   start: `${BASE}/${name}-start.webp${V}`,
   width: 800,
   height: 360,
-  sprite: { src: `${BASE}/${name}-sprite.webp${V}`, frames: 20, fps: 24 },
+  sprite: { src: `${BASE}/${name}-sprite.webp${V}`, frames: 20, cols: 5, fps: 24 },
 });
 
 export const LOGIN_SCENE = scene("login");
