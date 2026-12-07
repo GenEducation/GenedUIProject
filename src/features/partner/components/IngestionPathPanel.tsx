@@ -503,7 +503,18 @@ function NextStepBanner({
   const outcome = subject.outcome;
   if (!outcome || outcome.next_step === "wait" || outcome.next_step === "start")
     return null;
-  const copy = nextStepCopy(outcome.next_step);
+  const problem = subject.gened_problem;
+  const copy = problem
+    ? {
+        title: "GenEd had a problem processing this chapter",
+        body: `${
+          problem.kind === "lost"
+            ? "The run stopped responding"
+            : "The run failed"
+        } after ${problem.attempts} tries. Your work is saved and GenEd has been told. You can try again.`,
+        tone: "problem" as const,
+      }
+    : nextStepCopy(outcome.next_step);
   const yours = outcome.findings.filter((f) => f.owner === "partner");
   const ours = outcome.findings.filter((f) => f.owner === "gened");
   return (
@@ -592,7 +603,8 @@ function NextStepBanner({
               title={f.check}
             >
               {checkLabel(f.check)}
-              {f.count > 1 ? ` (${f.count})` : ""} · A fix on GenEd's side is needed
+              {f.count > 1 ? ` (${f.count})` : ""} · A fix on GenEd's side is
+              needed
             </li>
           ))}
         </ul>

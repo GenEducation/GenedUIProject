@@ -305,7 +305,18 @@ export interface ExcludedPages {
 
 export type ExcludedPagesDecision = "confirm" | "include";
 
+/** A run that failed on GenEd's side after its automatic retries: nothing the partner did caused it. */
+export interface GenedProblem {
+  kind: "failed" | "lost";
+  attempts: number;
+  at: string;
+  message: string;
+  action: "try_again";
+}
+
 export interface SourceView {
+  /** Set when automatic retries are used up. Absent on an older server. */
+  gened_problem?: GenedProblem | null;
   source_id: string;
   board: string;
   publisher: string;
@@ -965,7 +976,6 @@ export interface PartnerBook {
   chapters: number;
   last_used_at: string;
 }
-
 
 /** A chosen outcome the pages teach, with where (PDF page) and a short quote. */
 export interface OutcomeCheckFound {

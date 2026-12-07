@@ -175,6 +175,43 @@ describe("SubjectRegistry — a published chapter", () => {
     ).toBeInTheDocument();
   });
 
+  it("tells the partner it is GenEd's problem once automatic retries are used up", async () => {
+    const problem = makeSource({
+      source_id: "synthetic-gened-problem",
+      state: "failed",
+      chapter: {
+        ordinal: 6,
+        title: "SYNTHETIC gened problem",
+        first_pdf_page: 1,
+        last_pdf_page: 1,
+      },
+      gened_problem: {
+        kind: "lost",
+        attempts: 3,
+        at: "2026-10-13T09:05:00Z",
+        message: "",
+        action: "try_again",
+      },
+      outcome: {
+        next_step: "run_again",
+        findings: [],
+        can_run_again: true,
+        run_again_blocked: null,
+      },
+    });
+    sourcesFixture.reset(() => [problem]);
+    render(<SubjectRegistry onUploadClick={vi.fn()} />);
+    await screen.findByText("SYNTHETIC gened problem");
+    fireEvent.click(screen.getByRole("button", { name: /Run details/ }));
+    expect(
+      screen.getByText("GenEd had a problem processing this chapter"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Your work is saved/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Retry ingestion" }),
+    ).toBeInTheDocument();
+  });
+
   it("offers no run button on a running run the server has not given up on", async () => {
     const live = makeSource({
       source_id: "synthetic-live-run",

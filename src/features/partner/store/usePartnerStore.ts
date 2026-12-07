@@ -9,6 +9,7 @@ import type {
   ExcludedPagesDecision,
   SourceReleaseRef,
   SourceOutcome,
+  GenedProblem,
   RegisterSourceInput,
   SourceProgress,
   SourceState,
@@ -63,6 +64,7 @@ export interface Subject {
   release: SourceReleaseRef | null;
   /** The server's next step for this chapter; null from a server that predates it. */
   outcome: SourceOutcome | null;
+  gened_problem?: GenedProblem | null;
   /** The last run left questions to complete (`SourceAuthoringModal`); how many the partner did; AI drafts' state. */
   has_authoring: boolean;
   authored: number;
@@ -99,6 +101,7 @@ export function toSubject(source: SourceView): Subject {
     visuals: source.visuals,
     release: source.release ?? null,
     outcome: source.outcome ?? null,
+    gened_problem: source.gened_problem ?? null,
     has_authoring: source.has_authoring ?? false,
     authored: source.authored ?? 0,
     queued_at: source.queued_at,
