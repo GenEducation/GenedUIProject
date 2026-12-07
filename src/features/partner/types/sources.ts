@@ -956,8 +956,6 @@ export interface DeviceQuestionTally {
   compatible: number;
   accepted: number;
   accepted_compatible: number;
-  /** Compatible only because the card writes a symbol in plain characters. */
-  rewritten: number;
   /** Refused only for their length: the device shortener can still fix them. */
   length_only: number;
   /** Refusal code → how many questions the device refuses for it. */
@@ -1007,7 +1005,6 @@ export interface ShortenSuggestion {
 /** `GET /v1/sources/{id}/device-review`: one per device profile. Read only. */
 export interface DeviceReview {
   profile: string;
-  display_table: string;
   ready: boolean | null;
   questions: DeviceQuestionTally;
   steps: DeviceStepReview[];

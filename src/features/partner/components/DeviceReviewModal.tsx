@@ -9,7 +9,6 @@ import {
   Loader2,
   Scissors,
   Smartphone,
-  Type,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { asError } from "@/utils/errors";
@@ -223,18 +222,12 @@ function ProfileReview({ review }: { review: DeviceReview }) {
         )}
       </header>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <Stat
           icon={ListChecks}
           title="Questions the device can show"
           value={`${q.compatible} of ${q.total}`}
           note={`${percent(q.compatible, q.total)} · accepted: ${q.accepted_compatible} of ${q.accepted}`}
-        />
-        <Stat
-          icon={Type}
-          title="Shown thanks to symbol rewriting"
-          value={String(q.rewritten)}
-          note="Symbols such as × or ½ written in plain characters on the card"
         />
         <Stat
           icon={Scissors}
