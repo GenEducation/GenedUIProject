@@ -17,8 +17,8 @@ interface ChapterCorrectionModalProps {
 const inputClass =
   "w-full px-4 py-2.5 rounded-xl border border-[#1D6315]/15 text-sm text-[#1D6315] focus:outline-none focus:border-[#287624]";
 
-/** Correct where a chapter sits (book, edition, number, title) when core files it differently, then run it again
- * (backend `PUT /v1/sources/{id}/chapter`). The server's refusal names what core already has; a 409 says why the
+/** Correct where a chapter sits (book, edition, number, title) when core files it differently; GenEd continues by
+ * itself (backend `PUT /v1/sources/{id}/chapter`). The server's refusal names what core already has; a 409 says why the
  * correction doesn't fit (still running, already filed, or the place is taken). */
 export function ChapterCorrectionModal({
   subject,
@@ -105,8 +105,8 @@ export function ChapterCorrectionModal({
           Correct the chapter&apos;s details
         </h3>
         <p className="text-sm text-[#1D6315]/60 leading-relaxed mb-4">
-          Match what Zoovi already has for this book. Saving runs the chapter
-          again; it reuses the pages already read.
+          Match what Zoovi already has for this book. GenEd continues
+          automatically after you save; it reuses the pages already read.
         </p>
         {refusal && (
           <p
@@ -186,7 +186,7 @@ export function ChapterCorrectionModal({
             loading={busy}
             disabled={!valid || busy}
           >
-            Save and run again
+            Save
           </Button>
         </div>
       </motion.div>

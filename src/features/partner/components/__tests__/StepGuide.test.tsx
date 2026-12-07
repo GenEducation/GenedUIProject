@@ -96,6 +96,32 @@ describe("StepTodo", () => {
     expect(props.onKeep).not.toHaveBeenCalled();
   });
 
+  it("shows Prepare more once the automatic refills are spent, and asks with the same refill request", () => {
+    const props = todo({
+      section_key: "p7",
+      title: "SYNTHETIC: Spent refills",
+      actions: [
+        {
+          kind: "add_question",
+          concept_key: "p7:c1",
+          concept: "Shapes",
+          obligation_key: "name",
+          detail: "SYNTHETIC name",
+          needed: 2,
+        },
+        { kind: "prepare_more" },
+      ],
+    });
+    expect(
+      screen.getByRole("button", { name: /write a question/i }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /ask zoovi to propose/i }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Prepare more" }));
+    expect(props.onAsk).toHaveBeenCalledWith("p7");
+  });
+
   it("names proposals to decide without a button: they are on the step itself", () => {
     todo(STEPS[0]);
     expect(

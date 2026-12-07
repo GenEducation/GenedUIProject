@@ -394,11 +394,15 @@ export const sourcesHandlers = [
         ordinal: place.chapter_ordinal,
         title: place.chapter_title,
       },
+      // The backend queues the continuation itself for a chapter that has run: the partner never runs it again.
+      state: s.state === "registered" ? s.state : ("queued" as const),
       outcome: {
-        next_step: "start" as const,
+        next_step:
+          s.state === "registered" ? ("start" as const) : ("wait" as const),
         findings: [],
-        can_run_again: true,
-        run_again_blocked: null,
+        can_run_again: s.state === "registered",
+        run_again_blocked:
+          s.state === "registered" ? null : ("already_running" as const),
       },
     };
     store.set(s.source_id, next);
@@ -430,11 +434,15 @@ export const sourcesHandlers = [
         ...s.lo_codes.filter((c) => lo_codes.includes(c)),
         ...lo_codes.filter((c) => !s.lo_codes.includes(c)),
       ],
+      // The backend queues the continuation itself for a chapter that has run: the partner never runs it again.
+      state: s.state === "registered" ? s.state : ("queued" as const),
       outcome: {
-        next_step: "start" as const,
+        next_step:
+          s.state === "registered" ? ("start" as const) : ("wait" as const),
         findings: [],
-        can_run_again: true,
-        run_again_blocked: null,
+        can_run_again: s.state === "registered",
+        run_again_blocked:
+          s.state === "registered" ? null : ("already_running" as const),
       },
     };
     store.set(s.source_id, next);

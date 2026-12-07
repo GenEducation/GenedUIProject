@@ -114,7 +114,7 @@ export const sourcesService = {
     return response.json();
   },
 
-  /** Correct the chapter's book, edition, number or title; the chapter can then run again. */
+  /** Correct the chapter's book, edition, number or title; GenEd then continues by itself. */
   correctChapter: async (
     id: string,
     place: ChapterCorrection,
@@ -349,10 +349,11 @@ export const sourcesService = {
       })
     ).json(),
 
-  /** Ask for more questions for one part of the chapter, with optional short hints (a context or style). */
+  /** Ask for more questions for one part of the chapter, with optional short hints (a context or style); a null part
+   * retries the chapter's own question authoring (the GenEd-problem Try again). */
   refillPart: async (
     id: string,
-    sectionKey: string,
+    sectionKey: string | null,
     hints: string[] = [],
   ): Promise<BankPackage> =>
     (

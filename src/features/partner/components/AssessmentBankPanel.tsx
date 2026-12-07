@@ -24,6 +24,8 @@ import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { asError } from "@/utils/errors";
 import { sourcesService } from "../services/sourcesService";
+import { usePartnerStore } from "../store/usePartnerStore";
+import { AuthoringProblemNotice } from "./AuthoringProblemNotice";
 import { ACTIVITY_MODE, KIND_LABEL, keyText } from "./QuestionFormats";
 import { LearnerPreview } from "./LearnerPreview";
 import {
@@ -1220,6 +1222,11 @@ export function AssessmentBankPanel({
   /** The step the partner opened; until they pick one, the first that needs them. */
   const [picked, setPicked] = useState<string | null>(null);
   const [writing, setWriting] = useState<WriteTarget | null>(null);
+  /** Question authoring GenEd gave up on after its retries: the partner may try again. */
+  const authoringProblem = usePartnerStore((st) => {
+    const p = st.subjects.find((x) => x.id === sourceId)?.gened_problem;
+    return p?.kind === "authoring" ? p : null;
+  });
 
   const load = useCallback(
     () =>
@@ -1448,6 +1455,13 @@ export function AssessmentBankPanel({
 
   return (
     <div className="@container flex flex-col gap-4">
+      {authoringProblem && (
+        <AuthoringProblemNotice
+          sourceId={sourceId}
+          problem={authoringProblem}
+          onRetried={() => void load()}
+        />
+      )}
       {/* The chapter at a glance: how far the review is, and anything wrong on GenEd's side. */}
       <div className="rounded-3xl bg-white border border-[#1D6315]/8 p-4 flex flex-col gap-3">
         <div className="flex items-center gap-4">

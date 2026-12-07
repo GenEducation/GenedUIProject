@@ -307,9 +307,12 @@ export type ExcludedPagesDecision = "confirm" | "include";
 
 /** A run that failed on GenEd's side after its automatic retries: nothing the partner did caused it. */
 export interface GenedProblem {
-  kind: "failed" | "lost";
+  /** `authoring`: the question authoring failed after its retries (see `section_key`). */
+  kind: "failed" | "lost" | "authoring";
   attempts: number;
   at: string;
+  /** For `authoring`: the lesson part, or null for the chapter's own first authoring. */
+  section_key?: string | null;
   message: string;
   action: "try_again";
 }
@@ -890,7 +893,9 @@ export interface StepAction {
     | "accept_correction"
     | "add_activity"
     | "add_question"
-    | "more_questions";
+    | "more_questions"
+    /** The part used its automatic refills and is still short: Prepare more (the refill request), or write your own. */
+    | "prepare_more";
   count?: number;
   activities?: number;
   concept_key?: string;

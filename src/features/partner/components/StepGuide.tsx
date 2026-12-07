@@ -89,6 +89,8 @@ export function describe(action: StepAction): string {
         : `You kept “${action.concept}”, and it has no questions yet. Write one; it counts once you accept it.`;
     case "more_questions":
       return `This step needs ${plural(action.count ?? 1, "more checked question")}. Accept or write ${action.count === 1 ? "one" : "some"}, or ask Zoovi for more.`;
+    case "prepare_more":
+      return "Zoovi has already prepared more questions for this step twice and it is still short. Prepare more, or write your own.";
   }
 }
 
@@ -123,6 +125,8 @@ export function needLabel(step: StepActions | undefined): string | null {
         : "Needs questions";
     case "more_questions":
       return `Needs ${a.count ?? 1} more`;
+    case "prepare_more":
+      return "Needs more questions";
   }
 }
 
@@ -150,12 +154,15 @@ export function StepTodo({
   onAsk: (sectionKey: string) => void;
 }) {
   const writingHere = generating.has(step.section_key) || generating.has("*");
-  const canAsk = step.actions.some(
-    (a) =>
-      a.kind === "add_activity" ||
-      a.kind === "add_question" ||
-      a.kind === "more_questions",
-  );
+  const spent = step.actions.some((a) => a.kind === "prepare_more");
+  const canAsk =
+    !spent &&
+    step.actions.some(
+      (a) =>
+        a.kind === "add_activity" ||
+        a.kind === "add_question" ||
+        a.kind === "more_questions",
+    );
   return (
     <div className="flex flex-col gap-3">
       <ul
@@ -194,6 +201,16 @@ export function StepTodo({
                 onClick={() => onAcceptCorrection(a.concept_key!)}
               >
                 Accept the correction
+              </Button>
+            )}
+            {a.kind === "prepare_more" && (
+              <Button
+                size="sm"
+                loading={busy === `more:${step.section_key}`}
+                disabled={generating.has(step.section_key)}
+                onClick={() => onAsk(step.section_key)}
+              >
+                Prepare more
               </Button>
             )}
             {(a.kind === "add_activity" || a.kind === "add_question") &&

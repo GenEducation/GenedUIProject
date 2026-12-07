@@ -496,16 +496,12 @@ export const usePartnerStore = create<PartnerState>((set, get) => ({
 
   correctChapter: async (sourceId, place) => {
     const corrected = await sourcesService.correctChapter(sourceId, place);
-    replaceSubject(set, corrected);
-    const started = await sourcesService.start(sourceId);
-    replaceSubject(set, started);
+    replaceSubject(set, corrected); // GenEd continues by itself: the server queued the run
   },
 
   correctOutcomes: async (sourceId, loCodes) => {
     const corrected = await sourcesService.correctOutcomes(sourceId, loCodes);
-    replaceSubject(set, corrected);
-    const started = await sourcesService.start(sourceId);
-    replaceSubject(set, started);
+    replaceSubject(set, corrected); // GenEd continues by itself: the server queued the run
   },
 
   confirmOutcomeCheck: async (sourceId, decisions) => {
