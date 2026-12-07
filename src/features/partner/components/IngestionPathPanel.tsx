@@ -603,7 +603,7 @@ function NextStepBanner({
               title={f.check}
             >
               {checkLabel(f.check)}
-              {f.count > 1 ? ` (${f.count})` : ""} · A fix on GenEd's side is
+              {f.count > 1 ? ` (${f.count})` : ""} · A fix on GenEd&apos;s side is
               needed
             </li>
           ))}
