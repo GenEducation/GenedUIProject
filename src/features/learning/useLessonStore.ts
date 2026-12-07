@@ -190,6 +190,11 @@ interface LessonState {
   voiceTurnStarted: (turnId: string, learnerText: string | null) => void;
   voiceTurnEvent: (event: SequencedTurnEvent) => void;
   voiceTurnEnded: (turnId: string, reason: "completed" | "failed" | "interrupted" | "cancelled") => void;
+  /**
+   * A spoken reply was cut off: the chat keeps only the sentences heard to their end (through `heardThroughSeq`), as the tutor's
+   * own memory of it does, so nothing the learner never heard reads as said.
+   */
+  voiceTurnHeard: (turnId: string, heardThroughSeq: number) => void;
   reset: () => void;
 }
 
@@ -1075,10 +1080,10 @@ export const useLessonStore = create<LessonState>((set, get) => {
         const node = activeNodeId();
         applyInstance(result.instance);
         if (result.attempt_id && result.outcome !== "needs_confirmation" && node) {
-          void runTurn(
-            { turn_id: uuid(), kind: "result_reaction", instance_node_id: node, attempt_id: result.attempt_id },
-            null,
-          );
+          // In voice the tutor reacts aloud, cutting off what it was saying: the answer is the learner's move.
+          const link = get().voiceLink;
+          if (link) link.act({ intent: "reaction", attempt_id: result.attempt_id }, null);
+          else void runTurn({ turn_id: uuid(), kind: "result_reaction", instance_node_id: node, attempt_id: result.attempt_id }, null);
         }
         return result;
       } catch (error) {
@@ -1105,7 +1110,9 @@ export const useLessonStore = create<LessonState>((set, get) => {
         applyInstance(result.instance);
         if (result.status === "committed" && result.attempt_id) {
           const node = activeNodeId();
-          if (node) void runTurn({ turn_id: uuid(), kind: "result_reaction", instance_node_id: node, attempt_id: result.attempt_id }, null);
+          const link = get().voiceLink;
+          if (link) link.act({ intent: "reaction", attempt_id: result.attempt_id }, null);
+          else if (node) void runTurn({ turn_id: uuid(), kind: "result_reaction", instance_node_id: node, attempt_id: result.attempt_id }, null);
         }
         return result;
       } catch (error) {
@@ -1376,6 +1383,14 @@ export const useLessonStore = create<LessonState>((set, get) => {
     },
 
     voiceTurnEvent: (event) => onEvent(event.turn_id, event),
+
+    voiceTurnHeard: (turnId, heardThroughSeq) => {
+      updateTurn(turnId, (t) => ({
+        ...t,
+        status: t.status === "streaming" || t.status === "completed" ? "interrupted" : t.status,
+        deltas: t.deltas.filter((d) => d.seq <= heardThroughSeq),
+      }));
+    },
 
     voiceTurnEnded: (turnId, reason) => {
       // The terminal event normally closed it already; this settles one that ended without it (a cancel).

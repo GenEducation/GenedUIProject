@@ -95,6 +95,15 @@ describe("useLessonStore — answers", () => {
     expect(turnRequests.at(-1)).toMatchObject({ kind: "result_reaction", attempt_id: result?.attempt_id });
   });
 
+  it("in voice, the reaction is spoken in the conversation, never a chat turn that cuts the reply short", async () => {
+    const acts: unknown[] = [];
+    useLessonStore.setState({ voiceLink: { act: (...args) => acts.push(args), hold: () => {} } });
+    turnRequests.length = 0;
+    const result = await store().answer(CHECK_ITEM, { kind: "choice", option_ids: [OPTION_A] });
+    expect(acts).toEqual([[{ intent: "reaction", attempt_id: result?.attempt_id }, null]]);
+    expect(turnRequests).toHaveLength(0);
+  });
+
   it("on a stale revision (409), rereads the lesson and rethrows", async () => {
     lessonFixture.setInstance(makeLessonInstance({ revision: 9 }));
     await expect(store().answer(CHECK_ITEM, { kind: "choice", option_ids: [OPTION_A] })).rejects.toMatchObject({ error_code: "CORE_3103" });
@@ -301,5 +310,17 @@ describe("useLessonStore — a pick on the board's chips", () => {
     await store().afterActivity(NODE_1, "attempt-synthetic", "SYNTHETIC heard");
     expect(acts).toEqual([[{ intent: "reaction", activity_attempt_id: "attempt-synthetic" }, "SYNTHETIC heard"]]);
     expect(turnRequests).toHaveLength(0);
+  });
+});
+
+describe("useLessonStore — a spoken reply cut off", () => {
+  it("keeps in the chat only the sentences heard to their end", () => {
+    useLessonStore.setState({ turns: [{
+      turnId: "t-voice", status: "completed", deltas: [{ seq: 2, text: "SYNTHETIC heard. " }, { seq: 3, text: "SYNTHETIC unheard." }],
+    } as never] });
+    store().voiceTurnHeard("t-voice", 2);
+    expect(store().turns[0]).toMatchObject({ status: "interrupted", deltas: [{ seq: 2, text: "SYNTHETIC heard. " }] });
+    store().voiceTurnHeard("t-voice", 0);
+    expect(store().turns[0].deltas).toEqual([]);
   });
 });

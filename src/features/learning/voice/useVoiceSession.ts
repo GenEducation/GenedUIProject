@@ -53,6 +53,9 @@ const MIC_ERRORS: Record<MicErrorKind, string> = {
 /** The phases in which the tutor is in conversation, so read-aloud on a step that is not a reading step waits. */
 const IN_CONVERSATION: ReadonlySet<VoicePhase> = new Set(["hearing", "thinking", "speaking"]);
 
+/** How long a screen action's reply is waited for before the socket may follow the lesson to its next step anyway. */
+const AWAIT_REPLY_MS = 8000;
+
 const STARTING: VoiceSession = { phase: "connecting", heard: "", level: 0, error: null, muted: false, language: null, pushToTalk: false, held: false };
 
 /** The capture worklet's RMS is in int16 units; ordinary speech sits around 1–3k. */
@@ -80,12 +83,20 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
   // A state_changed frame can move the lesson before the source node's final audio has drained. Keep the socket bound to
   // that source node until playback finishes; reconnecting sooner cancels the feedback the learner is still hearing.
   const [sessionNodeId, setSessionNodeId] = useState(activeNodeId);
+  // A screen action sent on this socket waits for its reply here: an answer that finished the step is reacted to on its own
+  // step, so the socket moves on only once that reply has started (or, if it never does, after a while).
+  const [awaitingReply, setAwaitingReply] = useState(false);
   useEffect(() => {
-    if (activeNodeId === sessionNodeId) return;
+    if (!awaitingReply) return;
+    const giveUp = setTimeout(() => setAwaitingReply(false), AWAIT_REPLY_MS);
+    return () => clearTimeout(giveUp);
+  }, [awaitingReply]);
+  useEffect(() => {
+    if (activeNodeId === sessionNodeId || awaitingReply) return;
     if (sessionNodeId === null || session.phase === "listening" || session.phase === "offline") {
       setSessionNodeId(activeNodeId);
     }
-  }, [activeNodeId, session.phase, sessionNodeId]);
+  }, [activeNodeId, session.phase, sessionNodeId, awaitingReply]);
   const pipelineRef = useRef<VoicePipelineInstance | null>(null);
   // Hold to talk is the student's own setting, the same one Profile's "Voice activation" shows and changes.
   const pushToTalk = useStudentStore((s) => s.voicePrefs.listenMode === "ptt");
@@ -176,6 +187,13 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
      */
     const replies = new Map<number, { mark: SpokenCheckMark | null; began: boolean; cut: boolean; drained?: boolean; completed?: boolean }>();
     let currentReply: number | null = null;
+    /** Per reply, the seq of the last sentence the learner heard to its end: a cut reply keeps only those in the chat. */
+    const heardThrough = new Map<number, number>();
+    const keepHeard = (no: number) => {
+      const turnId = turnByResponse.get(no);
+      if (turnId) store.voiceTurnHeard(turnId, heardThrough.get(no) ?? 0);
+      heardThrough.delete(no);
+    };
     const cutAllReplies = () => replies.forEach((r) => (r.cut = true));
     const update = (patch: Partial<VoiceSession>) => !closed && setSession((s) => ({ ...s, ...patch }));
     /** The server refused this language: that message stays, whatever the dropped socket reports next. */
@@ -192,8 +210,13 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
             tutorStartsSpeaking(); // the tutor's voice always has the speaker: any read-aloud stops
             const reply = replies.get(e.responseNo ?? currentReply ?? -1);
             if (reply) reply.began = true;
+          } else if (e.ev === "segment_ended" && e.responseNo !== undefined && e.segmentSeq !== undefined) {
+            heardThrough.set(e.responseNo, Math.max(heardThrough.get(e.responseNo) ?? 0, e.segmentSeq));
           } else if (e.ev === "drained" || e.ev === "stopped") {
             const no = e.responseNo ?? currentReply ?? -1;
+            // Cut off: the chat keeps what was heard, as the tutor's memory does (backend HEARD_TEACHER_TEXT); never words unsaid.
+            if (e.ev === "stopped") keepHeard(no);
+            else heardThrough.delete(no);
             const reply = replies.get(no);
             if (reply) {
               reply.drained = e.ev === "drained" && reply.began && !reply.cut;
@@ -232,6 +255,7 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
               act: (action, learnerText) => {
                 if (closed || !pipeline) return;
                 pendingLearnerText = learnerText;
+                setAwaitingReply(true);
                 pipeline.worker?.postMessage({ t: "send", msg: { type: "screen_action", request_id: crypto.randomUUID(), ...action } });
               },
               hold: (on) => {
@@ -247,6 +271,7 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
               update({ heard: "" });
             } else update({ heard: m.text });
           } else if (m.type === "response_started") {
+            setAwaitingReply(false);
             turnByResponse.set(m.response_no, m.turn_id);
             replies.set(m.response_no, { mark: store.spokenCheckAtStart(), began: false, cut: false });
             currentReply = m.response_no;
@@ -257,6 +282,8 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
             if (m.reason !== "completed") {
               const reply = replies.get(m.response_no);
               if (reply) reply.cut = true;
+              // Cut before any of it played: none of it was said.
+              if ((m.reason === "interrupted" || m.reason === "cancelled") && reply && !reply.began) keepHeard(m.response_no);
             }
             const turnId = turnByResponse.get(m.response_no);
             if (turnId) store.voiceTurnEnded(turnId, m.reason);
@@ -304,6 +331,7 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
       cutAllReplies();
       store.setVoiceLink(null);
       holds.current = 0;
+      setAwaitingReply(false);
       store.setVoiceSession(null);
       pipelineRef.current = null;
       live.current.held = false;
