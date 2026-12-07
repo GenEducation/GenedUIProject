@@ -79,6 +79,8 @@ export function describe(action: StepAction): string {
         : "Zoovi has no assessment plan for this step, so accepted questions can't count towards it yet. There is nothing to accept: Zoovi has to plan the chapter's questions again.";
     case "keep_concept":
       return `Zoovi put “${action.concept}” on hold: ${action.detail ?? ""} If it belongs in this lesson, keep it, then give it questions.`;
+    case "accept_correction":
+      return `Zoovi suggests this corrected description for “${action.concept}”: ${action.proposed_definition ?? ""} Accept it, or keep the concept as it is.`;
     case "add_activity":
       return `“${action.concept}” asks learners to write, speak, read aloud or listen (${action.detail}), and has no activity yet. Write one, or ask Zoovi to propose one.`;
     case "add_question":
@@ -87,6 +89,8 @@ export function describe(action: StepAction): string {
         : `You kept “${action.concept}”, and it has no questions yet. Write one; it counts once you accept it.`;
     case "more_questions":
       return `This step needs ${plural(action.count ?? 1, "more checked question")}. Accept or write ${action.count === 1 ? "one" : "some"}, or ask Zoovi for more.`;
+    case "prepare_more":
+      return "Zoovi has already prepared more questions for this step twice and it is still short. Prepare more, or write your own.";
   }
 }
 
@@ -111,6 +115,8 @@ export function needLabel(step: StepActions | undefined): string | null {
       return a.count ? `${a.count} to decide` : "Waiting on Zoovi's plan";
     case "keep_concept":
       return "Concept on hold";
+    case "accept_correction":
+      return "Correction to accept";
     case "add_activity":
       return "Needs an activity";
     case "add_question":
@@ -119,6 +125,8 @@ export function needLabel(step: StepActions | undefined): string | null {
         : "Needs questions";
     case "more_questions":
       return `Needs ${a.count ?? 1} more`;
+    case "prepare_more":
+      return "Needs more questions";
   }
 }
 
@@ -132,6 +140,7 @@ export function StepTodo({
   generating = new Set<string>(),
   busy,
   onKeep,
+  onAcceptCorrection,
   onWrite,
   onAsk,
 }: {
@@ -140,16 +149,20 @@ export function StepTodo({
   generating?: Set<string>;
   busy: string | null;
   onKeep: (conceptKey: string) => void;
+  onAcceptCorrection: (conceptKey: string) => void;
   onWrite: (target: WriteTarget) => void;
   onAsk: (sectionKey: string) => void;
 }) {
   const writingHere = generating.has(step.section_key) || generating.has("*");
-  const canAsk = step.actions.some(
-    (a) =>
-      a.kind === "add_activity" ||
-      a.kind === "add_question" ||
-      a.kind === "more_questions",
-  );
+  const spent = step.actions.some((a) => a.kind === "prepare_more");
+  const canAsk =
+    !spent &&
+    step.actions.some(
+      (a) =>
+        a.kind === "add_activity" ||
+        a.kind === "add_question" ||
+        a.kind === "more_questions",
+    );
   return (
     <div className="flex flex-col gap-3">
       <ul
@@ -178,6 +191,26 @@ export function StepTodo({
                 onClick={() => onKeep(a.concept_key!)}
               >
                 Keep this concept
+              </Button>
+            )}
+            {a.kind === "accept_correction" && a.concept_key && (
+              <Button
+                size="sm"
+                variant="outline"
+                loading={busy === `correct:${a.concept_key}`}
+                onClick={() => onAcceptCorrection(a.concept_key!)}
+              >
+                Accept the correction
+              </Button>
+            )}
+            {a.kind === "prepare_more" && (
+              <Button
+                size="sm"
+                loading={busy === `more:${step.section_key}`}
+                disabled={generating.has(step.section_key)}
+                onClick={() => onAsk(step.section_key)}
+              >
+                Prepare more
               </Button>
             )}
             {(a.kind === "add_activity" || a.kind === "add_question") &&

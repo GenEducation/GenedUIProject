@@ -334,7 +334,7 @@ export const NEXT_STEP_COPY: Record<
   },
   none: {
     title: "Live for students",
-    body: "This chapter is published.",
+    body: "This chapter is published. You can correct it: learners keep their progress.",
     tone: "done",
   },
   review_visuals: {
@@ -353,7 +353,7 @@ export const NEXT_STEP_COPY: Record<
     tone: "problem",
   },
   review_questions: {
-    title: "Some lesson steps need your decision",
+    title: "Questions in progress: some lesson steps need your review",
     body: "Open Review decisions. The steps that need you are listed at the top, each with what is missing and the button that fixes it. When every step is covered, approve, and the chapter runs once with your decisions.",
     tone: "problem",
   },
@@ -378,8 +378,8 @@ export const NEXT_STEP_COPY: Record<
     tone: "problem",
   },
   contact_gened: {
-    title: "GenEd needs to fix this",
-    body: "This is a system failure, not a curriculum decision. No partner action or rerun will help until GenEd fixes it.",
+    title: "A fix on GenEd's side is needed",
+    body: "This is not a curriculum decision and no upload, answer or rerun from you changes it. It will clear once the fix is in.",
     tone: "problem",
   },
   run_again: {
@@ -397,6 +397,16 @@ export const NEXT_STEP_COPY: Record<
     body: "Zoovi already has this book under another edition. Correct the edition to match, then it runs again.",
     tone: "problem",
   },
+  replace_published: {
+    title: "Correct this chapter",
+    body: "Learners keep studying the live chapter, and keep their progress, while you correct it. When you publish the corrected chapter they move to it and carry on: steps that did not change stay finished, changed steps are done again.",
+    tone: "info",
+  },
+  outcome_check: {
+    title: "Check the learning outcomes",
+    body: "Some chosen outcomes were not found in these pages, or the pages teach something no chosen outcome covers. Decide what to do and confirm: GenEd continues by itself.",
+    tone: "action",
+  },
   fix_outcomes: {
     title: "Choose the learning outcomes this chapter teaches",
     body: "No part of the lesson covers some of the learning outcomes you chose. Remove them, or choose others of this subject and grade, and the chapter runs again with the pages already read. Removed outcomes stay available for the chapter that teaches them.",
@@ -405,8 +415,17 @@ export const NEXT_STEP_COPY: Record<
 };
 
 /** The copy for a next step. A step this build doesn't know yet (a newer server) reads as Zoovi's to look at, never a crash. */
-export function nextStepCopy(step: NextStep): (typeof NEXT_STEP_COPY)[NextStep] {
+export function nextStepCopy(
+  step: NextStep,
+): (typeof NEXT_STEP_COPY)[NextStep] {
   return NEXT_STEP_COPY[step] ?? NEXT_STEP_COPY.contact_gened;
+}
+
+/** The short name of an action, for a disabled action's reason line. */
+export function actionLabel(step: NextStep): string {
+  if (step === "run_again") return "Run again";
+  if (step === "replace_published") return "Correct this chapter";
+  return nextStepCopy(step).title;
 }
 
 /** Next steps fixed by correcting the chapter's details rather than uploading again. */
@@ -423,12 +442,15 @@ export const CHECK_LABELS: Record<string, string> = {
   lo_coverage_scope: "The learning outcomes do not fit these pages",
   page_range: "The page range does not fit the PDF",
   manifest_chapter_coverage: "The pages do not cover the chapter",
-  assessment_bank_incomplete: "Some required questions or activities still need approval",
+  assessment_bank_incomplete:
+    "Some required questions or activities still need approval",
   node_checks: "A lesson step still needs a usable question or activity",
   rule_r_unreachable: "A lesson step needs stronger or alternative questions",
-  compliant_node_unassessed: "A lesson step needs an assessable question or activity",
+  compliant_node_unassessed:
+    "A lesson step needs an assessable question or activity",
   compliant_pool_insufficient: "A lesson step needs an alternative question",
-  essential_without_exit_check: "A required concept is not yet covered by a lesson step",
+  essential_without_exit_check:
+    "A required concept is not yet covered by a lesson step",
 };
 
 export function checkLabel(check: string): string {

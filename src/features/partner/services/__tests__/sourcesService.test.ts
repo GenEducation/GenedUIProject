@@ -122,6 +122,7 @@ describe("sourcesService — review and bank requests", () => {
       http.put("*/v1/sources/:id/bank/questions/:qid", record(bank)),
       http.post("*/v1/sources/:id/bank/questions", record(bank)),
       http.post("*/v1/sources/:id/bank/concepts/:key/keep", record(bank)),
+      http.post("*/v1/sources/:id/bank/concepts/:key/accept-correction", record(bank)),
       http.post("*/v1/sources/:id/bank/refill", record(bank)),
       http.get("*/v1/sources/:id/pdf", record(() => new HttpResponse("%PDF-SYNTHETIC", { headers: { "Content-Type": "application/pdf" } }))),
     );
@@ -145,12 +146,14 @@ describe("sourcesService — review and bank requests", () => {
     await sourcesService.editQuestion("src-1", "q-7", 3, question);
     await sourcesService.createQuestion("src-1", question);
     await sourcesService.keepConcept("src-1", "fractions/equal parts");
+    await sourcesService.acceptCorrection("src-1", "fractions/equal parts");
     await sourcesService.refillPart("src-1", "sec-2");
     expect((await sourcesService.refillPart("src-1", "sec-2", ["a market"])).version).toBe("bank-v2");
     expect(seen).toEqual([
       { method: "PUT", path: "/v1/sources/src-1/bank/questions/q-7", body: { version: 3, question } },
       { method: "POST", path: "/v1/sources/src-1/bank/questions", body: { question } },
       { method: "POST", path: "/v1/sources/src-1/bank/concepts/fractions%2Fequal%20parts/keep", body: null },
+      { method: "POST", path: "/v1/sources/src-1/bank/concepts/fractions%2Fequal%20parts/accept-correction", body: null },
       { method: "POST", path: "/v1/sources/src-1/bank/refill", body: { section_key: "sec-2", hints: [] } },
       { method: "POST", path: "/v1/sources/src-1/bank/refill", body: { section_key: "sec-2", hints: ["a market"] } },
     ]);

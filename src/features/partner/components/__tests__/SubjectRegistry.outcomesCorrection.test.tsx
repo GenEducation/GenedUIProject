@@ -110,12 +110,12 @@ describe("SubjectRegistry — choosing the outcomes a chapter is checked against
     ).toBeInTheDocument();
   });
 
-  it("saves the rest and runs the chapter again", async () => {
+  it("saves the rest and GenEd continues by itself", async () => {
     render(<SubjectRegistry onUploadClick={vi.fn()} />);
     await screen.findByText("SYNTHETIC forces");
     fireEvent.click(
       within(openOutcomes()).getByRole("button", {
-        name: "Save and run again",
+        name: "Save",
       }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -132,7 +132,7 @@ describe("SubjectRegistry — choosing the outcomes a chapter is checked against
     const dialog = openOutcomes();
     fireEvent.click(within(dialog).getAllByRole("checkbox")[1]);
     expect(
-      within(dialog).getByRole("button", { name: "Save and run again" }),
+      within(dialog).getByRole("button", { name: "Save" }),
     ).toBeDisabled();
   });
 
@@ -161,7 +161,7 @@ describe("SubjectRegistry — choosing the outcomes a chapter is checked against
       within(dialog).getByText(OTHER).closest("label")!.querySelector("input")!,
     );
     fireEvent.click(
-      within(dialog).getByRole("button", { name: "Save and run again" }),
+      within(dialog).getByRole("button", { name: "Save" }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const saved = usePartnerStore
@@ -186,7 +186,7 @@ describe("SubjectRegistry — choosing the outcomes a chapter is checked against
     const dialog = openOutcomes();
     await within(dialog).findByText(OTHER);
     const save = within(dialog).getByRole("button", {
-      name: "Save and run again",
+      name: "Save",
     });
     expect(
       (within(dialog).getAllByRole("checkbox") as HTMLInputElement[]).some(
@@ -218,7 +218,7 @@ describe("SubjectRegistry — choosing the outcomes a chapter is checked against
     await screen.findByText("SYNTHETIC forces");
     const dialog = openOutcomes();
     expect(
-      within(dialog).getByRole("button", { name: "Save and run again" }),
+      within(dialog).getByRole("button", { name: "Save" }),
     ).toBeDisabled();
   });
 
