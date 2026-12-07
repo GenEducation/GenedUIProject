@@ -267,3 +267,39 @@ describe("useLessonStore — a W2 lesson's later try asks another question", () 
     expect(lessonFixture.payloadReads).toBeGreaterThan(reads);
   });
 });
+
+describe("useLessonStore — a pick on the board's chips", () => {
+  beforeEach(async () => {
+    lessonFixture.setHistory([{ turn_id: "t-old", kind: "opening", status: "completed", created_at: "x", figure_group_ids: [] }]);
+    await store().load(LESSON_ID);
+    turnRequests.length = 0;
+  });
+
+  it("is a conversation-only message in chat, never an answer", async () => {
+    await store().pick("practice_question", "SYNTHETIC why do the screws fall?");
+    expect(turnRequests.at(-1)).toMatchObject({
+      kind: "learner_message", text: "SYNTHETIC why do the screws fall?", routing_mode: "conversation_only",
+      screen_intent: "practice_question",
+    });
+    await settled();
+  });
+
+  it("goes to the voice conversation when one is live, and sends no chat turn", async () => {
+    const acts: unknown[] = [];
+    useLessonStore.setState({ voiceLink: { act: (...args) => acts.push(args), hold: () => {} } });
+    await store().pick("concepts", "Can you explain the key ideas of this step simply?");
+    expect(acts).toEqual([[
+      { intent: "concepts", text: "Can you explain the key ideas of this step simply?" },
+      "Can you explain the key ideas of this step simply?",
+    ]]);
+    expect(turnRequests).toHaveLength(0);
+  });
+
+  it("in voice, an activity attempt's reaction is spoken in the conversation", async () => {
+    const acts: unknown[] = [];
+    useLessonStore.setState({ voiceLink: { act: (...args) => acts.push(args), hold: () => {} } });
+    await store().afterActivity(NODE_1, "attempt-synthetic", "SYNTHETIC heard");
+    expect(acts).toEqual([[{ intent: "reaction", activity_attempt_id: "attempt-synthetic" }, "SYNTHETIC heard"]]);
+    expect(turnRequests).toHaveLength(0);
+  });
+});

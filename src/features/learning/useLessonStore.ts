@@ -18,10 +18,12 @@ import type {
   PresentationManifest,
   ReadingIntent,
   RevisitOptions,
+  ScreenIntent,
   SequencedTurnEvent,
   TeacherPayload,
   TurnRequest,
   TurnStreamFrame,
+  VoiceLink,
 } from "./types";
 
 /** How many times a dropped stream is resumed from its cursor before the turn is shown as failed. */
@@ -85,6 +87,9 @@ interface LessonState {
    * a reading step waits for it (`@/utils/speaker`). */
   tutorVoiceBusy: boolean;
   setTutorVoiceBusy: (busy: boolean) => void;
+  /** The live voice session's handle, once its socket is ready; null without one. Screen picks and reactions go through it. */
+  voiceLink: VoiceLink | null;
+  setVoiceLink: (link: VoiceLink | null) => void;
   /** The assigned portion's printed lines, as the server sent them: the book panel marks them (content-led lessons). */
   contentSource: { portionId: string; lines: string[] } | null;
   setContentSource: (source: { portionId: string; lines: string[] } | null) => void;
@@ -120,6 +125,11 @@ interface LessonState {
   send: (text: string) => Promise<void>;
   /** "Read with me" / "I've read it" from the book: a message the tutor answers, that is never an answer, engagement or progress. */
   sendReading: (intent: ReadingIntent) => Promise<void>;
+  /**
+   * A pick on the board's quick chips: one of the step's printed questions (`text` is the question) or a chip's ask. In a voice
+   * session the tutor answers it aloud, and a reply in progress gives way to it; in chat it is a message. Never an answer.
+   */
+  pick: (intent: ScreenIntent, text: string) => Promise<void>;
   stop: () => Promise<void>;
   retry: (turnId: string) => Promise<void>;
   answer: (
@@ -199,6 +209,7 @@ const initial = {
   sessionLanguage: null,
   voiceSessionId: null,
   tutorVoiceBusy: false,
+  voiceLink: null,
   contentSource: null,
   notDeliveredItemId: null,
   completedSteps: [],
@@ -1124,6 +1135,12 @@ export const useLessonStore = create<LessonState>((set, get) => {
       const instance = await lessonService.instance(instanceId);
       if (get().instanceId !== instanceId) return;
       applyInstance(instance);
+      // In voice the tutor reacts aloud, in the conversation; the server derives the turn from the attempt, so once.
+      const link = get().voiceLink;
+      if (link) {
+        link.act({ intent: "reaction", activity_attempt_id: attemptId }, learnerText?.trim() || null);
+        return;
+      }
       if (!currentTurn(attemptId)) {
         void runTurn(
           { turn_id: attemptId, kind: "result_reaction", instance_node_id: nodeId, activity_attempt_id: attemptId },
@@ -1141,6 +1158,11 @@ export const useLessonStore = create<LessonState>((set, get) => {
       const { instanceId } = get();
       if (!instanceId) return;
       applyInstance(await lessonService.instance(instanceId));
+      const link = get().voiceLink;
+      if (attemptId && link) {
+        link.act({ intent: "reaction", attempt_id: attemptId }, null);
+        return;
+      }
       const node = activeNodeId();
       if (attemptId && node) void runTurn({ turn_id: uuid(), kind: "result_reaction", instance_node_id: node, attempt_id: attemptId }, null);
     },
@@ -1248,6 +1270,34 @@ export const useLessonStore = create<LessonState>((set, get) => {
     setSessionLanguage: (language) => {
       saveLanguageChoice(useStudentStore.getState().studentProfile?.user_id, language);
       set({ sessionLanguage: language });
+    },
+
+    setVoiceLink: (link) => set({ voiceLink: link }),
+
+    pick: async (intent, text) => {
+      const trimmed = text.trim().slice(0, 1000);
+      if (!trimmed) return;
+      const link = get().voiceLink;
+      if (link) {
+        link.act({ intent, text: trimmed }, trimmed);
+        return;
+      }
+      if (gap) await gap.closed;
+      const node = activeNodeId();
+      if (!node) return;
+      await runTurn(
+        {
+          turn_id: uuid(),
+          kind: "learner_message",
+          instance_node_id: node,
+          text: trimmed,
+          latency_ms: lastReplyAt ? Math.min(Date.now() - lastReplyAt, 3_600_000) : 0,
+          routing_mode: "conversation_only",
+          screen_intent: intent,
+          interrupts: openTurnInterrupt(),
+        },
+        trimmed,
+      );
     },
 
     setTutorVoiceBusy: (busy) => {

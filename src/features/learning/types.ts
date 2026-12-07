@@ -43,10 +43,31 @@ export interface TurnRequest {
    * never engagement, never progress. Needs `routing_mode: "conversation_only"`.
    */
   reading_intent?: "read_with_me" | "read_it";
+  /**
+   * The message is a pick on the board's quick chips: one of the step's printed questions, or a chip's ask (backend
+   * `screen_intent`). Conversation whatever its words, never an answer. Needs `routing_mode: "conversation_only"`.
+   */
+  screen_intent?: ScreenIntent;
 }
 
 /** What a reading control asks of the tutor. */
 export type ReadingIntent = NonNullable<TurnRequest["reading_intent"]>;
+
+/** What the learner picked on the board's quick chips (backend `ScreenIntent`). */
+export type ScreenIntent = "practice_question" | "concepts" | "examples" | "practice" | "notes";
+
+/** A live voice session's handle for the screen (`voice_wire_v1` `screen_action`): the tutor answers aloud, in the conversation. */
+export interface VoiceLink {
+  /** A pick, or a recorded answer or activity attempt to react to; `learnerText` is shown as the learner's turn. */
+  act: (
+    action:
+      | { intent: ScreenIntent; text: string }
+      | { intent: "reaction"; attempt_id?: string; activity_attempt_id?: string },
+    learnerText: string | null,
+  ) => void;
+  /** An activity needs the microphone (or is playing a passage): hold the conversation's microphone until released. */
+  hold: (on: boolean) => void;
+}
 
 export type FailureReason =
   | "first_token_timeout" | "stream_interrupted" | "model_error" | "policy_refused" | "safety_refused"

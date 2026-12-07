@@ -63,6 +63,25 @@ describe("lesson activities", () => {
     expect(screen.getByRole("textbox", { name: "Your answer" })).toBeVisible();
   });
 
+  it("keeps a voice conversation on and holds its microphone only while the passage plays", async () => {
+    const audio = { src: "", play: vi.fn().mockResolvedValue(undefined), pause: vi.fn(), onended: null as (() => void) | null };
+    vi.stubGlobal("Audio", class { constructor() { return audio; } });
+    vi.stubGlobal("URL", Object.assign(class extends URL {}, {
+      createObjectURL: vi.fn().mockReturnValue("blob:synthetic-audio"), revokeObjectURL: vi.fn(),
+    }));
+    vi.mocked(fetchActivityAudio).mockResolvedValue(new Blob());
+    const hold = vi.fn();
+    useLessonStore.setState({ voiceMode: true, voiceLink: { act: vi.fn(), hold } });
+    render(<ActivityCard nodeId="step-1" activity={{ ...activity, mode: "listen", passage: "SYNTHETIC private script" }} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Play passage" }));
+    await waitFor(() => expect(hold).toHaveBeenCalledWith(true));
+    expect(useLessonStore.getState().voiceMode).toBe(true);
+
+    act(() => audio.onended?.());
+    await waitFor(() => expect(hold).toHaveBeenLastCalledWith(false));
+  });
+
   it("shows the text to read aloud and uses the microphone entry for speaking", () => {
     const { rerender } = render(<ActivityCard nodeId="step-1" activity={{ ...activity, mode: "read_aloud", passage: "SYNTHETIC reading passage" }} />);
     expect(screen.getByText("SYNTHETIC reading passage")).toBeVisible();

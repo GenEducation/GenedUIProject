@@ -141,15 +141,24 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
     [release],
   );
 
+  /** Activities holding the conversation's microphone (a passage playing, a spoken answer recording): it stays off meanwhile. */
+  const holds = useRef(0);
+  /** The microphone is off while the learner muted it or an activity holds it; the server ignores what it would have heard. */
+  const applyMic = useCallback((pipeline: VoicePipelineInstance, muted: boolean) => {
+    const off = muted || holds.current > 0;
+    pipeline.worker?.postMessage({ t: "send", msg: { type: "mute", muted: off } });
+    if (pipeline.track) pipeline.track.enabled = !off;
+  }, []);
+
   const setMuted = useCallback((muted: boolean) => {
     const pipeline = pipelineRef.current;
     if (!pipeline) return;
     if (muted) release();
     // Tell the server (voice_wire_v1 `mute`), and stop the track so no audio leaves the page while muted.
-    pipeline.worker?.postMessage({ t: "send", msg: { type: "mute", muted } });
-    if (pipeline.track) pipeline.track.enabled = !muted;
+    applyMic(pipeline, muted);
+    live.current.muted = muted;
     setSession((s) => ({ ...s, muted, level: muted ? 0 : s.level }));
-  }, [release]);
+  }, [release, applyMic]);
 
   useEffect(() => {
     const store = useLessonStore.getState();
@@ -218,6 +227,18 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
           if (m.type === "ready") {
             // The session id answers and deliveries are bound to; a reconnect brings a new one and the visible check is confirmed again.
             store.setVoiceSession(m.session_id);
+            // The screen's picks and reactions are answered aloud in this conversation (voice_wire_v1 `screen_action`).
+            store.setVoiceLink({
+              act: (action, learnerText) => {
+                if (closed || !pipeline) return;
+                pendingLearnerText = learnerText;
+                pipeline.worker?.postMessage({ t: "send", msg: { type: "screen_action", request_id: crypto.randomUUID(), ...action } });
+              },
+              hold: (on) => {
+                holds.current = Math.max(0, holds.current + (on ? 1 : -1));
+                if (!closed && pipeline) applyMic(pipeline, live.current.muted);
+              },
+            });
             update({ phase: "listening", error: null });
           }
           else if (m.type === "transcript") {
@@ -281,6 +302,8 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
     return () => {
       closed = true;
       cutAllReplies();
+      store.setVoiceLink(null);
+      holds.current = 0;
       store.setVoiceSession(null);
       pipelineRef.current = null;
       live.current.held = false;
@@ -289,7 +312,7 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
       setSession(STARTING); // the next session starts from scratch
     };
     // The server takes the language and the node once, at `init`: a new one reconnects with it.
-  }, [active, instanceId, language, sessionNodeId]);
+  }, [active, instanceId, language, sessionNodeId, applyMic]);
 
   return { ...session, language, setMuted, pushToTalk, held, setPushToTalk, press, release };
 }

@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { AnimatePresence, motion } from "framer-motion";
 import { BookOpen, Lightbulb, MessageCircle, NotebookPen, Sparkles, Target, X } from "lucide-react";
 import { stepInfo, stepInfoCounts, type StepInfo } from "../stepInfo";
+import type { ScreenIntent } from "../types";
 import { useLessonStore } from "../useLessonStore";
 import { SketchButton } from "./SketchButton";
 
@@ -38,7 +39,7 @@ const ACTIONS: Array<{ kind: Kind; label: string; title: string; icon: typeof Li
 ];
 
 export function QuickActions() {
-  const send = useLessonStore((s) => s.send);
+  const pick = useLessonStore((s) => s.pick);
   const payload = useLessonStore((s) => s.payload);
   const stepId = useLessonStore((s) => s.instance?.active_node?.instance_node_id ?? null);
   const canTalk = useLessonStore((s) => s.status === "ready" && s.instance?.state === "active" && Boolean(s.instance.active_node));
@@ -80,9 +81,10 @@ export function QuickActions() {
     };
   }, [open]);
 
-  const ask = (text: string) => {
+  // In voice the tutor answers aloud and a reply in progress gives way to the pick; in chat it is a message (`pick`).
+  const ask = (intent: ScreenIntent, text: string) => {
     setOpened(null);
-    void send(text);
+    void pick(intent, text);
   };
 
   return (
@@ -126,7 +128,7 @@ export function QuickActions() {
               ) : action.kind === "examples" ? (
                 <Examples info={info} />
               ) : action.kind === "practice" ? (
-                <Practice info={info} disabled={!canTalk} onPick={(prompt) => ask(`Can we talk about this question from my book? ${prompt}`)} />
+                <Practice info={info} disabled={!canTalk} onPick={(prompt) => ask("practice_question", prompt)} />
               ) : (
                 <Notes info={info} />
               )}
@@ -135,7 +137,7 @@ export function QuickActions() {
             <footer className="flex items-center justify-end gap-3 border-t border-dashed border-[var(--ls-border-strong)] px-5 py-3 @[26rem]:justify-between">
               {/* On a narrow board the button alone: the hint would squeeze it onto two lines. */}
               <p className="hidden text-[13px] text-[var(--ls-ink-mid)] @[26rem]:block">{canTalk ? "Want more help?" : "Your tutor is busy right now."}</p>
-              <SketchButton variant={counts[action.kind] === 0 ? "primary" : "secondary"} disabled={!canTalk} className="!min-h-10 whitespace-nowrap !text-[17px]" onClick={() => ask(action.prompt)}>
+              <SketchButton variant={counts[action.kind] === 0 ? "primary" : "secondary"} disabled={!canTalk} className="!min-h-10 whitespace-nowrap !text-[17px]" onClick={() => ask(action.kind, action.prompt)}>
                 <Sparkles size={15} aria-hidden /> {action.ask}
               </SketchButton>
             </footer>
