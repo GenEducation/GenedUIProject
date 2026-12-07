@@ -913,7 +913,33 @@ export interface DeviceLimits {
   formats: Record<string, Record<string, number>>;
 }
 
+export interface BankReviewObligation {
+  obligation_key: string;
+  statement: string;
+  covered: boolean;
+  recommended: string[];
+  surplus: string[];
+  near_duplicates: string[];
+}
+export interface BankReviewPart {
+  section_key: string;
+  title: string;
+  covered: boolean;
+  short: { concept_key: string; obligation_key: string; statement: string }[];
+  recommended_to_accept: { question_id: string; version: number }[];
+  concepts: {
+    concept_key: string;
+    title: string;
+    obligations: BankReviewObligation[];
+  }[];
+}
+export interface BankReview {
+  parts: BankReviewPart[];
+  all_covered: boolean;
+}
+
 export interface BankPackage {
+  review?: BankReview;
   version: string;
   findings: BankFinding[];
   nodes: BankNode[];

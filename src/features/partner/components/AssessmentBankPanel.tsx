@@ -1,5 +1,6 @@
 "use client";
 
+import { BankReviewGroups } from "./BankReviewGroups";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -46,6 +47,7 @@ import type {
   BankPackage,
   DeviceLimits,
   BankQuestion,
+  BankReviewPart,
   BankQuestionContent,
   BankRun,
   RejectionReason,
@@ -632,6 +634,7 @@ function StepWorkspace({
   next,
   onPick,
   limits,
+  review,
 }: {
   step: Step;
   total: number;
@@ -655,6 +658,7 @@ function StepWorkspace({
   onPick: (key: string) => void;
   /** The device limits the review sends, for the limits text. */
   limits?: DeviceLimits;
+  review?: BankReviewPart;
 }) {
   const { node, questions, phase, todo, index } = step;
   const [asking, setAsking] = useState(false);
@@ -1003,7 +1007,29 @@ function StepWorkspace({
               </Button>
             )}
           </div>
-          {toDecide.map(card)}
+          {review && review.concepts.length > 0 ? (
+            <BankReviewGroups
+              part={review}
+              pending={new Set(toDecide.map((q) => q.question_id))}
+              renderCard={(id) => {
+                const q = toDecide.find((x) => x.question_id === id);
+                return q ? card(q) : null;
+              }}
+              accepting={busy === `rec:${node.section_key}`}
+              onAcceptRecommended={() =>
+                act(`rec:${node.section_key}`, () =>
+                  sourcesService.acceptQuestions(
+                    sourceId,
+                    review.recommended_to_accept,
+                  ),
+                )
+              }
+              onPrepareMore={() => onAsk(node.section_key)}
+              onWriteOwn={() => setAsking(true)}
+            />
+          ) : (
+            toDecide.map(card)
+          )}
         </div>
       )}
 
@@ -1513,8 +1539,8 @@ export function AssessmentBankPanel({
                   : "Zoovi couldn’t write questions for this chapter"}
               </span>
               {lastFailed.detail ? `${lastFailed.detail}. ` : ""}
-              This is on GenEd&rsquo;s side. Once it&rsquo;s
-              fixed, open a step and ask for another question to try again.
+              This is on GenEd&rsquo;s side. Once it&rsquo;s fixed, open a step
+              and ask for another question to try again.
             </span>
           </div>
         )}
@@ -1652,6 +1678,9 @@ export function AssessmentBankPanel({
             )}
             <StepWorkspace
               limits={pkg?.device_limits}
+              review={pkg?.review?.parts.find(
+                (p) => p.section_key === current.node.section_key,
+              )}
               key={current.node.section_key}
               step={current}
               total={steps.length}
