@@ -402,6 +402,11 @@ export const NEXT_STEP_COPY: Record<
     body: "Replacing a published chapter is not yet available.",
     tone: "info",
   },
+  outcome_check: {
+    title: "Check the learning outcomes",
+    body: "Some chosen outcomes were not found in these pages, or the pages teach something no chosen outcome covers. Decide what to do and confirm: GenEd continues by itself.",
+    tone: "action",
+  },
   fix_outcomes: {
     title: "Choose the learning outcomes this chapter teaches",
     body: "No part of the lesson covers some of the learning outcomes you chose. Remove them, or choose others of this subject and grade, and the chapter runs again with the pages already read. Removed outcomes stay available for the chapter that teaches them.",

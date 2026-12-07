@@ -13,6 +13,7 @@ import type {
   SourceProgress,
   SourceState,
   SourceView,
+  OutcomeCheckDecisions,
 } from "../types/sources";
 
 export interface Student {
@@ -175,6 +176,11 @@ interface PartnerState {
   /** Save the corrected chapter details, then run the chapter again. */
   correctChapter: (sourceId: string, place: ChapterCorrection) => Promise<void>;
   correctOutcomes: (sourceId: string, loCodes: string[]) => Promise<void>;
+  /** Confirm the outcome check: GenEd continues by itself, the partner runs nothing again. */
+  confirmOutcomeCheck: (
+    sourceId: string,
+    decisions: OutcomeCheckDecisions,
+  ) => Promise<void>;
   cancelIngestion: (sourceId: string) => Promise<void>;
   /** Answer about the pages left out at upload: confirm the cut, or include them (the chapter runs again). */
   decideExcludedPages: (
@@ -497,6 +503,14 @@ export const usePartnerStore = create<PartnerState>((set, get) => ({
     replaceSubject(set, corrected);
     const started = await sourcesService.start(sourceId);
     replaceSubject(set, started);
+  },
+
+  confirmOutcomeCheck: async (sourceId, decisions) => {
+    const source = await sourcesService.confirmOutcomeCheck(
+      sourceId,
+      decisions,
+    );
+    replaceSubject(set, source);
   },
 
   startIngestion: async (sourceId) => {

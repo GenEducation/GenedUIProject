@@ -216,6 +216,9 @@ export type NextStep =
   /** The chapter does not teach some chosen learning outcomes (`SourceProgress.uncovered_outcomes`): remove them or choose others
    * (`PUT /v1/sources/{id}/outcomes`), then run it again. */
   | "fix_outcomes"
+  /** The run's outcome check waits for the partner (`GET/POST /v1/sources/{id}/outcome-check`): GenEd continues by itself
+   * once they confirm. */
+  | "outcome_check"
   /** Replacing a published chapter: not yet available (always disabled). */
   | "replace_published"
   | "none";
@@ -961,4 +964,63 @@ export interface PartnerBook {
   /** How many of the partner's uploads name this book and edition. */
   chapters: number;
   last_used_at: string;
+}
+
+
+/** A chosen outcome the pages teach, with where (PDF page) and a short quote. */
+export interface OutcomeCheckFound {
+  lo_code: string;
+  name: string | null;
+  page: number;
+  quote: string;
+  concept: string;
+}
+
+/** A chosen outcome no concept of the pages serves. `kept_pages` are the pages the partner named; `still_not_found`
+ * means the targeted read of those pages found nothing (remove it or name other pages). */
+export interface OutcomeCheckNotFound {
+  lo_code: string;
+  name: string | null;
+  reason: string;
+  kept_pages: number[];
+  still_not_found: boolean;
+}
+
+/** A concept the pages teach that matches no chosen outcome, with the existing outcome GenEd suggests (if any). */
+export interface OutcomeCheckConcept {
+  key: string;
+  title: string;
+  section_key: string;
+  suggested_lo_code: string | null;
+  supporting: boolean;
+}
+
+/** A section of only unmatched concepts and the partner's choice. */
+export interface OutcomeCheckSection {
+  section_key: string;
+  title: string;
+  concept_keys: string[];
+  choice: "add_outcome" | "supporting_reading" | null;
+}
+
+/** `GET /v1/sources/{id}/outcome-check`. `pending` holds question authoring back until the partner confirms. */
+export interface OutcomeCheck {
+  pending: boolean;
+  found: OutcomeCheckFound[];
+  not_found: OutcomeCheckNotFound[];
+  also_taught: OutcomeCheckConcept[];
+  supporting_sections: OutcomeCheckSection[];
+}
+
+/** `POST /v1/sources/{id}/outcome-check`: every decision at once. */
+export interface OutcomeCheckDecisions {
+  remove: string[];
+  add: string[];
+  keep: { lo_code: string; pages: number[] }[];
+  supporting: string[];
+  sections: {
+    section_key: string;
+    choice: "add_outcome" | "supporting_reading";
+    lo_code?: string;
+  }[];
 }

@@ -19,6 +19,8 @@ import type {
   SourceListResponse,
   SourceView,
   ActivityReview,
+  OutcomeCheck,
+  OutcomeCheckDecisions,
 } from "../types/sources";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "";
@@ -132,6 +134,24 @@ export const sourcesService = {
     const response = await authFetch(`${sourcePath(id)}/outcomes`, {
       method: "PUT",
       body: JSON.stringify({ lo_codes: loCodes }),
+    });
+    return response.json();
+  },
+
+  /** What the pages teach against the chosen outcomes (404 until a run reported it). */
+  outcomeCheck: async (id: string): Promise<OutcomeCheck> => {
+    const response = await authFetch(`${sourcePath(id)}/outcome-check`);
+    return response.json();
+  },
+
+  /** Confirm every outcome-check decision at once; GenEd continues by itself (nothing to run again). */
+  confirmOutcomeCheck: async (
+    id: string,
+    decisions: OutcomeCheckDecisions,
+  ): Promise<SourceView> => {
+    const response = await authFetch(`${sourcePath(id)}/outcome-check`, {
+      method: "POST",
+      body: JSON.stringify(decisions),
     });
     return response.json();
   },

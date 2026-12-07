@@ -65,6 +65,7 @@ import {
 } from "../utils/ingestionPath";
 import { ChapterCorrectionModal } from "./ChapterCorrectionModal";
 import { OutcomesCorrectionModal } from "./OutcomesCorrectionModal";
+import { OutcomeCheckModal } from "./OutcomeCheckModal";
 
 interface SubjectRegistryProps {
   /** Open the upload form; with a chapter, prefilled from it (the next step after a run that needs a new upload). */
@@ -142,6 +143,7 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
   const [authoringFor, setAuthoringFor] = useState<Subject | null>(null);
   const [correctionFor, setCorrectionFor] = useState<Subject | null>(null);
   const [outcomesFor, setOutcomesFor] = useState<Subject | null>(null);
+  const [outcomeCheckFor, setOutcomeCheckFor] = useState<Subject | null>(null);
   const [releaseFor, setReleaseFor] = useState<Subject | null>(null);
   const [pathOpen, setPathOpen] = useState<ReadonlySet<string>>(new Set());
   const togglePath = (id: string) =>
@@ -584,6 +586,7 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
               const needsCorrection =
                 next !== null && CORRECTION_STEPS.has(next);
               const fixOutcomes = next === "fix_outcomes";
+              const outcomeCheck = next === "outcome_check";
               const needsUpload =
                 next !== null && UPLOAD_STEPS.has(next) && !addQuestions;
               const showPath = pathOpen.has(subject.id);
@@ -836,6 +839,19 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                                 }}
                               >
                                 Fix chapter details
+                              </Button>
+                            )}
+
+                            {outcomeCheck && (
+                              <Button
+                                pill
+                                leadingIcon={<ListChecks size={16} />}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setOutcomeCheckFor(subject);
+                                }}
+                              >
+                                Check outcomes
                               </Button>
                             )}
 
@@ -1112,6 +1128,10 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
       <OutcomesCorrectionModal
         subject={outcomesFor}
         onClose={() => setOutcomesFor(null)}
+      />
+      <OutcomeCheckModal
+        subject={outcomeCheckFor}
+        onClose={() => setOutcomeCheckFor(null)}
       />
 
       {/* Completing a chapter's questions (ADR 0036) */}
