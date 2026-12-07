@@ -1493,7 +1493,7 @@ export function AssessmentBankPanel({
               {noPlan
                 ? "You can still accept, edit and reject questions, and they're kept, but they can't count until Zoovi plans what each step should check, so no step can be approved yet. "
                 : "Accepted questions are kept, but they can't count until Zoovi plans what each step should check, so those steps can't be approved yet. "}
-              This is on GenEd&rsquo;s side; ask GenEd to check.
+              This is on GenEd&rsquo;s side; nothing here changes it.
             </span>
           </div>
         )}
@@ -1513,7 +1513,7 @@ export function AssessmentBankPanel({
                   : "Zoovi couldn’t write questions for this chapter"}
               </span>
               {lastFailed.detail ? `${lastFailed.detail}. ` : ""}
-              This is on GenEd&rsquo;s side; ask GenEd to check. Once it&rsquo;s
+              This is on GenEd&rsquo;s side. Once it&rsquo;s
               fixed, open a step and ask for another question to try again.
             </span>
           </div>
@@ -1532,8 +1532,8 @@ export function AssessmentBankPanel({
                 Question writing hasn&rsquo;t started
               </span>
               This chapter has waited {waitedMin} min and no Zoovi writer has
-              picked it up. Question writing may be switched off on this server;
-              ask GenEd to check. This page updates by itself when it starts.
+              picked it up. Question writing may be switched off on this server.
+              This page updates by itself when it starts.
             </span>
           </div>
         )}

@@ -100,7 +100,7 @@ describe("SubjectRegistry — the next step after a run", () => {
     ).toBeInTheDocument();
     expect(
       within(checks).getByText(
-        /A Zoovi check did not pass · GenEd will look at this/,
+        /A Zoovi check did not pass · A fix on GenEd's side is needed/,
       ),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Show all \d steps/ }));

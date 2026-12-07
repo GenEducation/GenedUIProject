@@ -353,7 +353,7 @@ export const NEXT_STEP_COPY: Record<
     tone: "problem",
   },
   review_questions: {
-    title: "Some lesson steps need your decision",
+    title: "Questions in progress: some lesson steps need your review",
     body: "Open Review decisions. The steps that need you are listed at the top, each with what is missing and the button that fixes it. When every step is covered, approve, and the chapter runs once with your decisions.",
     tone: "problem",
   },
@@ -378,8 +378,8 @@ export const NEXT_STEP_COPY: Record<
     tone: "problem",
   },
   contact_gened: {
-    title: "GenEd needs to fix this",
-    body: "This is a system failure, not a curriculum decision. No partner action or rerun will help until GenEd fixes it.",
+    title: "A fix on GenEd's side is needed",
+    body: "This is not a curriculum decision and no upload, answer or rerun from you changes it. It will clear once the fix is in.",
     tone: "problem",
   },
   run_again: {
@@ -397,6 +397,11 @@ export const NEXT_STEP_COPY: Record<
     body: "Zoovi already has this book under another edition. Correct the edition to match, then it runs again.",
     tone: "problem",
   },
+  replace_published: {
+    title: "Replacing a published chapter",
+    body: "Replacing a published chapter is not yet available.",
+    tone: "info",
+  },
   fix_outcomes: {
     title: "Choose the learning outcomes this chapter teaches",
     body: "No part of the lesson covers some of the learning outcomes you chose. Remove them, or choose others of this subject and grade, and the chapter runs again with the pages already read. Removed outcomes stay available for the chapter that teaches them.",
@@ -407,6 +412,13 @@ export const NEXT_STEP_COPY: Record<
 /** The copy for a next step. A step this build doesn't know yet (a newer server) reads as Zoovi's to look at, never a crash. */
 export function nextStepCopy(step: NextStep): (typeof NEXT_STEP_COPY)[NextStep] {
   return NEXT_STEP_COPY[step] ?? NEXT_STEP_COPY.contact_gened;
+}
+
+/** The short name of an action, for a disabled action's reason line. */
+export function actionLabel(step: NextStep): string {
+  if (step === "run_again") return "Run again";
+  if (step === "replace_published") return "Replace published chapter";
+  return nextStepCopy(step).title;
 }
 
 /** Next steps fixed by correcting the chapter's details rather than uploading again. */

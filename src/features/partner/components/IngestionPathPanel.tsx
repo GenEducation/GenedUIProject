@@ -592,7 +592,7 @@ function NextStepBanner({
               title={f.check}
             >
               {checkLabel(f.check)}
-              {f.count > 1 ? ` (${f.count})` : ""} · GenEd will look at this
+              {f.count > 1 ? ` (${f.count})` : ""} · A fix on GenEd's side is needed
             </li>
           ))}
         </ul>

@@ -274,7 +274,7 @@ function Problem({ problem }: { problem: ReportProblem }) {
       <div className="min-w-0">
         <p className="text-sm text-[#1D6315] leading-snug">{problem.text}</p>
         <p className="mt-1 text-[10px] font-black uppercase tracking-widest text-[#1D6315]/40">
-          {yours ? "You can fix this" : "GenEd will look at this"}
+          {yours ? "You can fix this" : "A fix on GenEd's side is needed"}
           {problem.count > 1 ? ` · ${problem.count} times` : ""}
         </p>
       </div>

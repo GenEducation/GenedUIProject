@@ -58,7 +58,11 @@ import {
   STARTABLE_STATES,
   type SourceState,
 } from "../types/sources";
-import { CORRECTION_STEPS, UPLOAD_STEPS } from "../utils/ingestionPath";
+import {
+  actionLabel,
+  CORRECTION_STEPS,
+  UPLOAD_STEPS,
+} from "../utils/ingestionPath";
 import { ChapterCorrectionModal } from "./ChapterCorrectionModal";
 import { OutcomesCorrectionModal } from "./OutcomesCorrectionModal";
 
@@ -768,6 +772,18 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                                 Review &amp; publish
                               </Button>
                             )}
+
+                            {(subject.outcome?.actions ?? [])
+                              .filter((a) => !a.enabled && a.reason)
+                              .map((a) => (
+                                <span
+                                  key={a.step}
+                                  data-action-disabled={a.step}
+                                  className="text-xs text-[#5C6B5A]"
+                                >
+                                  {actionLabel(a.step)}: {a.reason}
+                                </span>
+                              ))}
 
                             {addQuestions && (
                               <Button

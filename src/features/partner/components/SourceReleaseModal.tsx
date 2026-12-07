@@ -274,7 +274,7 @@ function ReleaseBody({
                 className="flex items-center gap-2 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-bold text-amber-800"
               >
                 <AlertCircle size={16} aria-hidden /> Core&apos;s checks blocked
-                this release. Run the chapter again, or ask GenEd to look at it.
+                this release. Run the chapter again.
               </p>
             ) : null}
 

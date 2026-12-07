@@ -216,6 +216,8 @@ export type NextStep =
   /** The chapter does not teach some chosen learning outcomes (`SourceProgress.uncovered_outcomes`): remove them or choose others
    * (`PUT /v1/sources/{id}/outcomes`), then run it again. */
   | "fix_outcomes"
+  /** Replacing a published chapter: not yet available (always disabled). */
+  | "replace_published"
   | "none";
 
 /** One failed check: `partner` means a different upload fixes it, `gened` a problem on GenEd's side. */
@@ -228,8 +230,19 @@ export interface SourceFinding {
 /** The server's decision about what a chapter's newest run means for the partner: render `next_step` as the row's
  * one action, and the run button only when `can_run_again` (a re-run of an upload whose failed checks are the
  * partner's is refused with 409: it would end the same way). */
+/** One action the partner can take, with whether it is available now and, when not, why. */
+export interface SourceAction {
+  step: NextStep;
+  enabled: boolean;
+  reason: string | null;
+}
+
 export interface SourceOutcome {
   next_step: NextStep;
+  /** Every action, `next_step` first. Absent on an older server. */
+  actions?: SourceAction[];
+  /** `questions_in_progress`: waiting on question review, not a failure. */
+  phase?: "questions_in_progress" | null;
   findings: SourceFinding[];
   can_run_again: boolean;
   run_again_blocked: "already_running" | "same_result" | null;
