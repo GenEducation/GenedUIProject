@@ -182,7 +182,7 @@ describe("voice mode", () => {
     await server({ type: "response_ended", response_no: 2, reason: "cancelled" });
     const last = store().turns.at(-1)!;
     expect(last.status).toBe("interrupted");
-    expect(replyText(last)).toBe("", "its audio never played: it was never said");
+    expect(replyText(last)).toBe(""); // its audio never played: it was never said
   });
 
   it("a reply cut off keeps in the chat only the sentences heard to their end", async () => {
