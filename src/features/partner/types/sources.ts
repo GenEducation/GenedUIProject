@@ -219,7 +219,8 @@ export type NextStep =
   /** The run's outcome check waits for the partner (`GET/POST /v1/sources/{id}/outcome-check`): GenEd continues by itself
    * once they confirm. */
   | "outcome_check"
-  /** Replacing a published chapter: not yet available (always disabled). */
+  /** Correct a published chapter (outcomes, title or a new upload): the next run stages a replacement beside the live
+   * release, and publishing it moves learners over with their progress. */
   | "replace_published"
   | "none";
 

@@ -65,6 +65,7 @@ import {
 } from "../utils/ingestionPath";
 import { ChapterCorrectionModal } from "./ChapterCorrectionModal";
 import { OutcomesCorrectionModal } from "./OutcomesCorrectionModal";
+import { LiveChapterCorrectionModal } from "./LiveChapterCorrectionModal";
 import { OutcomeCheckModal } from "./OutcomeCheckModal";
 
 interface SubjectRegistryProps {
@@ -143,6 +144,9 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
   const [authoringFor, setAuthoringFor] = useState<Subject | null>(null);
   const [correctionFor, setCorrectionFor] = useState<Subject | null>(null);
   const [outcomesFor, setOutcomesFor] = useState<Subject | null>(null);
+  const [liveCorrectionFor, setLiveCorrectionFor] = useState<Subject | null>(
+    null,
+  );
   const [outcomeCheckFor, setOutcomeCheckFor] = useState<Subject | null>(null);
   const [releaseFor, setReleaseFor] = useState<Subject | null>(null);
   const [pathOpen, setPathOpen] = useState<ReadonlySet<string>>(new Set());
@@ -594,6 +598,15 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
               const live =
                 subject.state === "ready" &&
                 subject.release?.state === "published";
+              // A live chapter can be corrected (the server offers `replace_published`; an older server without outcomes
+              // offers it for every live row). Learners keep the live chapter and their progress meanwhile.
+              const canCorrectLive =
+                live &&
+                (subject.outcome
+                  ? (subject.outcome.actions?.some(
+                      (a) => a.step === "replace_published" && a.enabled,
+                    ) ?? false)
+                  : true);
 
               return (
                 <React.Fragment key={subject.id}>
@@ -829,6 +842,20 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                               </Button>
                             )}
 
+                            {canCorrectLive && (
+                              <Button
+                                pill
+                                variant="outline"
+                                leadingIcon={<PencilLine size={16} />}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setLiveCorrectionFor(subject);
+                                }}
+                              >
+                                Correct this chapter
+                              </Button>
+                            )}
+
                             {needsCorrection && (
                               <Button
                                 pill
@@ -881,7 +908,8 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                               </Button>
                             )}
 
-                            {canRunAgain && !prepareRelease &&
+                            {canRunAgain &&
+                              !prepareRelease &&
                               (subject.state === "registered" ? (
                                 <Button
                                   iconOnly
@@ -1124,6 +1152,13 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
       <ChapterCorrectionModal
         subject={correctionFor}
         onClose={() => setCorrectionFor(null)}
+      />
+      <LiveChapterCorrectionModal
+        subject={liveCorrectionFor}
+        onClose={() => setLiveCorrectionFor(null)}
+        onOutcomes={setOutcomesFor}
+        onTitle={setCorrectionFor}
+        onUpload={onUploadClick}
       />
       <OutcomesCorrectionModal
         subject={outcomesFor}

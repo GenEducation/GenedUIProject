@@ -48,6 +48,8 @@ export function ChapterCorrectionModal({
   }, [subject]);
 
   if (!subject) return null;
+  // A published chapter keeps its book, edition and number (learners' progress is filed under them): only its title changes.
+  const titleOnly = subject.release?.state === "published";
   const refusal = subject.progress?.refusal?.detail ?? null;
   const ordinal = Number(chapterNo);
   const valid =
@@ -105,8 +107,9 @@ export function ChapterCorrectionModal({
           Correct the chapter&apos;s details
         </h3>
         <p className="text-sm text-[#1D6315]/60 leading-relaxed mb-4">
-          Match what Zoovi already has for this book. GenEd continues
-          automatically after you save; it reuses the pages already read.
+          {titleOnly
+            ? "This chapter is live: its book, edition and number stay as they are, and learners keep their progress. Correct the title; the corrected chapter is prepared next and replaces the live one when you publish it."
+            : "Match what Zoovi already has for this book. GenEd continues automatically after you save; it reuses the pages already read."}
         </p>
         {refusal && (
           <p
@@ -119,24 +122,29 @@ export function ChapterCorrectionModal({
         <div className="flex flex-col gap-3 mb-5">
           <label className="text-xs font-semibold text-[#1D6315]/70">
             Book title
-            <BookPicker
-              id="correction-book"
-              value={bookTitle}
-              onChange={setBookTitle}
-              onPick={(book) => {
-                setBookTitle(book.book_title);
-                setEdition(book.edition_label);
-              }}
-              books={pastBooks}
-              edition={edition}
-              className={inputClass}
-            />
+            {titleOnly ? (
+              <input className={inputClass} value={bookTitle} disabled />
+            ) : (
+              <BookPicker
+                id="correction-book"
+                value={bookTitle}
+                onChange={setBookTitle}
+                onPick={(book) => {
+                  setBookTitle(book.book_title);
+                  setEdition(book.edition_label);
+                }}
+                books={pastBooks}
+                edition={edition}
+                className={inputClass}
+              />
+            )}
           </label>
           <label className="text-xs font-semibold text-[#1D6315]/70">
             Edition
             <input
               className={inputClass}
               value={edition}
+              disabled={titleOnly}
               onChange={(e) => setEdition(e.target.value)}
             />
           </label>
@@ -148,6 +156,7 @@ export function ChapterCorrectionModal({
                 type="number"
                 min={1}
                 value={chapterNo}
+                disabled={titleOnly}
                 onChange={(e) => setChapterNo(e.target.value)}
               />
             </label>
