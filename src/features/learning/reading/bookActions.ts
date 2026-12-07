@@ -63,6 +63,8 @@ export type ListenButtonsState = {
   hasExcerpt: boolean;
   /** The practice panel is open. */
   practising: boolean;
+  /** Read-aloud may start now (`useReadAloudAvailable`); false disables Listen, never Pause or Stop. Defaults to true. */
+  available?: boolean;
 };
 
 export type ListenButtons = {
@@ -82,6 +84,7 @@ export type ListenButtons = {
  *   something to stop or restart.
  * - "Give reading a try" needs a microphone and sentences, and nothing playing; once open, its panel takes the group over.
  * - Stays during a question: a question on a text may need it heard again.
+ * - Listen and Keep listening are disabled while read-aloud is not available (a step that is not a reading step, with the tutor in conversation).
  */
 export function listenButtons(state: ListenButtonsState): ListenButtons {
   const hidden = { shown: false, main: null, stop: false, again: false, practice: false };
@@ -92,10 +95,10 @@ export function listenButtons(state: ListenButtonsState): ListenButtons {
     state.phase === "playing"
       ? { action: "pause" as const, label: "Pause", disabled: false }
       : state.phase === "paused"
-        ? { action: "resume" as const, label: "Keep listening", disabled: false }
+        ? { action: "resume" as const, label: "Keep listening", disabled: state.available === false }
         : state.phase === "loading"
           ? { action: "play" as const, label: "Getting it ready…", disabled: true }
-          : { action: "play" as const, label: "Listen", disabled: false };
+          : { action: "play" as const, label: "Listen", disabled: state.available === false };
   return {
     shown: true,
     main,

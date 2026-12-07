@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getAuthToken } from "@/utils/authFetch";
 import { useStudentStore } from "@/features/student/store/useStudentStore";
+import { tutorStartsSpeaking } from "@/utils/speaker";
 import { useLessonStore, type SpokenCheckMark } from "../useLessonStore";
 import { languageLabel } from "./languages";
 import { loadPipeline, type MicErrorKind, type PipelineEvent, type VoicePipelineInstance } from "./loadPipeline";
@@ -49,6 +50,9 @@ const MIC_ERRORS: Record<MicErrorKind, string> = {
   failed: "The microphone couldn't start.",
 };
 
+/** The phases in which the tutor is in conversation, so read-aloud on a step that is not a reading step waits. */
+const IN_CONVERSATION: ReadonlySet<VoicePhase> = new Set(["hearing", "thinking", "speaking"]);
+
 const STARTING: VoiceSession = { phase: "connecting", heard: "", level: 0, error: null, muted: false, language: null, pushToTalk: false, held: false };
 
 /** The capture worklet's RMS is in int16 units; ordinary speech sits around 1–3k. */
@@ -91,6 +95,11 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
   useEffect(() => {
     live.current = { ...live.current, muted: session.muted, phase: session.phase, pushToTalk };
   }, [session.muted, session.phase, pushToTalk]);
+  const setTutorVoiceBusy = useLessonStore((s) => s.setTutorVoiceBusy);
+  useEffect(() => {
+    setTutorVoiceBusy(active && IN_CONVERSATION.has(session.phase));
+  }, [active, session.phase, setTutorVoiceBusy]);
+  useEffect(() => () => setTutorVoiceBusy(false), [setTutorVoiceBusy]);
 
   const release = useCallback(() => {
     if (!live.current.held) return;
@@ -171,6 +180,7 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
           break;
         case "ui":
           if ((e.ev === "speaking" && e.on) || e.ev === "first_sample") {
+            tutorStartsSpeaking(); // the tutor's voice always has the speaker: any read-aloud stops
             const reply = replies.get(e.responseNo ?? currentReply ?? -1);
             if (reply) reply.began = true;
           } else if (e.ev === "drained" || e.ev === "stopped") {

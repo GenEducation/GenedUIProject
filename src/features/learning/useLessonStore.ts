@@ -81,6 +81,10 @@ interface LessonState {
   pageSessionId: string;
   /** The live voice session's id (the voice socket's `ready.session_id`); a reconnect is a new one. Null while there is none. */
   voiceSessionId: string | null;
+  /** The voice tutor is in conversation: hearing the learner, preparing a reply or speaking it. Read-aloud on a step that is not
+   * a reading step waits for it (`@/utils/speaker`). */
+  tutorVoiceBusy: boolean;
+  setTutorVoiceBusy: (busy: boolean) => void;
   /** The assigned portion's printed lines, as the server sent them: the book panel marks them (content-led lessons). */
   contentSource: { portionId: string; lines: string[] } | null;
   setContentSource: (source: { portionId: string; lines: string[] } | null) => void;
@@ -194,6 +198,7 @@ const initial = {
   pageSessionId: "",
   sessionLanguage: null,
   voiceSessionId: null,
+  tutorVoiceBusy: false,
   contentSource: null,
   notDeliveredItemId: null,
   completedSteps: [],
@@ -1243,6 +1248,10 @@ export const useLessonStore = create<LessonState>((set, get) => {
     setSessionLanguage: (language) => {
       saveLanguageChoice(useStudentStore.getState().studentProfile?.user_id, language);
       set({ sessionLanguage: language });
+    },
+
+    setTutorVoiceBusy: (busy) => {
+      if (get().tutorVoiceBusy !== busy) set({ tutorVoiceBusy: busy });
     },
 
     setVoiceSession: (id) => {

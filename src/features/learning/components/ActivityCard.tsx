@@ -8,6 +8,7 @@ import type { LessonActivity } from "@/features/student/learner/types";
 import { browserOralDeps, canCaptureAudio, INITIAL_ORAL, OralAnswerSession, type OralState } from "../check/oralAnswer";
 import { useSessionLanguage, useUiText } from "../i18n";
 import { fetchActivityAudio } from "../reading/passageAudio";
+import { useReadAloudAvailable } from "../reading/useReadAloudAvailable";
 import { useSegmentAudio } from "../reading/useSegmentAudio";
 import type { ActivityAttempt } from "../types";
 import { useLessonStore } from "../useLessonStore";
@@ -41,6 +42,7 @@ export function ActivityCard({ nodeId, activity }: { nodeId: string; activity: L
   }), [nodeId, language]);
   const onPassageEnded = useCallback(() => setHeardPassage(true), []);
   const audio = useSegmentAudio(instanceId, activity.item_id, 1, audioDeps, onPassageEnded);
+  const readAloud = useReadAloudAvailable();
   useEffect(() => {
     const session = new OralAnswerSession(browserOralDeps, setVoice);
     oral.current = session;
@@ -145,7 +147,7 @@ export function ActivityCard({ nodeId, activity }: { nodeId: string; activity: L
           )}
           {listening && (
             <>
-              <Button size="sm" type="button" disabled={audio.phase === "loading" || busy} onClick={() => {
+              <Button size="sm" type="button" disabled={audio.phase === "loading" || busy || (audio.phase !== "playing" && !readAloud)} onClick={() => {
                 if (audio.phase === "playing") audio.pause();
                 else {
                   setVoiceMode(false);

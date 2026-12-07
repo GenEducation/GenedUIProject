@@ -7,10 +7,12 @@
  * - Only ONE active playback session at a time
  * - Frontend owns playback lifecycle; backend owns audio generation
  * - Streams audio/mpeg from GET /audio/tts?directive_id=<uuid>
+ * - It is a read-aloud player: the tutor's voice starting stops it, highlight and all (`@/utils/speaker`)
  */
 
 import { authFetch } from "@/utils/authFetch";
 import { asError } from "@/utils/errors";
+import { claimReadAloud, releaseReadAloud } from "@/utils/speaker";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "";
 
@@ -38,6 +40,7 @@ class AudioPlayerService {
   private startedAt = 0;
   private pausedAt = 0;
   private callbacks: PlaybackCallbacks = {};
+  private readonly speaker = { stop: () => this.stop() };
 
   private getOrCreateContext(): AudioContext {
     if (!this.audioCtx || this.audioCtx.state === "closed") {
@@ -76,6 +79,7 @@ class AudioPlayerService {
     } catch {
       // already stopped
     }
+    releaseReadAloud(this.speaker);
     this.sourceNode = null;
     this.activeDirectiveId = null;
     this.setState("stopped");
@@ -92,6 +96,7 @@ class AudioPlayerService {
     }
 
     this.callbacks = callbacks;
+    claimReadAloud(this.speaker);
     this.activeDirectiveId = directiveId;
     this.setState("loading");
 
@@ -143,6 +148,7 @@ class AudioPlayerService {
   /** Play a single word/syllable TTS (Mode 2 — tap on difficult word) */
   async playWord(directiveId: string, word: string, slow = false, grade = 5): Promise<void> {
     this.stop();
+    claimReadAloud(this.speaker);
     this.activeDirectiveId = directiveId;
     this.setState("loading");
 

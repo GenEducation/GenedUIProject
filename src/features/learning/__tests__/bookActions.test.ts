@@ -59,6 +59,12 @@ describe("listenButtons: Listen & practise", () => {
     expect(listenButtons(state)).toMatchObject({ shown: false, main: null, practice: false });
   });
 
+  it("waits for the tutor when read-aloud is not available: Listen and Keep listening disabled, Pause and Stop never", () => {
+    expect(listenButtons(listen({ available: false })).main).toMatchObject({ label: "Listen", disabled: true });
+    expect(listenButtons(listen({ available: false, phase: "paused" })).main).toMatchObject({ label: "Keep listening", disabled: true });
+    expect(listenButtons(listen({ available: false, phase: "playing" }))).toMatchObject({ main: { label: "Pause", disabled: false }, stop: true });
+  });
+
   it("open practice takes the group over", () => {
     expect(listenButtons(listen({ practising: true }))).toEqual({ shown: true, main: null, stop: false, again: false, practice: false });
   });
