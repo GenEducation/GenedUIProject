@@ -887,6 +887,7 @@ export interface StepAction {
   kind:
     | "decide_proposals"
     | "keep_concept"
+    | "accept_correction"
     | "add_activity"
     | "add_question"
     | "more_questions";
@@ -895,6 +896,8 @@ export interface StepAction {
   concept_key?: string;
   concept?: string;
   obligation_key?: string;
+  /** For `accept_correction`: the definition the curriculum audit proposed for the held concept. */
+  proposed_definition?: string;
   /** How many more questions the objective needs. */
   needed?: number | null;
   detail?: string;

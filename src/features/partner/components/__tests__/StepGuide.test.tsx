@@ -40,6 +40,7 @@ const STEPS: StepActions[] = [
 function todo(step: StepActions) {
   const props = {
     onKeep: vi.fn(),
+    onAcceptCorrection: vi.fn(),
     onWrite: vi.fn(),
     onAsk: vi.fn(),
   };
@@ -66,6 +67,33 @@ describe("StepTodo", () => {
       screen.getByRole("button", { name: /ask zoovi to propose/i }),
     );
     expect(props.onAsk).toHaveBeenCalledWith("p5");
+  });
+
+  it("offers the audit's proposed definition beside keep, and accepts it", () => {
+    const props = todo({
+      section_key: "p9",
+      title: "SYNTHETIC: Held",
+      actions: [
+        {
+          kind: "keep_concept",
+          concept_key: "p9:c1",
+          concept: "Synthetic idea",
+          detail: "SYNTHETIC why.",
+        },
+        {
+          kind: "accept_correction",
+          concept_key: "p9:c1",
+          concept: "Synthetic idea",
+          proposed_definition: "SYNTHETIC corrected definition.",
+        },
+      ],
+    });
+    expect(screen.getByText(/SYNTHETIC corrected definition\./)).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: /accept the correction/i }),
+    );
+    expect(props.onAcceptCorrection).toHaveBeenCalledWith("p9:c1");
+    expect(props.onKeep).not.toHaveBeenCalled();
   });
 
   it("names proposals to decide without a button: they are on the step itself", () => {

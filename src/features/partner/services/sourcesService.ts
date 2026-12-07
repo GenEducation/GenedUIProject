@@ -325,6 +325,18 @@ export const sourcesService = {
       )
     ).json(),
 
+  /** Accept the definition the audit proposed for a held concept; the next run applies it to the concept. */
+  acceptCorrection: async (
+    id: string,
+    conceptKey: string,
+  ): Promise<BankPackage> =>
+    (
+      await authFetch(
+        `${sourcePath(id)}/bank/concepts/${encodeURIComponent(conceptKey)}/accept-correction`,
+        { method: "POST" },
+      )
+    ).json(),
+
   /** Add the partner's own question or activity to the chapter's bank, for one objective (ADR 0049). */
   createQuestion: async (
     id: string,

@@ -14,7 +14,7 @@ interface OutcomesCorrectionModalProps {
   onClose: () => void;
 }
 
-/** Choose the learning outcomes a chapter is checked against, then run it again (backend `PUT /v1/sources/{id}/outcomes`).
+/** Choose the learning outcomes a chapter is checked against, then GenEd continues by itself (backend `PUT /v1/sources/{id}/outcomes`).
  * The ones the run found uncovered start unticked; the partner can keep, remove or swap in other outcomes of the same
  * board, subject and grade (never none), and removed outcomes stay in the taxonomy for the chapter that teaches them.
  * Nothing here says an outcome is taught: the run tags the chapter's concepts again and its checks decide. */
@@ -135,9 +135,10 @@ export function OutcomesCorrectionModal({
         </h3>
         <p className="text-sm text-[#1D6315]/60 leading-relaxed mb-4">
           Keep the outcomes this chapter teaches, or choose others of this
-          subject and grade. Saving runs the chapter again; it reuses the pages
-          already read and matches its concepts to the outcomes you choose. A
-          reviewer checks each match before anything is published.
+          subject and grade. GenEd continues automatically once you save: it
+          reuses the pages already read and matches the chapter&apos;s concepts
+          to the outcomes you choose. You do not run anything again. A reviewer
+          checks each match before anything is published.
         </p>
         <ul className="flex flex-col gap-2 mb-5 max-h-72 overflow-y-auto">
           {subject.lo_codes.map((code) => (
@@ -177,7 +178,7 @@ export function OutcomesCorrectionModal({
             loading={busy}
             disabled={!valid || busy}
           >
-            Save and run again
+            Save
           </Button>
         </div>
       </motion.div>
