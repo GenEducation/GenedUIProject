@@ -507,6 +507,12 @@ export interface ReleaseProposal {
   state: "pending" | "accepted" | "rejected";
   content_hash: string;
   content: Record<string, unknown>;
+  /** Set on a question the partner already accepted in question review: it needs no second accept (`state` is `accepted`),
+   * and the partner can still reject it here. */
+  accepted_in_bank?: {
+    accepted_by: string | null;
+    accepted_at: string | null;
+  } | null;
 }
 
 export interface SourceRelease {

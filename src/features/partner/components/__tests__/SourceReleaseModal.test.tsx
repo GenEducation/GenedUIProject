@@ -272,6 +272,58 @@ describe("Reviewing and publishing a chapter", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows a question accepted in question review as accepted, and still lets the partner reject it", async () => {
+    sourcesFixture.setRelease(SID, {
+      ...RELEASE,
+      release: { ...RELEASE.release, proposals: { pending: 4, accepted: 1 } },
+      proposals: RELEASE.proposals.map((p) =>
+        p.kind === "item"
+          ? {
+              ...p,
+              state: "accepted" as const,
+              accepted_in_bank: {
+                accepted_by: "22222222-0000-4000-8000-000000000001",
+                accepted_at: "2026-01-01T00:00:00Z",
+              },
+            }
+          : p,
+      ),
+    });
+    const dialog = await openReview();
+    const questions = within(dialog).getByRole("region", { name: "Questions" });
+    expect(
+      within(questions).getByText("Accepted in question review"),
+    ).toBeInTheDocument();
+    expect(within(questions).getByText("Accepted")).toBeInTheDocument();
+    expect(
+      within(questions).queryByRole("button", {
+        name: "Accept SYNTHETIC question?",
+      }),
+    ).toBeNull();
+    expect(
+      within(dialog).getByRole("button", { name: "Accept all 4" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      within(questions).getByRole("button", {
+        name: "Reject SYNTHETIC question?",
+      }),
+    );
+    fireEvent.change(
+      within(dialog).getByRole("combobox", { name: "Reason for rejecting" }),
+      { target: { value: "bad_key" } },
+    );
+    fireEvent.click(
+      within(dialog).getAllByRole("button", { name: "Reject" }).at(-1)!,
+    );
+    await waitFor(() =>
+      expect(lastReleaseDecisions?.[0]).toMatchObject({
+        decision: "reject",
+        reasons: ["bad_key"],
+      }),
+    );
+  });
+
   it("accepts everything left, then publishes the chapter", async () => {
     const dialog = await openReview();
     fireEvent.click(

@@ -789,7 +789,11 @@ export const sourcesHandlers = [
           recorded: false,
           error: "content changed since it was reviewed",
         };
-      if (p.state !== "pending")
+      // a question accepted in question review is still pending in the backend: the partner may reject it
+      if (
+        p.state !== "pending" &&
+        !(p.accepted_in_bank && d.decision === "reject")
+      )
         return {
           proposal_id: d.proposal_id,
           recorded: false,
