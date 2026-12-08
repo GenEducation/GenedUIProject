@@ -13,6 +13,8 @@ import type {
   RegisterSourceInput,
   SourceProgress,
   SourceState,
+  PartnerScreen,
+  RegenerateStage,
   SourceView,
   OutcomeCheckDecisions,
 } from "../types/sources";
@@ -41,6 +43,10 @@ export interface Subject {
   grade: number;
   board: string;
   publisher: string;
+  /** What the partner sees: working, needs_you, ready_to_publish, live or gened_problem. */
+  partner_state: PartnerScreen;
+  partner_actions: string[];
+  partner_sections: string[];
   state: SourceState;
   /** Why a run failed or needs review, in plain words. */
   detail: string | null;
@@ -85,6 +91,9 @@ export function toSubject(source: SourceView): Subject {
     grade: source.grade,
     board: source.board,
     publisher: source.publisher,
+    partner_state: source.partner_state,
+    partner_actions: source.partner_actions ?? [],
+    partner_sections: source.partner_sections ?? [],
     state: source.state,
     detail: source.detail,
     has_report: source.has_report,
@@ -184,7 +193,14 @@ interface PartnerState {
     sourceId: string,
     decisions: OutcomeCheckDecisions,
   ) => Promise<void>;
-  cancelIngestion: (sourceId: string) => Promise<void>;
+  /** Halt a working chapter at the next unit boundary; committed work is kept (409 when it is not working). */
+  stopIngestion: (sourceId: string) => Promise<void>;
+  /** Redo one stage of a chapter (optionally only some units); spends model calls, so callers confirm first. */
+  regenerateStage: (
+    sourceId: string,
+    stage: RegenerateStage,
+    units?: string[] | null,
+  ) => Promise<void>;
   /** Answer about the pages left out at upload: confirm the cut, or include them (the chapter runs again). */
   decideExcludedPages: (
     sourceId: string,
@@ -517,9 +533,14 @@ export const usePartnerStore = create<PartnerState>((set, get) => ({
     replaceSubject(set, source);
   },
 
-  cancelIngestion: async (sourceId) => {
-    const source = await sourcesService.cancel(sourceId);
-    replaceSubject(set, source);
+  stopIngestion: async (sourceId) => {
+    await sourcesService.stop(sourceId);
+    replaceSubject(set, await sourcesService.get(sourceId));
+  },
+
+  regenerateStage: async (sourceId, stage, units) => {
+    await sourcesService.regenerate(sourceId, stage, units);
+    replaceSubject(set, await sourcesService.get(sourceId));
   },
 
   decideExcludedPages: async (sourceId, decision) => {

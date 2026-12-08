@@ -9,7 +9,8 @@ vi.mock("framer-motion", async () =>
 );
 vi.mock("../IngestedPdfViewer", () => ({ IngestedPdfViewer: () => null }));
 
-import { SubjectRegistry, RUN_POLL_MS } from "../SubjectRegistry";
+import { SubjectRegistry } from "../SubjectRegistry";
+import { WORKING_POLL_MS as RUN_POLL_MS } from "../../utils/partnerLifecycle";
 
 const running = makeSource({
   source_id: "synthetic-polled",

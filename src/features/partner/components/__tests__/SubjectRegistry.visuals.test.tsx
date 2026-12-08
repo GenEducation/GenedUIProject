@@ -20,7 +20,11 @@ vi.mock("framer-motion", async () =>
 // The PDF viewer renders pdf.js; the store's openIngestedPdf is what these tests care about.
 vi.mock("../IngestedPdfViewer", () => ({ IngestedPdfViewer: () => null }));
 
-import { SubjectRegistry, LIST_POLL_MS } from "../SubjectRegistry";
+import { SubjectRegistry } from "../SubjectRegistry";
+import {
+  WORKING_POLL_MS as LIST_POLL_MS,
+  GENED_PROBLEM_COPY,
+} from "../../utils/partnerLifecycle";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:0/test-api";
 
@@ -96,58 +100,51 @@ const renderRegistry = async () => {
 };
 
 describe("SubjectRegistry — chapter sources", () => {
-  it("lists the partner's sources with their state and the actions that state allows", async () => {
+  it("lists the partner's sources by what the partner can do, with no run-again anywhere", async () => {
     await renderRegistry();
 
     const ready = rowFor("SYNTHETIC with visuals");
+    expect(within(ready).getByText("Ready to publish")).toBeInTheDocument();
     expect(
-      within(ready).getByText("Ready for your review"),
-    ).toBeInTheDocument();
-    expect(
-      within(ready).getByRole("button", { name: "Run ingestion again" }),
+      within(ready).getByRole("button", { name: "Publish" }),
     ).toBeInTheDocument();
     expect(
       within(ready).getByRole("button", { name: "Delete" }),
     ).toBeInTheDocument();
 
+    // A never-started source is the one place "Start" appears.
     const fresh = rowFor("SYNTHETIC not started");
-    expect(within(fresh).getByText("Not started")).toBeInTheDocument();
+    expect(within(fresh).getByText(/Needs you/)).toBeInTheDocument();
     expect(
-      within(fresh).getByRole("button", { name: "Start ingestion" }),
-    ).toBeInTheDocument();
-    expect(
-      within(fresh).getByRole("button", { name: "Delete" }),
+      within(fresh).getByRole("button", { name: "Start" }),
     ).toBeInTheDocument();
 
+    // A run that failed on GenEd's side: the plain message, never the raw state, and nothing to press.
     const failed = rowFor("SYNTHETIC failed");
+    expect(within(failed).getByText("GenEd problem")).toBeInTheDocument();
+    expect(within(failed).getByText(GENED_PROBLEM_COPY)).toBeInTheDocument();
+    expect(within(failed).queryByText(/^(failed|invalid)$/i)).toBeNull();
     expect(
-      within(failed).getByText("SYNTHETIC: the PDF could not be read"),
-    ).toBeInTheDocument();
-    expect(
-      within(failed).getByRole("button", { name: "Retry ingestion" }),
-    ).toBeInTheDocument();
+      within(failed).queryByRole("button", { name: /run again|run ingestion again|start again|retry|re-run|rerun|try again/i }),
+    ).toBeNull();
 
     const queued = rowFor("SYNTHETIC queued");
+    expect(within(queued).getByText(/Working/)).toBeInTheDocument();
     expect(
-      within(queued).getByRole("button", { name: "Stop Ingestion" }),
+      within(queued).getByRole("button", { name: "Stop" }),
     ).toBeInTheDocument();
-    expect(
-      within(queued).queryByRole("button", {
-        name: /Start ingestion|Run ingestion again|Retry/,
-      }),
-    ).toBeNull();
-    // Delete is shown but disabled where the server would refuse it, with the reason.
     expect(
       within(queued).getByRole("button", { name: "Delete" }),
-    ).toBeDisabled();
+    ).toBeEnabled();
+
     expect(
-      within(queued).getByTitle(
-        "Stop the queued run first, then delete the chapter.",
-      ),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", {
+        name: /run again|run ingestion again|start again|retry|re-run|rerun|try again/i,
+      }),
+    ).toBeNull();
   });
 
-  it("offers delete on every stage the server allows, asks first, and removes the chapter once the server agrees", async () => {
+  it("offers delete on every non-live chapter, asks first, and removes the chapter once the server agrees", async () => {
     let deletes = 0;
     server.events.on("request:start", ({ request }) => {
       if (request.method === "DELETE") deletes += 1;
@@ -157,16 +154,12 @@ describe("SubjectRegistry — chapter sources", () => {
       "SYNTHETIC with visuals",
       "SYNTHETIC not started",
       "SYNTHETIC failed",
+      "SYNTHETIC queued",
     ]) {
       expect(
         within(rowFor(title)).getByRole("button", { name: "Delete" }),
       ).toBeEnabled();
     }
-    expect(
-      within(rowFor("SYNTHETIC queued")).getByRole("button", {
-        name: "Delete",
-      }),
-    ).toBeDisabled();
 
     fireEvent.click(
       within(rowFor("SYNTHETIC failed")).getByRole("button", {
@@ -195,6 +188,17 @@ describe("SubjectRegistry — chapter sources", () => {
     expect(screen.getByText("SYNTHETIC with visuals")).toBeInTheDocument();
   });
 
+  it("deletes a working chapter too (the server cancels its run first)", async () => {
+    await renderRegistry();
+    fireEvent.click(
+      within(rowFor("SYNTHETIC queued")).getByRole("button", { name: "Delete" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Delete Permanently" }),
+    );
+    await waitFor(() => expect(screen.queryByText("SYNTHETIC queued")).toBeNull());
+  });
+
   it("deletes a ready chapter (waiting for review), which the server now allows", async () => {
     await renderRegistry();
     fireEvent.click(
@@ -210,7 +214,7 @@ describe("SubjectRegistry — chapter sources", () => {
     );
   });
 
-  it("disables delete on a published chapter, with the reason", async () => {
+  it("disables delete on a live chapter, with the reason", async () => {
     sourcesFixture.set(
       makeSource({
         state: "ready",
@@ -233,7 +237,7 @@ describe("SubjectRegistry — chapter sources", () => {
     expect(within(row).getByRole("button", { name: "Delete" })).toBeDisabled();
     expect(
       within(row).getByTitle(
-        "Published chapters can't be deleted: students are learning from them.",
+        "Live chapters can't be deleted: students are learning from them.",
       ),
     ).toBeInTheDocument();
   });
@@ -281,7 +285,7 @@ describe("SubjectRegistry — chapter sources", () => {
     await renderRegistry();
     fireEvent.click(
       within(rowFor("SYNTHETIC not started")).getByRole("button", {
-        name: "Start ingestion",
+        name: "Start",
       }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -289,43 +293,63 @@ describe("SubjectRegistry — chapter sources", () => {
     );
   });
 
-  it("asks before re-running a chapter with results, starts nothing on Cancel, and retries a failed one at once", async () => {
-    let runs = 0;
-    server.events.on("request:start", ({ request }) => {
-      if (
-        request.method === "POST" &&
-        new URL(request.url).pathname.endsWith("/ingestions")
-      )
-        runs += 1;
-    });
+  it("says so plainly when a delete finds the chapter already gone (404)", async () => {
+    server.use(
+      http.delete(`${BASE}/v1/sources/:id`, () =>
+        HttpResponse.json({ message: "not found" }, { status: 404 }),
+      ),
+    );
     await renderRegistry();
-    const rerun = () =>
-      fireEvent.click(
-        within(rowFor("SYNTHETIC with visuals")).getByRole("button", {
-          name: "Run ingestion again",
-        }),
-      );
-
-    rerun();
-    expect(screen.getByText("Run this chapter again?")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByText("Run this chapter again?")).toBeNull();
-
-    rerun();
-    fireEvent.click(screen.getByRole("button", { name: "Run again" }));
-    await waitFor(() => expect(runs).toBe(1));
-
-    // A failed run has nothing to lose: Retry starts straight away.
     fireEvent.click(
-      within(rowFor("SYNTHETIC failed")).getByRole("button", {
-        name: "Retry ingestion",
+      within(rowFor("SYNTHETIC not started")).getByRole("button", {
+        name: "Delete",
       }),
     );
-    expect(screen.queryByText("Run this chapter again?")).toBeNull();
-    await waitFor(() => expect(runs).toBe(2));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Delete Permanently" }),
+    );
+    expect(
+      await screen.findByText("This chapter is already gone."),
+    ).toBeInTheDocument();
   });
 
-  it("keeps polling while a run is queued or running, and stops when none is", async () => {
+  it("stops a working chapter with POST /stop, and explains a 409", async () => {
+    await renderRegistry();
+    fireEvent.click(
+      within(rowFor("SYNTHETIC queued")).getByRole("button", { name: "Stop" }),
+    );
+    await waitFor(() =>
+      expect(
+        within(rowFor("SYNTHETIC queued")).queryByRole("button", {
+          name: "Stop",
+        }),
+      ).toBeNull(),
+    );
+    expect(
+      within(rowFor("SYNTHETIC queued")).getByRole("button", { name: "Continue" }),
+    ).toBeInTheDocument();
+
+    sourcesFixture.set({
+      ...sourcesFixture.get(SYNTHETIC_SOURCE)!,
+      state: "running",
+    });
+    server.use(
+      http.post(`${BASE}/v1/sources/:id/stop`, () =>
+        HttpResponse.json({ message: "x" }, { status: 409 }),
+      ),
+    );
+    await act(() => usePartnerStore.getState().fetchSubjects());
+    fireEvent.click(
+      within(rowFor("SYNTHETIC with visuals")).getByRole("button", {
+        name: "Stop",
+      }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This chapter has already moved on.",
+    );
+  });
+
+  it("keeps polling while a chapter is working, and slows to a GenEd-problem pace when none is", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await renderRegistry();
     const before = listCalls;
@@ -339,7 +363,7 @@ describe("SubjectRegistry — chapter sources", () => {
     await act(() => vi.advanceTimersByTimeAsync(LIST_POLL_MS));
     await waitFor(() =>
       expect(
-        within(rowFor("SYNTHETIC queued")).getByText("Ready for your review"),
+        within(rowFor("SYNTHETIC queued")).getByText("Ready to publish"),
       ).toBeInTheDocument(),
     );
     const settled = listCalls;
@@ -371,7 +395,7 @@ describe("SubjectRegistry — chapter sources", () => {
 
     const row = rowFor("SYNTHETIC running");
     expect(within(row).getByRole("status")).toHaveTextContent(
-      "Reading pages · 12 of 36 pages",
+      "Working: Reading pages",
     );
     expect(within(row).getByText("42%")).toBeInTheDocument();
     const bar = within(row).getByRole("progressbar");
@@ -394,12 +418,12 @@ describe("SubjectRegistry — ingestion report", () => {
 
     expect(
       within(rowFor("SYNTHETIC not started")).queryByRole("button", {
-        name: /report|needs fixing/,
+        name: /report/i,
       }),
     ).toBeNull();
     fireEvent.click(
       within(rowFor("SYNTHETIC with visuals")).getByRole("button", {
-        name: "What needs fixing",
+        name: "Report",
       }),
     );
 

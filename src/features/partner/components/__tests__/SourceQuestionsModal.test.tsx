@@ -99,7 +99,7 @@ beforeEach(() => {
 async function openQuestions() {
   render(<SubjectRegistry onUploadClick={vi.fn()} />);
   fireEvent.click(
-    await screen.findByRole("button", { name: "Answer 1 question" }),
+    await screen.findByRole("button", { name: "Answer questions" }),
   );
   const dialog = await screen.findByRole("dialog");
   await within(dialog).findByText("SYNTHETIC proposed concept");
@@ -110,10 +110,10 @@ describe("Answering a chapter's reconciliation questions", () => {
   it("shows the button only on a chapter waiting for answers", async () => {
     render(<SubjectRegistry onUploadClick={vi.fn()} />);
     expect(
-      await screen.findByRole("button", { name: "Answer 1 question" }),
+      await screen.findByRole("button", { name: "Answer questions" }),
     ).toBeInTheDocument();
     expect(
-      screen.getAllByRole("button", { name: /Answer \d+ question/ }),
+      screen.getAllByRole("button", { name: /Answer questions/ }),
     ).toHaveLength(1);
   });
 
@@ -138,7 +138,7 @@ describe("Answering a chapter's reconciliation questions", () => {
     expect(within(dialog).getByText("70% alike")).toBeInTheDocument();
   });
 
-  it("saves 'same as' a concept of this chapter, then offers to run the chapter again", async () => {
+  it("saves 'same as' a concept of this chapter, then finishes with nothing to run", async () => {
     const dialog = await openQuestions();
     const save = within(dialog).getByRole("button", { name: "Save answers" });
     expect(save).toBeDisabled();
@@ -151,13 +151,13 @@ describe("Answering a chapter's reconciliation questions", () => {
         "2.7:proposal": { decision: "same_as", proposal_key: "2.1:key1" },
       }),
     );
-    const rerun = await within(dialog).findByRole("button", {
-      name: "Run the chapter again",
-    });
-    fireEvent.click(rerun);
+    expect(
+      within(dialog).queryByRole("button", { name: /run the chapter again/i }),
+    ).toBeNull();
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Done" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(sourcesFixture.get(SID)!.state).toBe("queued");
+    expect(sourcesFixture.get(SID)!.state).not.toBe("queued");
   });
 
   it("saves a match to a published concept", async () => {
@@ -231,7 +231,7 @@ describe("Answering a chapter's reconciliation questions", () => {
     expect(chosen.value).toBe("same_as:2.4:key4");
     expect(within(dialog).getByText("60% alike")).toBeInTheDocument();
     expect(
-      within(dialog).getByRole("button", { name: "Run the chapter again" }),
+      within(dialog).getByRole("button", { name: "Done" }),
     ).toBeInTheDocument();
   });
 });

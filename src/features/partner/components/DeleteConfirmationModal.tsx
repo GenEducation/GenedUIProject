@@ -19,6 +19,9 @@ interface DeleteConfirmationModalProps {
   /** `caution`: a teal, non-red treatment for actions that redo work rather than destroy it. */
   tone?: "danger" | "caution";
   icon?: LucideIcon;
+  /** Extra content under the message (a choice the confirm depends on). */
+  children?: React.ReactNode;
+  confirmDisabled?: boolean;
 }
 
 export function DeleteConfirmationModal({
@@ -33,6 +36,8 @@ export function DeleteConfirmationModal({
   cancelLabel = "Keep It",
   tone = "danger",
   icon: Icon = AlertTriangle,
+  children,
+  confirmDisabled = false,
 }: DeleteConfirmationModalProps) {
   return (
     <AnimatePresence>
@@ -67,6 +72,7 @@ export function DeleteConfirmationModal({
               <p className="text-sm text-[#1D6315]/60 leading-relaxed mb-8">
                 {message}
               </p>
+              {children}
 
               {/* Error message */}
               {error && (
@@ -82,6 +88,7 @@ export function DeleteConfirmationModal({
                   size="lg"
                   fullWidth
                   loading={isLoading}
+                  disabled={confirmDisabled}
                   onClick={onConfirm}
                 >
                   {confirmLabel}

@@ -1455,13 +1455,7 @@ export function AssessmentBankPanel({
 
   return (
     <div className="@container flex flex-col gap-4">
-      {authoringProblem && (
-        <AuthoringProblemNotice
-          sourceId={sourceId}
-          problem={authoringProblem}
-          onRetried={() => void load()}
-        />
-      )}
+      {authoringProblem && <AuthoringProblemNotice />}
       {/* The chapter at a glance: how far the review is, and anything wrong on GenEd's side. */}
       <div className="rounded-3xl bg-white border border-[#1D6315]/8 p-4 flex flex-col gap-3">
         <div className="flex items-center gap-4">

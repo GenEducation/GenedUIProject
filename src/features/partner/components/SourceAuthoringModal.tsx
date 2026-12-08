@@ -10,7 +10,6 @@ import {
   Info,
   Loader2,
   PenLine,
-  Play,
   Plus,
   Sparkles,
   Trash2,
@@ -52,7 +51,6 @@ interface SourceAuthoringModalProps {
   /** Questions saved: the registry refreshes. */
   onSaved: () => void;
   /** Queue the chapter's next run, which takes the questions to the worker. */
-  onRerun: (subject: Subject) => Promise<void>;
 }
 
 /** A printed question's key while being typed: the chosen option, a number, or accepted words (one per line). */
@@ -166,7 +164,6 @@ function AuthoringBody({
   subject,
   onClose,
   onSaved,
-  onRerun,
 }: SourceAuthoringModalProps & { subject: Subject }) {
   const [data, setData] = useState<AuthoringResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -180,7 +177,6 @@ function AuthoringBody({
   const [tab, setTab] = useState<Tab>("ai");
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [rerunning, setRerunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const tabsId = useId();
 
@@ -281,24 +277,6 @@ function AuthoringBody({
     } finally {
       setSaving(false);
     }
-  };
-
-  const rerun = async () => {
-    setRerunning(true);
-    setError(null);
-    try {
-      await onRerun(subject);
-      onClose();
-    } catch (e) {
-      setError(
-        asError(e).message || "The chapter didn't start. Please try again.",
-      );
-      setRerunning(false);
-    }
-  };
-
-  const saveAndRun = async () => {
-    if (await save()) await rerun();
   };
 
   const putAdded = (q: AddedQuestion) => {
@@ -601,7 +579,7 @@ function AuthoringBody({
                               touch();
                             }}
                             onSubmit={() => {
-                              if (dirty && !editing && !saving && !rerunning)
+                              if (dirty && !editing && !saving)
                                 void save();
                             }}
                             onRewrite={
@@ -663,15 +641,9 @@ function AuthoringBody({
                   className="text-emerald-600"
                   aria-hidden
                 />
-                {plural(total, pictureDecisions ? "change" : "decision")} saved. Prepare the release to apply them.
+                {plural(total, pictureDecisions ? "change" : "decision")} saved. GenEd carries on by itself.
               </p>
-              <Button
-                leadingIcon={<Play size={14} />}
-                loading={rerunning}
-                onClick={() => void rerun()}
-              >
-                Prepare release
-              </Button>
+              <Button onClick={onClose}>Done</Button>
             </div>
           ) : (
             <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -703,19 +675,11 @@ function AuthoringBody({
               <div className="flex gap-2">
                 <Button
                   variant="outline"
-                  disabled={!dirty || !!editing || rerunning}
-                  loading={saving && !rerunning}
+                  disabled={!dirty || !!editing}
+                  loading={saving}
                   onClick={() => void save()}
                 >
-                  Save for later
-                </Button>
-                <Button
-                  leadingIcon={<Play size={14} />}
-                  disabled={total === 0 || !!editing || saving}
-                  loading={rerunning}
-                  onClick={() => void saveAndRun()}
-                >
-                  Save and prepare release
+                  Save
                 </Button>
               </div>
             </div>

@@ -84,7 +84,7 @@ describe("SubjectRegistry — correcting a chapter core files differently", () =
     render(<SubjectRegistry onUploadClick={vi.fn()} />);
     await screen.findByText("SYNTHETIC wrong title");
     expect(
-      screen.getByText("Check the chapter's number and title"),
+      screen.getByText(/Check the chapter details/),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Upload again" })).toBeNull();
     const dialog = openCorrection();

@@ -16,6 +16,22 @@ export type SourceState =
   | "ready"
   | "failed";
 
+/** What the partner sees of a chapter (`SourceView.partner_state`); the only field the screens branch on. */
+export type PartnerScreen =
+  | "working"
+  | "needs_you"
+  | "ready_to_publish"
+  | "live"
+  | "gened_problem";
+
+/** `POST /v1/sources/{id}/regenerate`: the stages a partner may redo, scoped by `units`. */
+export type RegenerateStage =
+  | "read_pages"
+  | "concepts"
+  | "printed_questions"
+  | "lo_mapping"
+  | "figure_roles";
+
 export interface ActivityEvaluationPass {
   model_key: string;
   model_version: string | null;
@@ -42,73 +58,17 @@ export interface ActivityReview {
   created_at: string;
 }
 
-/** States a partner may start (or re-run) a source from. */
-export const STARTABLE_STATES: ReadonlySet<SourceState> = new Set([
-  "registered",
-  "review_needed",
-  "invalid",
-  "ready",
-  "failed",
-]);
-
 /**
- * States a source may be deleted in: every state but `queued` (cancel it first) and `running` (it cannot be stopped).
- * A source whose chapter was published is never deleted, whatever its state (see `deleteBlockedReason`).
- */
-export const DELETABLE_STATES: ReadonlySet<SourceState> = new Set([
-  "registered",
-  "review_needed",
-  "invalid",
-  "ready",
-  "failed",
-]);
-
-/**
- * Why the server would refuse to delete this source (`DELETE /v1/sources/{id}`), or null when it would not. The server
- * also refuses a source an older, published run came from, which the list cannot see; its 409 says so.
+ * Why a chapter cannot be deleted, or null. Only a live chapter is refused (students are learning from it); any other
+ * chapter can go, a working one after the server cancels its run. The server's 409 still shows if it disagrees.
  */
 export function deleteBlockedReason(source: {
-  state: SourceState;
-  release?: SourceReleaseRef | null;
+  partner_state: PartnerScreen;
 }): string | null {
-  if (source.release?.state === "published")
-    return "Published chapters can't be deleted: students are learning from them.";
-  if (source.state === "queued")
-    return "Stop the queued run first, then delete the chapter.";
-  if (source.state === "running")
-    return "A run in progress can't be stopped. Delete the chapter once it finishes.";
-  return null;
+  return source.partner_state === "live"
+    ? "Live chapters can't be deleted: students are learning from them."
+    : null;
 }
-
-/** States the worker is still on; the registry keeps polling while any row is in one. */
-export const ACTIVE_STATES: ReadonlySet<SourceState> = new Set([
-  "queued",
-  "running",
-]);
-
-/**
- * The registry's status filter, in the order a run moves through them. Worded as the rows say it (`NEXT_STEP_COPY`):
- * the filter can only ask the server for a state, so each hint names the row titles that state can show.
- */
-export const SOURCE_STATE_LABELS: Record<SourceState, string> = {
-  registered: "Not started",
-  queued: "Waiting to start",
-  running: "Processing",
-  review_needed: "Confirm concepts",
-  invalid: "Needs a fix",
-  ready: "Ready for review or live",
-  failed: "Something went wrong",
-};
-
-export const SOURCE_STATE_HINTS: Record<SourceState, string> = {
-  registered: "Uploaded, not run yet",
-  queued: "In line for a run",
-  running: "Reading, understanding or building",
-  review_needed: "Tell us which concepts are the same",
-  invalid: "Upload again, add questions or accept redraws",
-  ready: "Ready for your review, or live for students",
-  failed: "The run stopped; run it again",
-};
 
 /** The stages of an ingestion run, in order (backend `gened_ingestion.progress.STAGES`). A run without teaching
  * visuals skips `visuals`. */
@@ -315,10 +275,15 @@ export interface GenedProblem {
   /** For `authoring`: the lesson part, or null for the chapter's own first authoring. */
   section_key?: string | null;
   message: string;
-  action: "try_again";
 }
 
 export interface SourceView {
+  /** The screen to show: working, needs_you, ready_to_publish, live or gened_problem. */
+  partner_state: PartnerScreen;
+  /** What the partner does now, one code each (see `utils/partnerLifecycle`). */
+  partner_actions: string[];
+  /** With `approve_questions` after a change: the lesson parts that need the partner again. */
+  partner_sections: string[];
   /** Set when automatic retries are used up. Absent on an older server. */
   gened_problem?: GenedProblem | null;
   source_id: string;

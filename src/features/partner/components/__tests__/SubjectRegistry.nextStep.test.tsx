@@ -68,15 +68,13 @@ beforeEach(() => {
 });
 
 describe("SubjectRegistry — the next step after a run", () => {
-  it("offers an upload prefilled from the chapter, never a re-run that would end the same way", async () => {
+  it("offers an upload prefilled from the chapter, and no re-run", async () => {
     const onUpload = vi.fn();
     render(<SubjectRegistry onUploadClick={onUpload} />);
     await screen.findByText("SYNTHETIC no questions");
+    expect(screen.getByText(/Upload the right pages/)).toBeInTheDocument();
     expect(
-      screen.getByText("Upload pages that include the exercises"),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: /Run ingestion again/ }),
+      screen.queryByRole("button", { name: /run again|run ingestion again|start again|retry|re-run|rerun|try again/i }),
     ).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Upload again" }));
@@ -85,24 +83,15 @@ describe("SubjectRegistry — the next step after a run", () => {
     );
   });
 
-  it("explains the failed checks and who can fix each in the ingestion path", async () => {
+  it("shows plain check names, never a finding code, in the run details", async () => {
     render(<SubjectRegistry onUploadClick={vi.fn()} />);
     await screen.findByText("SYNTHETIC no questions");
     fireEvent.click(screen.getByRole("button", { name: /Run details/ }));
-    const next = screen.getByRole("note", { name: "What to do next" });
-    const checks = within(next).getByRole("list", {
-      name: "Checks that did not pass",
+    const panel = screen.getByRole("region", {
+      name: "SYNTHETIC no questions: ingestion path",
     });
-    expect(
-      within(checks).getByText(
-        /Too few questions Zoovi can check · you can fix this/,
-      ),
-    ).toBeInTheDocument();
-    expect(
-      within(checks).getByText(
-        /A Zoovi check did not pass · A fix on GenEd's side is needed/,
-      ),
-    ).toBeInTheDocument();
+    expect(panel).not.toHaveTextContent(/single_component_share|plan_gate_order/);
+    expect(panel).not.toHaveTextContent(/\b(invalid|failed)\b/i);
     fireEvent.click(screen.getByRole("button", { name: /Show all \d steps/ }));
     const steps = screen.getByRole("group", { name: "Ingestion steps" });
     expect(
@@ -112,7 +101,7 @@ describe("SubjectRegistry — the next step after a run", () => {
 });
 
 describe("SubjectRegistry — a published chapter", () => {
-  it("shows Live and no review button once published", async () => {
+  it("shows Live, no publish button and no raw state once published", async () => {
     sourcesFixture.reset(() => [
       makeSource({
         source_id: "synthetic-published",
@@ -132,19 +121,19 @@ describe("SubjectRegistry — a published chapter", () => {
       }),
     ]);
     render(<SubjectRegistry onUploadClick={vi.fn()} />);
-    expect(await screen.findByText("Live for students")).toBeInTheDocument();
+    expect(await screen.findByText("Live")).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /Review & publish/ }),
+      screen.queryByRole("button", { name: /Publish|Review & publish/ }),
     ).not.toBeInTheDocument();
   });
 
-  it("offers Retry on a lost running run the server says to run again, and starts it", async () => {
-    const lost = makeSource({
-      source_id: "synthetic-lost-run",
+  it("shows a working chapter's progress with Stop, and nothing to re-run, even when it has been quiet for a while", async () => {
+    const quiet = makeSource({
+      source_id: "synthetic-quiet-run",
       state: "running",
       chapter: {
         ordinal: 3,
-        title: "SYNTHETIC lost run",
+        title: "SYNTHETIC quiet run",
         first_pdf_page: 1,
         last_pdf_page: 1,
       },
@@ -158,24 +147,18 @@ describe("SubjectRegistry — a published chapter", () => {
         percent: 50,
         updated_at: "2026-10-13T09:05:00Z",
       },
-      outcome: {
-        next_step: "run_again",
-        findings: [],
-        can_run_again: true,
-        run_again_blocked: null,
-      },
     });
-    sourcesFixture.reset(() => [lost]);
+    sourcesFixture.reset(() => [quiet]);
     render(<SubjectRegistry onUploadClick={vi.fn()} />);
-    await screen.findByText("SYNTHETIC lost run");
-    expect(screen.getByText(/^No update since /)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Retry ingestion" }));
-    expect(
-      await screen.findByText("Waiting in line to start"),
-    ).toBeInTheDocument();
+    await screen.findByText("SYNTHETIC quiet run");
+    expect(screen.getByRole("status")).toHaveTextContent("Working: ");
+    expect(screen.getByText("50%")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
+    expect(screen.queryByText(/^No update since /)).toBeNull();
+    expect(screen.queryByRole("button", { name: /run again|run ingestion again|start again|retry|re-run|rerun|try again/i })).toBeNull();
   });
 
-  it("tells the partner it is GenEd's problem once automatic retries are used up", async () => {
+  it("tells the partner it is GenEd's problem, saves their work, and offers no button", async () => {
     const problem = makeSource({
       source_id: "synthetic-gened-problem",
       state: "failed",
@@ -190,66 +173,26 @@ describe("SubjectRegistry — a published chapter", () => {
         attempts: 3,
         at: "2026-10-13T09:05:00Z",
         message: "",
-        action: "try_again",
-      },
-      outcome: {
-        next_step: "run_again",
-        findings: [],
-        can_run_again: true,
-        run_again_blocked: null,
       },
     });
     sourcesFixture.reset(() => [problem]);
     render(<SubjectRegistry onUploadClick={vi.fn()} />);
     await screen.findByText("SYNTHETIC gened problem");
+    expect(screen.getByText("GenEd problem")).toBeInTheDocument();
+    expect(
+      screen.getByText("GenEd is fixing this automatically; your work is saved."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^(failed|invalid)$/i)).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /run again|run ingestion again|start again|retry|re-run|rerun|try again/i }),
+    ).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Run details/ }));
     expect(
-      screen.getByText("GenEd had a problem processing this chapter"),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Your work is saved/)).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Retry ingestion" }),
-    ).toBeInTheDocument();
-  });
-
-  it("offers no run button on a running run the server has not given up on", async () => {
-    const live = makeSource({
-      source_id: "synthetic-live-run",
-      state: "running",
-      chapter: {
-        ordinal: 4,
-        title: "SYNTHETIC live run",
-        first_pdf_page: 1,
-        last_pdf_page: 1,
-      },
-      progress: {
-        stage: "questions",
-        step: 5,
-        steps: 9,
-        done: 0,
-        total: 0,
-        percent: 50,
-        updated_at: new Date().toISOString(),
-      },
-      outcome: {
-        next_step: "wait",
-        findings: [],
-        can_run_again: false,
-        run_again_blocked: "already_running",
-      },
-    });
-    sourcesFixture.reset(() => [live]);
-    render(<SubjectRegistry onUploadClick={vi.fn()} />);
-    await screen.findByText("SYNTHETIC live run");
-    expect(
-      screen.queryByRole("button", {
-        name: /Retry ingestion|Run ingestion again/,
-      }),
+      screen.queryByRole("button", { name: /run again|run ingestion again|start again|retry|re-run|rerun|try again/i }),
     ).toBeNull();
-    expect(screen.queryByText(/^No update since /)).toBeNull();
   });
 
-  it("offers Review & publish only when the server's next step is review_release", async () => {
+  it("offers Publish only on a chapter that is ready to publish", async () => {
     const base = { state: "ready" as const, has_report: true, release: null };
     const toReview = makeSource({
       ...base,
@@ -267,12 +210,12 @@ describe("SubjectRegistry — a published chapter", () => {
         run_again_blocked: null,
       },
     });
-    const toVisuals = makeSource({
+    const toFix = makeSource({
       ...base,
-      source_id: "synthetic-to-visuals",
+      source_id: "synthetic-to-fix",
       chapter: {
         ordinal: 6,
-        title: "SYNTHETIC to visuals",
+        title: "SYNTHETIC to fix",
         first_pdf_page: 1,
         last_pdf_page: 1,
       },
@@ -283,23 +226,19 @@ describe("SubjectRegistry — a published chapter", () => {
         run_again_blocked: "same_result",
       },
     });
-    sourcesFixture.reset(() => [toReview, toVisuals]);
+    sourcesFixture.reset(() => [toReview, toFix]);
     render(<SubjectRegistry onUploadClick={vi.fn()} />);
     await screen.findByText("SYNTHETIC to review");
-    expect(
-      screen.getAllByRole("button", { name: /Review & publish/ }),
-    ).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Publish" })).toHaveLength(1);
     const row = document.querySelector(
-      '[data-source-row="synthetic-to-visuals"]',
+      '[data-source-row="synthetic-to-fix"]',
     ) as HTMLElement;
-    expect(
-      within(row).queryByRole("button", { name: /Review & publish/ }),
-    ).toBeNull();
+    expect(within(row).queryByRole("button", { name: "Publish" })).toBeNull();
   });
 });
 
 describe("SubjectRegistry — the filter bar", () => {
-  it("applies the filters on Enter, from the search box or a dropdown", async () => {
+  it("applies the filters on Enter, from the search box or a dropdown (no raw-status filter)", async () => {
     const user = userEvent.setup();
     render(<SubjectRegistry onUploadClick={vi.fn()} />);
     await screen.findByText("SYNTHETIC no questions");
@@ -319,7 +258,8 @@ describe("SubjectRegistry — the filter bar", () => {
     );
 
     await user.clear(screen.getByPlaceholderText("Book or chapter title..."));
-    screen.getByRole("combobox", { name: "Status" }).focus();
+    expect(screen.queryByRole("combobox", { name: "Status" })).toBeNull();
+    screen.getByRole("combobox", { name: /Subject/ }).focus();
     await user.keyboard("{Enter}");
     await waitFor(() =>
       expect(usePartnerStore.getState().subjectFilters).toEqual({}),
@@ -346,7 +286,7 @@ describe("SubjectRegistry — Zoovi's prepared questions (backend ADR 0047)", ()
     render(<SubjectRegistry onUploadClick={vi.fn()} />);
     await screen.findByText("SYNTHETIC running");
     expect(
-      screen.getAllByRole("button", { name: "Review decisions" }),
+      screen.getAllByRole("button", { name: "Review questions" }),
     ).toHaveLength(1);
   });
 });

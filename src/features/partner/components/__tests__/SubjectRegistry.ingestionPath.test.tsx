@@ -76,10 +76,10 @@ describe("SubjectRegistry — ingestion path", () => {
       name: "SYNTHETIC path chapter: ingestion path",
     });
 
-    // What it needs first, the run in phases with what each produced, and the upload in one line.
+    // The run in phases with what each produced, and the upload in one line.
     expect(
-      within(panel).getByRole("note", { name: "What to do next" }),
-    ).toHaveTextContent("Ready for your review");
+      within(panel).queryByRole("note", { name: "What to do next" }),
+    ).toBeNull();
     const phases = within(panel).getByRole("list", { name: "Run phases" });
     expect(
       within(phases).getByText("36 pages · 1 unreadable"),
