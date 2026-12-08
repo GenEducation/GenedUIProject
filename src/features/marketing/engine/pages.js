@@ -69,7 +69,26 @@ export const homeHtml = () => `
       <div id="beats">${homeBeats()}</div>
     </div>
   </div>
+  ${waysSection()}
   <div id="tail" class="tail">${tailHtml()}</div>`;
+
+/**
+ * Phones only: the two ways to learn as a section of their own after the story, instead of a beat inside it. It ships
+ * hidden (wider screens tell this as a story beat, and the copy isn't announced twice); engine/run-home.js shows it on
+ * phones and puts in the device picture, drawn from the live 3D device.
+ */
+const waysSection = () => `
+  <section class="ways-m" aria-labelledby="ways-m-h" hidden>
+    <h2 id="ways-m-h">${rich(C.ways.title)}</h2>
+    <div class="ways-m-item ways-m-dev">
+      <div class="ways-m-pic ways-m-shot" role="img" aria-label="The Zoovi device"></div>
+      <h3>${esc(C.ways.device.title)}</h3><p>${esc(C.ways.device.body)}</p>
+    </div>
+    <div class="ways-m-item ways-m-web">
+      <div class="ways-m-pic">${webTablet()}</div>
+      <h3>${esc(C.ways.web.title)}</h3><p>${esc(C.ways.web.body)}</p>
+    </div>
+  </section>`;
 
 /* ------------------------------------------------------------------ For Parents (A, "The Window") ------------------------------------------------------------------ */
 export const parentsHtml = () => {

@@ -94,6 +94,16 @@ afterEach(() => {
 
 const rowFor = (title: string) =>
   screen.getByText(title).closest(".group") as HTMLElement;
+/** Opens the row's ⋯ menu and gives back the menu (the newest one, when several rows' menus were opened). */
+async function openMenu(row: HTMLElement) {
+  fireEvent.click(within(row).getByRole("button", { name: "More options" }));
+  await screen.findAllByRole("menu");
+  return screen.getAllByRole("menu").at(-1)!;
+}
+/** The row's Delete, which lives in its ⋯ menu. */
+async function deleteItem(row: HTMLElement) {
+  return within(await openMenu(row)).getByRole("menuitem", { name: "Delete chapter" });
+}
 const renderRegistry = async () => {
   render(<SubjectRegistry onUploadClick={vi.fn()} />);
   await screen.findByText("SYNTHETIC with visuals");
@@ -109,7 +119,7 @@ describe("SubjectRegistry — chapter sources", () => {
       within(ready).getByRole("button", { name: "Publish" }),
     ).toBeInTheDocument();
     expect(
-      within(ready).getByRole("button", { name: "Delete" }),
+      (await deleteItem(ready)),
     ).toBeInTheDocument();
 
     // A never-started source is the one place "Start" appears.
@@ -134,7 +144,7 @@ describe("SubjectRegistry — chapter sources", () => {
       within(queued).getByRole("button", { name: "Stop" }),
     ).toBeInTheDocument();
     expect(
-      within(queued).getByRole("button", { name: "Delete" }),
+      (await deleteItem(queued)),
     ).toBeEnabled();
 
     expect(
@@ -157,14 +167,12 @@ describe("SubjectRegistry — chapter sources", () => {
       "SYNTHETIC queued",
     ]) {
       expect(
-        within(rowFor(title)).getByRole("button", { name: "Delete" }),
+        (await deleteItem(rowFor(title))),
       ).toBeEnabled();
     }
 
     fireEvent.click(
-      within(rowFor("SYNTHETIC failed")).getByRole("button", {
-        name: "Delete",
-      }),
+      (await deleteItem(rowFor("SYNTHETIC failed"))),
     );
     expect(await screen.findByText("Delete this chapter?")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Keep It" }));
@@ -174,9 +182,7 @@ describe("SubjectRegistry — chapter sources", () => {
     expect(deletes).toBe(0);
 
     fireEvent.click(
-      within(rowFor("SYNTHETIC failed")).getByRole("button", {
-        name: "Delete",
-      }),
+      (await deleteItem(rowFor("SYNTHETIC failed"))),
     );
     fireEvent.click(
       await screen.findByRole("button", { name: "Delete Permanently" }),
@@ -191,7 +197,7 @@ describe("SubjectRegistry — chapter sources", () => {
   it("deletes a working chapter too (the server cancels its run first)", async () => {
     await renderRegistry();
     fireEvent.click(
-      within(rowFor("SYNTHETIC queued")).getByRole("button", { name: "Delete" }),
+      (await deleteItem(rowFor("SYNTHETIC queued"))),
     );
     fireEvent.click(
       await screen.findByRole("button", { name: "Delete Permanently" }),
@@ -202,9 +208,7 @@ describe("SubjectRegistry — chapter sources", () => {
   it("deletes a ready chapter (waiting for review), which the server now allows", async () => {
     await renderRegistry();
     fireEvent.click(
-      within(rowFor("SYNTHETIC with visuals")).getByRole("button", {
-        name: "Delete",
-      }),
+      (await deleteItem(rowFor("SYNTHETIC with visuals"))),
     );
     fireEvent.click(
       await screen.findByRole("button", { name: "Delete Permanently" }),
@@ -234,12 +238,11 @@ describe("SubjectRegistry — chapter sources", () => {
     );
     await renderRegistry();
     const row = await waitFor(() => rowFor("SYNTHETIC published"));
-    expect(within(row).getByRole("button", { name: "Delete" })).toBeDisabled();
-    expect(
-      within(row).getByTitle(
-        "Live chapters can't be deleted: students are learning from them.",
-      ),
-    ).toBeInTheDocument();
+    const del = await deleteItem(row);
+    expect(del).toBeDisabled();
+    expect(del).toHaveAccessibleDescription(
+      "Live chapters can't be deleted: students are learning from them.",
+    );
   });
 
   it("shows the server's reason in the confirm when it refuses a delete, and keeps the chapter", async () => {
@@ -257,9 +260,7 @@ describe("SubjectRegistry — chapter sources", () => {
     );
     await renderRegistry();
     fireEvent.click(
-      within(rowFor("SYNTHETIC with visuals")).getByRole("button", {
-        name: "Delete",
-      }),
+      (await deleteItem(rowFor("SYNTHETIC with visuals"))),
     );
     fireEvent.click(
       await screen.findByRole("button", { name: "Delete Permanently" }),
@@ -301,9 +302,7 @@ describe("SubjectRegistry — chapter sources", () => {
     );
     await renderRegistry();
     fireEvent.click(
-      within(rowFor("SYNTHETIC not started")).getByRole("button", {
-        name: "Delete",
-      }),
+      (await deleteItem(rowFor("SYNTHETIC not started"))),
     );
     fireEvent.click(
       await screen.findByRole("button", { name: "Delete Permanently" }),
@@ -394,7 +393,7 @@ describe("SubjectRegistry — chapter sources", () => {
     await renderRegistry();
 
     const row = rowFor("SYNTHETIC running");
-    expect(within(row).getByRole("status")).toHaveTextContent(
+    expect(row.querySelector("[data-partner-state]")).toHaveTextContent(
       "Working: Reading pages",
     );
     expect(within(row).getByText("42%")).toBeInTheDocument();
@@ -483,9 +482,7 @@ describe("SubjectRegistry — redraws", () => {
     await renderRegistry();
 
     const row = rowFor("SYNTHETIC with visuals");
-    expect(
-      await within(row).findByTitle("1 redraw still drawing"),
-    ).toBeInTheDocument();
+    expect(await within(row).findByTitle("1 redraw still drawing")).toBeInTheDocument();
     expect(screen.queryByText(/All redraws for/)).toBeNull();
 
     // The worker finishes: a new version waits for review. Closing the popup re-reads the tallies.
@@ -497,9 +494,7 @@ describe("SubjectRegistry — redraws", () => {
       result_candidate_id: next.id,
       finished_at: "2026-01-01T00:02:00Z",
     };
-    fireEvent.click(
-      within(row).getByRole("button", { name: /Review visuals/ }),
-    );
+    fireEvent.click(within(row).getByRole("button", { name: /Review visuals/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Close" }));
 
     const notice = (

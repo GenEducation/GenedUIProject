@@ -122,6 +122,22 @@ describe("StepTodo", () => {
     expect(props.onAsk).toHaveBeenCalledWith("p7");
   });
 
+  it("leaves asking Zoovi to the page when the page has its own control", () => {
+    render(
+      <StepTodo
+        step={STEPS[1]}
+        busy={null}
+        onKeep={vi.fn()}
+        onAcceptCorrection={vi.fn()}
+        onWrite={vi.fn()}
+        onAsk={vi.fn()}
+        showAsk={false}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /ask zoovi/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /write a question/i })).toBeTruthy();
+  });
+
   it("names proposals to decide without a button: they are on the step itself", () => {
     todo(STEPS[0]);
     expect(

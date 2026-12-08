@@ -2,10 +2,11 @@
 
 import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CheckCircle2, Images, RotateCw, X } from "lucide-react";
+import { ArrowRight, Check, CheckCircle2, Images, RotateCw, SkipForward, Smartphone, X } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import type { Subject } from "../../store/usePartnerStore";
+import { StateChip } from "../StateMark";
 import type {
   CandidateState,
   VisualDecisionOut,
@@ -14,6 +15,9 @@ import type {
 import type { VisualCounts } from "../../hooks/useVisualsIndex";
 import { useVisualsList } from "../../hooks/useVisualsList";
 import { useRedrawList } from "../../hooks/useRedrawList";
+import { useDevicePictures } from "../../hooks/useDevicePictures";
+import { DEVICE_STATUS, needsFix, pictureAdvice } from "./deviceStatus";
+import type { DevicePictureItem } from "../../types/sources";
 import { VisualCard } from "./VisualCard";
 import { RedrawList } from "./RedrawList";
 import { RedrawTallyBar } from "./RedrawTallyBar";
@@ -107,6 +111,12 @@ function VisualsModalBody({
   // Said once a reject asked for a redraw: the review moves on to the next visual, so the request would go unseen.
   const [notice, setNotice] = useState<string | null>(null);
   const redraws = useRedrawList(subject.source_id);
+  const device = useDevicePictures(subject.source_id);
+  /** Accepted pictures the device won't show yet that the partner can fix now (marked readable, re-cropped). */
+  const toFix = device.items.filter(needsFix);
+  /** A guided run through ``toFix``: the ids as it started, and how far it got. */
+  const [run, setRun] = useState<{ ids: string[]; at: number } | null>(null);
+  const [runDone, setRunDone] = useState(false);
 
   // The pending list is always loaded: it drives "next" after a decision, whatever tab is showing.
   const pending = useVisualsList(subject.source_id, "pending");
@@ -140,6 +150,7 @@ function VisualsModalBody({
     void pending.refresh();
     if (tab !== "pending" && tab !== "redraws") void other.refresh();
     void redraws.refresh();
+    void device.refresh();
     onChanged();
     setNotice(
       result?.regeneration_id
@@ -153,8 +164,31 @@ function VisualsModalBody({
     void pending.refresh();
     if (tab !== "pending" && tab !== "redraws") void other.refresh();
     void redraws.refresh();
+    void device.refresh();
     onChanged();
   };
+
+  const startRun = () => {
+    const ids = toFix.map((p) => p.candidate_id);
+    if (!ids.length) return;
+    setRunDone(false);
+    setRun({ ids, at: 0 });
+    setSelectedId(ids[0]);
+  };
+  const advanceRun = () => {
+    if (!run) return;
+    const at = run.at + 1;
+    if (at >= run.ids.length) {
+      setRun(null);
+      setSelectedId(null);
+      setRunDone(true);
+      refreshAll();
+      return;
+    }
+    setRun({ ...run, at });
+    setSelectedId(run.ids[at]);
+  };
+  const inRun = !!run && selectedId === run.ids[run.at];
 
   const showRedraws = () => {
     setSelectedId(null);
@@ -196,9 +230,12 @@ function VisualsModalBody({
           <p className="text-[10px] font-black uppercase tracking-widest text-[#1D6315]/40">
             Teaching visuals
           </p>
-          <h2 className="text-lg md:text-xl font-black text-[#1D6315] tracking-tight truncate">
-            {subject.title}
-          </h2>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+            <h2 className="min-w-0 text-lg md:text-xl font-black text-[#1D6315] tracking-tight truncate">
+              {subject.title}
+            </h2>
+            <StateChip subject={subject} />
+          </div>
           <p className="text-[11px] font-bold text-[#1D6315]/50 uppercase tracking-wider line-clamp-2 sm:truncate">
             {subject.book_title} · Ch {subject.chapter_ordinal} · Grade{" "}
             {subject.grade} · {subject.subject}
@@ -257,17 +294,33 @@ function VisualsModalBody({
             <VisualDetailPane
               key={selectedId}
               id={selectedId}
+              deviceStrip={
+                inRun ? (
+                  <DeviceRunStrip
+                    item={device.byId.get(selectedId)}
+                    at={run!.at}
+                    total={run!.ids.length}
+                    onNext={advanceRun}
+                  />
+                ) : (
+                  device.byId.get(selectedId) && <DeviceNote item={device.byId.get(selectedId)!} />
+                )
+              }
+              onDeviceChanged={() => void device.refresh()}
               onBack={() => {
                 setSelectedId(null);
+                setRun(null);
                 refreshAll();
               }}
               onOpen={setSelectedId}
               onDecided={handleDecided}
               onRecropped={(newId) => {
                 refreshAll();
+                // A re-crop is a new picture to review: the run steps aside for it.
+                setRun(null);
                 setSelectedId(newId);
               }}
-              onNext={goNext}
+              onNext={inRun ? null : goNext}
             />
           </motion.div>
         ) : (
@@ -285,6 +338,35 @@ function VisualsModalBody({
                 showLink={false}
                 explainCounts
               />
+            )}
+
+            {toFix.length > 0 ? (
+              <div
+                role="status"
+                className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12.5px] text-amber-900"
+              >
+                <Smartphone size={15} className="shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="font-black">
+                    {toFix.length} accepted {toFix.length === 1 ? "picture won't" : "pictures won't"} show on the Zoovi
+                    device yet.
+                  </span>{" "}
+                  <span className="text-amber-900/75">They still show in the app. Each one says what to do.</span>
+                </span>
+                <Button size="sm" variant="secondary" trailingIcon={<ArrowRight size={14} />} onClick={startRun}>
+                  Fix {toFix.length === 1 ? "it" : "them"}
+                </Button>
+              </div>
+            ) : (
+              runDone && (
+                <p
+                  role="status"
+                  className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[12.5px] font-black text-emerald-800"
+                >
+                  <Check size={15} strokeWidth={3} aria-hidden /> Every accepted picture is on the Zoovi device, or being
+                  made for it.
+                </p>
+              )
             )}
 
             {/* Tabs */}
@@ -390,17 +472,41 @@ function VisualsModalBody({
                 <EmptyState text={activeTab.empty} />
               ) : (
                 <>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {list.items.map((visual, i) => (
-                      <VisualCard
-                        key={visual.id}
-                        visual={visual}
-                        index={i}
-                        onOpen={setSelectedId}
-                        onImageExpired={() => void list.refresh()}
-                      />
-                    ))}
-                  </div>
+                  {(() => {
+                    // Accepted pictures: what reaches the device first, then what needs a fix for it.
+                    const fixFirst = tab === "accepted" ? list.items.filter((v) => {
+                      const d = device.byId.get(v.id);
+                      return !!d && needsFix(d);
+                    }) : [];
+                    const fine = list.items.filter((v) => !fixFirst.includes(v));
+                    const grid = (items: typeof list.items, offset: number) => (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {items.map((visual, i) => (
+                          <VisualCard
+                            key={visual.id}
+                            visual={visual}
+                            index={offset + i}
+                            onOpen={setSelectedId}
+                            onImageExpired={() => void list.refresh()}
+                            device={tab === "accepted" ? device.byId.get(visual.id) : undefined}
+                          />
+                        ))}
+                      </div>
+                    );
+                    return (
+                      <>
+                        {grid(fine, 0)}
+                        {fixFirst.length > 0 && (
+                          <>
+                            <p className="mt-6 mb-3 flex items-center gap-1.5 text-[11.5px] font-black uppercase tracking-[0.12em] text-amber-800">
+                              <Smartphone size={13} aria-hidden /> Needs a fix for the device · {fixFirst.length}
+                            </p>
+                            {grid(fixFirst, fine.length)}
+                          </>
+                        )}
+                      </>
+                    );
+                  })()}
                   {list.hasMore && (
                     <div className="flex justify-center pt-5">
                       <Button
@@ -418,6 +524,66 @@ function VisualsModalBody({
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+  );
+}
+
+/** Above an accepted picture: where it stands on the Zoovi device, and what to do if it won't show there. */
+function DeviceNote({ item }: { item: DevicePictureItem }) {
+  const status = DEVICE_STATUS[item.status];
+  return (
+    <div
+      className={`flex flex-wrap items-center gap-2 rounded-2xl border px-4 py-2.5 text-[12.5px] ${
+        needsFix(item) ? "border-amber-200 bg-amber-50 text-amber-900" : "border-[#1D6315]/8 bg-[#F7F4EA] text-[#1D6315]/70"
+      }`}
+    >
+      <Smartphone size={14} aria-hidden className="shrink-0" />
+      <span className="font-black">{status.label}.</span>
+      <span>{pictureAdvice(item)}</span>
+    </div>
+  );
+}
+
+/** The device-fix run's line on top of the picture: which fix this is, what to do, and the way on. */
+function DeviceRunStrip({
+  item,
+  at,
+  total,
+  onNext,
+}: {
+  item?: DevicePictureItem;
+  at: number;
+  total: number;
+  onNext: () => void;
+}) {
+  const fixed = !!item && !needsFix(item);
+  const last = at + 1 >= total;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12.5px] text-amber-900">
+      <Smartphone size={15} className="shrink-0" aria-hidden />
+      <span className="font-black tabular-nums">
+        Device fix {at + 1} of {total}
+      </span>
+      <span className="min-w-0 flex-1">
+        {fixed ? (
+          <span className="inline-flex items-center gap-1 font-black text-emerald-700">
+            <Check size={13} strokeWidth={3} aria-hidden /> Done. {pictureAdvice(item!)}
+          </span>
+        ) : item ? (
+          pictureAdvice(item)
+        ) : (
+          "Checking where it stands on the device…"
+        )}
+      </span>
+      <Button
+        size="sm"
+        variant={fixed ? "primary" : "tertiary"}
+        leadingIcon={fixed ? undefined : <SkipForward size={14} />}
+        trailingIcon={fixed ? <ArrowRight size={14} /> : undefined}
+        onClick={onNext}
+      >
+        {fixed ? (last ? "Finish" : "Next fix") : last ? "Skip and finish" : "Skip for now"}
+      </Button>
     </div>
   );
 }

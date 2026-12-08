@@ -31,6 +31,8 @@ import { ReadyForStudents } from "./DeviceFit";
 import { openRedrawsFrom, openRedrawsText } from "../utils/redrawTally";
 import type { VisualRedrawTally } from "../types/visuals";
 import type { Subject } from "../store/usePartnerStore";
+import { StateChip } from "./StateMark";
+import { actionCopy } from "../utils/partnerLifecycle";
 
 interface SourceReleaseModalProps {
   /** The chapter whose release to review; null keeps the popup closed. */
@@ -200,9 +202,12 @@ function ReleaseBody({
           <p className="text-[10px] font-black uppercase tracking-widest text-[#1D6315]/40">
             Review &amp; publish
           </p>
-          <h2 className="text-lg md:text-xl font-black text-[#1D6315] tracking-tight truncate">
-            {subject.title}
-          </h2>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+            <h2 className="min-w-0 text-lg md:text-xl font-black text-[#1D6315] tracking-tight truncate">
+              {subject.title}
+            </h2>
+            <StateChip subject={subject} />
+          </div>
           <p className="text-xs text-[#1D6315]/60 mt-1 max-w-xl">
             Check what the run made from your chapter. Everything needs your
             accept before students can open it; a part you reject stops the
@@ -395,7 +400,7 @@ function ReleaseBody({
                   disabled={!canPublish || (!!busy && busy !== "publish")}
                   onClick={() => void publish()}
                 >
-                  Publish chapter
+                  {actionCopy("publish").button}
                 </Button>
               )}
             </div>

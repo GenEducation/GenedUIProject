@@ -1,15 +1,19 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { AlertTriangle, RefreshCcw } from "lucide-react";
+import { AlertTriangle, RefreshCcw, Smartphone } from "lucide-react";
 import type { VisualSummary } from "../../types/visuals";
+import type { DevicePictureItem } from "../../types/sources";
 import { VisualImage } from "./VisualImage";
+import { DEVICE_STATUS } from "./deviceStatus";
 
 interface VisualCardProps {
   visual: VisualSummary;
   index: number;
   onOpen: (id: string) => void;
   onImageExpired: () => void;
+  /** Where the picture stands on the Zoovi device; only accepted pictures have one. */
+  device?: DevicePictureItem;
 }
 
 export function VisualCard({
@@ -17,6 +21,7 @@ export function VisualCard({
   index,
   onOpen,
   onImageExpired,
+  device,
 }: VisualCardProps) {
   const flagged = visual.critique?.passes === false;
 
@@ -43,6 +48,13 @@ export function VisualCard({
             {flagged && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[9px] font-black uppercase tracking-widest">
                 <AlertTriangle size={10} /> AI flagged
+              </span>
+            )}
+            {device && (
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[9px] font-black uppercase tracking-widest ${DEVICE_STATUS[device.status].tone}`}
+              >
+                <Smartphone size={10} aria-hidden /> {DEVICE_STATUS[device.status].label}
               </span>
             )}
             {visual.parent_id && (

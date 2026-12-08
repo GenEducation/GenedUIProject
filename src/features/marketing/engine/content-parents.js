@@ -86,34 +86,20 @@ export const parents = {
 /**
  * Read more (phones only, up to 700px wide; wider screens show the copy as it is): long copy stays folded behind a round "+" under its heading. Opening it rotates the "+" into a "×" and
  * the paragraph unfolds word by word under a highlighter wipe. Pass the copy and an optional class for the <p>.
- * Works inside pinned beats: initMore() keeps a beat and its flip-twin (flipTextOverDevice) in step.
+ * Works inside pinned beats: initMore() (engine/more.js) keeps a beat and its flip-twin (flipTextOverDevice) in step.
  */
 let moreN = 0;
 export const more = (text, cls = 'lede', label = 'Read more') => {
   const id = `more-${++moreN}`;
+  // the word-by-word spans are for the eye only; a screen reader gets the sentence whole
   const words = String(text).split(' ').map((w, i) => `<span style="--w:${i}">${esc(w)}</span>`).join(' ');
   return `<div class="more">
     <button type="button" class="more-btn" aria-expanded="false" aria-controls="${id}"><i aria-hidden="true"></i><span class="more-l" data-open="Show less">${esc(label)}</span></button>
-    <div class="more-body" id="${id}"><div><p class="${cls}">${words}</p></div></div>
+    <div class="more-body" id="${id}"><div><p class="${cls}"><span class="sr-only">${esc(text)}</span><span class="more-words" aria-hidden="true">${words}</span></p></div></div>
   </div>`;
 };
-export function initMore(root = document) {
-  const onClick = (e) => {
-    const btn = e.target.closest('.more-btn'); if (!btn) return;
-    const open = btn.getAttribute('aria-expanded') !== 'true';
-    // a flip-twin carries the same data-b, so open both copies together
-    const beat = btn.closest('[data-b]');
-    const boxes = beat ? [...document.querySelectorAll(`[data-b="${beat.dataset.b}"] .more`)] : [btn.closest('.more')];
-    const k = [...(beat || document).querySelectorAll('.more')].indexOf(btn.closest('.more'));
-    const twins = beat ? [...document.querySelectorAll(`[data-b="${beat.dataset.b}"]`)].map((b) => b.querySelectorAll('.more')[k]).filter(Boolean) : boxes;
-    twins.forEach((m) => { m.classList.toggle('open', open); m.querySelector('.more-btn').setAttribute('aria-expanded', open); });
-    // inside a [data-more-group] (the orbit of questions) only one answer is open at a time
-    const grp = btn.closest('[data-more-group]');
-    if (open && grp) grp.querySelectorAll('.more.open').forEach((m) => { if (!twins.includes(m)) { m.classList.remove('open'); m.querySelector('.more-btn').setAttribute('aria-expanded', 'false'); } });
-  };
-  root.addEventListener('click', onClick);
-  return () => root.removeEventListener('click', onClick);
-}
+// The taps are wired by initMore (engine/more.js), from PageRunner, before the page engine loads.
+export { initMore } from './more.js';
 
 /** Concern icons rendered in Blender (blender/parents). */
 export const concernIcon = (i) => `<img class="pp-icon" src="/zoovi/parents/icons/concern-${i + 1}.png" alt="" width="256" height="256" loading="lazy">`;

@@ -12,6 +12,16 @@ export const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches ||
 // with the other layout.
 const phoneQuery = matchMedia('(max-width: 700px)');
 export let mobile = phoneQuery.matches;
+/**
+ * Phones (and phones held sideways: short, touch-only screens) keep the scroll stories, with renders sized for the
+ * small screen; html.flow carries the phone-only styles (styles/mobile.css). Keep in step with the query in
+ * components/PageRunner.tsx, which restarts the engine when it flips.
+ */
+export const FLOW_QUERY = '(max-width: 700px), (max-height: 500px) and (pointer: coarse)';
+const flowQuery = matchMedia(FLOW_QUERY);
+export let flow = flowQuery.matches;
+/** Static stories: reduced motion only (phones keep the animations). */
+export const still = () => reduced;
 /** Pick a value per breakpoint. */
 export const bp = (desktop, phone) => (mobile ? phone : desktop);
 
@@ -25,15 +35,20 @@ export let speechMode = wantsSpeech && !mobile;
  */
 export function readLayout() {
   mobile = phoneQuery.matches;
+  flow = flowQuery.matches;
   speechMode = wantsSpeech && !mobile;
 }
-/** The html-level state classes the styles read (html.rm, html.speech-mode). Pages call this on mount and the returned undo on unmount. */
+/**
+ * The html-level state classes the styles read (html.rm, html.flow, html.speech-mode). Pages call this on mount and the
+ * returned undo on unmount.
+ */
 export function htmlState() {
   readLayout();
   const html = document.documentElement;
-  html.classList.toggle('rm', reduced);
+  html.classList.toggle('rm', still());
+  html.classList.toggle('flow', flow);
   html.classList.toggle('speech-mode', speechMode);
-  return () => html.classList.remove('rm', 'speech-mode');
+  return () => html.classList.remove('rm', 'flow', 'speech-mode');
 }
 
 /** Pause the tablet screens' looping CSS animations while they're off screen (they run forever otherwise). */
@@ -46,7 +61,7 @@ function pauseOffscreenLoops() {
 
 export function initScroll() {
   const unpause = pauseOffscreenLoops();
-  if (reduced) return { gsap, ScrollTrigger, lenis: null, destroy: () => { unpause(); killScroll(); } };
+  if (still()) return { gsap, ScrollTrigger, lenis: null, destroy: () => { unpause(); killScroll(); } };
   // lerp .14: a touch snappier than Lenis' default; the stories follow this position directly (scrub: true), so there is
   // one smoothing, not two, and the animations turn the moment the scroll does
   const lenis = new Lenis({ lerp: 0.14, smoothWheel: true });
@@ -93,7 +108,7 @@ export function eduSteps(root = document) {
   };
   items.forEach((li, i) => li.querySelector('button').addEventListener('click', () => set(i)));
   if (reduced) return;
-  items.forEach((li, i) => ScrollTrigger.create({ trigger: li, start: () => (mobile ? 'top 78%' : 'top 60%'), end: () => (mobile ? 'bottom 78%' : 'bottom 60%'), onToggle: (st) => st.isActive && set(i) }));
+  items.forEach((li, i) => ScrollTrigger.create({ trigger: li, start: () => (flow ? 'top 66%' : mobile ? 'top 78%' : 'top 60%'), end: () => (flow ? 'bottom 66%' : mobile ? 'bottom 78%' : 'bottom 60%'), onToggle: (st) => st.isActive && set(i) }));
 }
 
 /**
@@ -122,6 +137,50 @@ export function revealOnScroll(root = document) {
     start: 'top 88%', once: true,
     onEnter: (batch) => gsap.to(batch, { autoAlpha: 1, y: 0, duration: .8, ease: 'power2.out', stagger: .08, overwrite: true }),
   });
+}
+
+/**
+ * A pinned, scrubbed section that stops only on its beats (`stops`: times on the timeline the trigger `st` scrubs, which
+ * runs from `from` to `to`). Between two beats the screen is mid-change (a line half typed, the device mid-turn), so when
+ * a scroll comes to rest inside the section anywhere but on a stop, it is carried on to the next stop in the direction
+ * it was going: one swipe moves the story on one whole beat, and the beat plays through during the glide. Include the
+ * section's two ends as stops so the visitor can scroll on out of it. Done through Lenis (which owns the scroll
+ * position), not ScrollTrigger's snap, which Lenis overrides. Returns the undo.
+ */
+export function snapToStops(st, lenis, stops, { from = 0, to }) {
+  if (!lenis || !st) return () => {};
+  const span = to - from;
+  const yAt = (t) => st.start + (st.end - st.start) * ((t - from) / span);
+  let settled = scrollY, timer = 0, release = 0, snapping = false;
+  const settle = () => {
+    const y = scrollY;
+    if (y <= st.start + 2 || y >= st.end - 2) { settled = y; return; }
+    const t = from + (y - st.start) / (st.end - st.start) * span;
+    if (stops.some((s) => Math.abs(s - t) < .05)) { settled = y; return; }
+    const down = y >= settled;
+    const next = down ? stops.find((s) => s > t) : [...stops].reverse().find((s) => s < t);
+    if (next === undefined) { settled = y; return; }
+    const done = () => { snapping = false; clearTimeout(release); settled = scrollY; };
+    snapping = true;
+    // if the visitor takes over mid-glide, Lenis drops this scroll without calling onComplete
+    release = setTimeout(done, 1400);
+    lenis.scrollTo(yAt(next), { duration: .9, easing: (x) => 1 - (1 - x) ** 3, onComplete: done });
+  };
+  // wait for the scroll to really rest (trackpad or touch momentum pauses briefly), and give way the moment the visitor
+  // scrolls again, either way: a glide in progress never holds their input back
+  const onScroll = () => { if (snapping) return; clearTimeout(timer); timer = setTimeout(settle, 300); };
+  const takeOver = () => {
+    clearTimeout(timer);
+    if (!snapping) return;
+    snapping = false; clearTimeout(release); settled = scrollY;   // Lenis itself drops the glide for the new input
+  };
+  lenis.on('scroll', onScroll);
+  addEventListener('wheel', takeOver, { passive: true });
+  addEventListener('touchstart', takeOver, { passive: true });
+  return () => {
+    lenis.off?.('scroll', onScroll); clearTimeout(timer); clearTimeout(release);
+    removeEventListener('wheel', takeOver); removeEventListener('touchstart', takeOver);
+  };
 }
 
 export { gsap, ScrollTrigger };

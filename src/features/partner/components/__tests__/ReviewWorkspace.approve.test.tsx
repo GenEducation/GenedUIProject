@@ -2,7 +2,12 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { server } from "@/test/msw/server";
-import { AssessmentBankPanel } from "../AssessmentBankPanel";
+
+vi.mock("framer-motion", async () =>
+  (await import("../visuals/__tests__/framerPassthrough")).framerPassthrough(),
+);
+
+import { ReviewWorkspace } from "../review/ReviewWorkspace";
 
 /** SYNTHETIC package: one publishable step, so the approval gate is decided by the backend's `review.all_covered` alone. */
 function pkg(allCovered: boolean) {
@@ -66,23 +71,27 @@ function pkg(allCovered: boolean) {
 function serve(allCovered: boolean) {
   server.use(
     http.get("*/v1/sources/:id/bank", () => HttpResponse.json(pkg(allCovered))),
+    http.get("*/v1/sources/:id/authoring", () =>
+      HttpResponse.json({ sections: [], concepts: [], removed: [], printed: [], authored: { answers: {}, added: [] }, authored_at: null }),
+    ),
   );
   render(
-    <AssessmentBankPanel
+    <ReviewWorkspace
       sourceId="src-1"
-      onApproved={vi.fn()}
-      renderEditor={() => null}
+      title="SYNTHETIC chapter"
+      onClose={vi.fn()}
+      onSaved={vi.fn()}
+     
     />,
   );
 }
 
-describe("AssessmentBankPanel approval", () => {
+describe("Review approval", () => {
   it("keeps Approve disabled and names the part that is still short", async () => {
     serve(false);
-    const approve = await screen.findByRole("button", {
-      name: /approve and run the chapter/i,
-    });
-    expect((approve as HTMLButtonElement).disabled).toBe(true);
+    await screen.findByRole("list", { name: "Parts still short" });
+    for (const approve of screen.getAllByRole("button", { name: /approve & build/i }))
+      expect((approve as HTMLButtonElement).disabled).toBe(true);
     expect(
       screen.getByRole("list", { name: "Parts still short" }),
     ).toHaveTextContent(
@@ -92,9 +101,7 @@ describe("AssessmentBankPanel approval", () => {
 
   it("enables Approve once every part is covered", async () => {
     serve(true);
-    const approve = await screen.findByRole("button", {
-      name: /approve and run the chapter/i,
-    });
+    const [approve] = await screen.findAllByRole("button", { name: /approve & build/i });
     expect((approve as HTMLButtonElement).disabled).toBe(false);
     expect(
       screen.queryByRole("list", { name: "Parts still short" }),

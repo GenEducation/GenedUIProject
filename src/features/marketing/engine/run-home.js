@@ -2,7 +2,8 @@
 // pages.js homeHtml() rendered. Browser only. runHome() resolves to a cleanup for when the page unmounts.
 import { content as C } from './content.js';
 import { createStage, flipTextOverDevice, shellAt, tokenRoot } from './deskbot.js';
-import { initScroll, eduSteps, speechMode, reduced, bp, htmlState, killScroll } from './scroll.js';
+import { initScroll, eduSteps, snapToStops, speechMode, still, mobile, bp, htmlState, killScroll } from './scroll.js';
+import { fitAbove, topIn } from './phone-fit.js';
 import { notifyStepper, registerStepper, sectionStops, timelineStops } from './stepper.js';
 
 export async function runHome() {
@@ -11,7 +12,7 @@ export async function runHome() {
   const nav = document.querySelector('.nav');
   // the intro is decided before the page is painted (components/HomeIntro.tsx): "skip" starts straight on the hero
   const skipIntro = document.querySelector('.zv-site')?.dataset.intro === 'skip';
-  if (!reduced && !skipIntro) nav?.classList.add('hidden'); // arrives with the hero, after the loader
+  if (!still() && !skipIntro) nav?.classList.add('hidden'); // arrives with the hero, after the loader
   life.undo.push(() => nav?.classList.remove('hidden'));
 
   const tail = document.getElementById('tail');
@@ -38,15 +39,43 @@ export async function runHome() {
   await document.fonts.ready;
   if (life.dead) return cleanup;
   const $ = (s) => document.querySelector(s);
-  if (!reduced) flipTextOverDevice(stage, '.beat.left');
+  if (!still()) flipTextOverDevice(stage, '.beat.left');
   const $$ = (s) => [...document.querySelectorAll(s)];
 
-  if (reduced) {
-    // static layout: every beat and section is laid out in turn, so step section by section
+  if (still()) {
+    // static layout (reduced motion): every beat and section is laid out in turn, so step section by section
     life.undo.push(registerStepper({ stops: () => sectionStops(document.getElementById('main')) }));
     stage.pose.opacity = 1; Object.assign(stage.pose, P.hero, { shiftX: 0, shiftY: 0 });
     stage.setFace('happy');
     return cleanup;
+  }
+
+  // Phones: each pose sits just above the copy that goes with it, as large as the room allows (engine/phone-fit.js)
+  if (mobile) {
+    const navH = (nav?.offsetHeight || 60) + 6;
+    const topOfAll = (sel) => Math.min(...$$(sel).map((el) => topIn(canvas, el)));
+    // each beat's copy (and its white flip-twin over the bezel, which carries the same data-b) rises with its device
+    const fitTo = (p, sel, opts = {}) => life.undo.push(fitAbove(stage, p, { top: navH, bottom: topOfAll(sel), lift: $$(sel), ...opts }));
+    fitTo(P.hero, '[data-b=hero]');
+    fitTo(P.face, '[data-b=does], .verb');
+    fitTo(P.approach, '[data-b=approach]');
+    const ring = $('.ring.pillars');
+    // the pillar cards and the device above them rise together into the middle of the screen
+    if (ring) life.undo.push(fitAbove(stage, P.pillars, { top: navH, bottom: topIn(canvas, ring), maxW: .46, lift: [ring] }));
+    if (skipIntro) Object.assign(stage.pose, P.hero);
+    // the two ways to learn are their own section after the story on phones (pages.js waysSection): its device
+    // picture is the real device, drawn once from this stage in the lime shell, smiling
+    const ways = $('.ways-m'), shot = $('.ways-m-shot');
+    if (ways && shot) {
+      if (!shot.firstChild) {
+        const img = new Image();
+        img.alt = ''; img.decoding = 'async';
+        img.src = stage.snapshot({ rotY: -.5, rotX: .05, dist: 5.2, shiftX: 0, shiftY: 0, scale: 1, lift: 0 }, { color: shellAt([[0, 'lime']], 0) });
+        shot.appendChild(img);
+      }
+      ways.hidden = false;
+      life.undo.push(() => { ways.hidden = true; });
+    }
   }
 
   // the loader always starts from the top of the page
@@ -82,7 +111,10 @@ export async function runHome() {
   const show = (sel, at, d = .3) => tl.fromTo(sel, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: d, ease: 'power2.out' }, at);
   const hide = (sel, at, d = .3) => tl.to(sel, { autoAlpha: 0, y: -24, duration: d, ease: 'power2.in' }, at);
   const fade = (sel, at, to, d = .3) => tl.to(sel, { autoAlpha: to, duration: d }, at);
-  tl.set({}, {}, 14.5);
+  // Phones: the two ways to learn are a section of their own after the story (pages.js waysSection), so the story skips
+  // that beat: everything after it comes WAYS earlier.
+  const WAYS = mobile ? -1.1 : 0;
+  tl.set({}, {}, 14.5 + WAYS);
 
   // 0 – loader: the logo's dot lifts off, grows into the screen, and the bot appears around it; the letters step back
   const css = getComputedStyle(tokenRoot()), lime = css.getPropertyValue('--lime').trim(), cream = css.getPropertyValue('--face-screen').trim();
@@ -151,25 +183,27 @@ export async function runHome() {
 
   // 9.4 – one companion, two ways. The dashboard keeps roughly one viewport
   // of scroll space, rather than the old multi-page scrubbed reveal.
-  pose(9.2, P.ways, .6);
-  show('[data-b=ways]', 9.4);
-  tl.fromTo('.twin', { autoAlpha: 0, scale: .7 }, { autoAlpha: 1, scale: 1, duration: .4, ease: 'power2.out', stagger: .1 }, 9.5);
-  fade('.cap', 9.7, 1);
-  fade('[data-b=ways], .twin, .cap', 10.4, 0);
+  if (!mobile) {
+    pose(9.2, P.ways, .6);
+    show('[data-b=ways]', 9.4);
+    tl.fromTo('.twin', { autoAlpha: 0, scale: .7 }, { autoAlpha: 1, scale: 1, duration: .4, ease: 'power2.out', stagger: .1 }, 9.5);
+    fade('.cap', 9.7, 1);
+    fade('[data-b=ways], .twin, .cap', 10.4, 0);
+  }
 
   // 10.5 – approach: title beside the bot, then the bot glides into the centre and the pillars orbit in around it
-  pose(10.4, P.approach, .5);
-  show('[data-b=approach]', 10.65);
-  hide('[data-b=approach]', 11.25);
-  pose(11.25, P.pillars, .8);
-  pose(11.85, P.pillars2, 2.5);
+  pose(10.4 + WAYS, P.approach, .5);
+  show('[data-b=approach]', 10.65 + WAYS);
+  hide('[data-b=approach]', 11.25 + WAYS);
+  pose(11.25 + WAYS, P.pillars, .8);
+  pose(11.85 + WAYS, P.pillars2, 2.5);
   $$('.pillars li').forEach((li, i) => {
     const a = -60 + i * 60;
-    tl.fromTo(li, { '--a': `${a - 60}deg`, '--r': .35, opacity: 0 }, { '--a': `${a}deg`, '--r': 1, opacity: 1, duration: .7, ease: 'power2.out' }, 11.4 + i * .08);
+    tl.fromTo(li, { '--a': `${a - 60}deg`, '--r': .35, opacity: 0 }, { '--a': `${a}deg`, '--r': 1, opacity: 1, duration: .7, ease: 'power2.out' }, 11.4 + WAYS + i * .08);
   });
-  fade('.pillars li', 14.25, 0, .25);
+  fade('.pillars li', 14.25 + WAYS, 0, .25);
   // the ring is in place by 12.5; then each pillar gets an equal turn (0.28 units ≈ a quarter screen of scroll)
-  const focus = (t) => (t < 12.5 || t > 14.2 ? -1 : Math.min(5, Math.floor((t - 12.5) / .28)));
+  const focus = (t) => (t < 12.5 + WAYS || t > 14.2 + WAYS ? -1 : Math.min(5, Math.floor((t - 12.5 - WAYS) / .28)));
   let lastFocus = -2;
   const setFocus = (k) => { if (k === lastFocus) return; lastFocus = k;
     document.querySelectorAll('.pillars li').forEach((li, j) => li.classList.toggle('on', j === k));
@@ -177,10 +211,10 @@ export async function runHome() {
   };
 
   const faces = [[0, 'idle'], [1.3, 'happy'], [3.0, 'surprised'], ...C.does.beats.map((b, i) => [3.9 + i * .9, b.screen]),
-    [7.5, 'correct'], [8.3, 'happy'], [9.2, 'listening'], [10.4, 'happy']];
+    [7.5, 'correct'], [8.3, 'happy'], ...(mobile ? [] : [[9.2, 'listening']]), [10.4 + WAYS, 'happy']];
   // the shell changes colour through the story (logo tokens), easing into each beat
   const SHELL = [[0, 'paper'], [1.3, 'lime'], [3.0, 'yellow'], [3.9, 'green'], [4.8, 'paper'], [5.7, 'lime'], [6.6, 'yellow'], [7.5, 'green'],
-    [8.3, 'paper'], [9.2, 'lime'], [10.4, 'yellow'], [11.25, 'green'], [12.7, 'paper'], [13.5, 'lime']];
+    [8.3, 'paper'], ...(mobile ? [] : [[9.2, 'lime']]), [10.4 + WAYS, 'yellow'], [11.25 + WAYS, 'green'], [12.7 + WAYS, 'paper'], [13.5 + WAYS, 'lime']];
   let shown = null;
   tl.eventCallback('onUpdate', () => {
     const t = tl.time();
@@ -193,8 +227,8 @@ export async function runHome() {
 
   // ↓ / the down button: each beat of the story where it is fully on screen (story times), then the sections below.
   // Verbs: typed in by at + .57, leaving at at + .7. Pillars: each one's turn is 0.28 from 12.5.
-  const STORY_STEPS = [LOADED, 3.35, ...C.does.beats.map((b, i) => 3.9 + i * .9 + .63), 7.85, 8.8, 10.0, 11.0,
-    ...[0, 1, 2, 3, 4, 5].map((k) => 12.5 + k * .28 + .14)];
+  const STORY_STEPS = [LOADED, 3.35, ...C.does.beats.map((b, i) => 3.9 + i * .9 + .63), 7.85, 8.8, ...(mobile ? [] : [10.0]), 11.0 + WAYS,
+    ...[0, 1, 2, 3, 4, 5].map((k) => 12.5 + WAYS + k * .28 + .14)];
   let storyST = null;
   life.undo.push(registerStepper({
     lenis,
@@ -209,6 +243,9 @@ export async function runHome() {
     lenis?.start();
     storyST = ScrollTrigger.create({ trigger: '#story', start: 'top top', end: 'bottom bottom', scrub: true, invalidateOnRefresh: true,
       animation: tl.tweenFromTo(LOADED, tl.duration(), { paused: true, ease: 'none', immediateRender: false }) });
+    // Phones: a swipe moves the story on one whole beat, which plays through as it glides there, so a beat is never
+    // left half shown (a line half typed, the device mid-turn) wherever a short swipe happens to stop
+    if (mobile) life.undo.push(snapToStops(storyST, lenis, [LOADED, ...STORY_STEPS, tl.duration()], { from: LOADED, to: tl.duration() }));
     // Only the entry/exit thresholds come from scroll. The circular reveal
     // itself advances on time, so reversing the page never rewinds the 3D
     // transition or holds the user's upward scroll hostage.

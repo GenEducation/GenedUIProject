@@ -65,7 +65,12 @@ export function DeviceQuestionEditor({
   refusal,
   onSaved,
   onCancel,
+  initial,
+  saveLabel = "Save changes",
 }: {
+  /** Start from these words (a suggestion already made) instead of the question as it stands. */
+  initial?: { prompt: string; options?: string[] | null };
+  saveLabel?: string;
   sourceId: string;
   q: BankQuestion;
   limits?: DeviceLimits;
@@ -76,8 +81,8 @@ export function DeviceQuestionEditor({
 }) {
   const body = q.question.body;
   const choice = CHOICE_KINDS.has(body.answer_kind) && !!body.options;
-  const [prompt, setPrompt] = useState(body.prompt);
-  const [options, setOptions] = useState<string[]>(body.options ?? []);
+  const [prompt, setPrompt] = useState(initial?.prompt ?? body.prompt);
+  const [options, setOptions] = useState<string[]>(initial?.options ?? body.options ?? []);
   const [busy, setBusy] = useState<"suggest" | "save" | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -185,7 +190,8 @@ export function DeviceQuestionEditor({
         </p>
       )}
       <p className="text-[11px] text-[#1D6315]/55">
-        Saving makes it a draft again; accept it afterwards so it counts.
+        {saveLabel === "Save changes" &&
+          "Saving makes it a draft again; accept it afterwards so it counts. "}
         Symbols such as × or ½ are written in plain characters on the device and
         count that way.
       </p>
@@ -208,7 +214,7 @@ export function DeviceQuestionEditor({
           disabled={busy !== null || !changed || !prompt.trim()}
           onClick={save}
         >
-          Save changes
+          {saveLabel}
         </Button>
         <Button size="sm" variant="tertiary" onClick={onCancel}>
           Cancel
