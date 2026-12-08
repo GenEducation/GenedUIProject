@@ -38,7 +38,7 @@ export function PartnerStatus({
   const label = PARTNER_STATE_LABELS[working ? "working" : subject.partner_state];
 
   if (working) {
-    const { stage, percent } = workingLine(subject.progress);
+    const { stage, percent } = workingLine(subject);
     return (
       <div className="flex w-full min-w-0 flex-col gap-1.5" data-partner-state="working">
         <div className="flex min-w-0 items-start justify-between gap-3">

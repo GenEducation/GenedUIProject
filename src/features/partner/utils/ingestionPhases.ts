@@ -41,7 +41,7 @@ export const PHASES: {
     key: "deliver",
     label: "Deliver",
     stages: ["submit"],
-    does: "Saved and sent to you for review. Nothing reaches students until you publish.",
+    does: "Saved, then sent to you for review once every check passes. Nothing reaches students until you publish.",
   },
 ];
 
@@ -105,6 +105,14 @@ export function phaseSummary(
     if (visualsSent > 0) parts.push(plural(visualsSent, "teaching visual"));
   }
   return parts.length ? parts.join(" · ") : null;
+}
+
+/** What the Deliver phase did: "sent to you" only when the chapter is ready for the partner's review; a saved chapter
+ * that still fails a check (GenEd drafting questions, or a step for the partner) has not been sent yet. */
+export function deliverLine(state: SourceState): string {
+  return state === "ready"
+    ? "Sent to you for review. Nothing reaches students until you publish."
+    : "Saved. It comes to you for review once every check passes; nothing reaches students until you publish.";
 }
 
 /** The four phases of a run, from its state and progress. */
@@ -171,7 +179,9 @@ export function runPhases(
       summary:
         status === "pending"
           ? null
-          : phaseSummary(phase.key, progress?.counts, visualsSent),
+          : phase.key === "deliver" && status === "done"
+            ? deliverLine(state)
+            : phaseSummary(phase.key, progress?.counts, visualsSent),
       startedAt,
       endedAt: status === "done" ? nextStart : null,
     };

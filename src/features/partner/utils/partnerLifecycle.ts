@@ -134,7 +134,8 @@ export function isEffectivelyWorking(
 ): boolean {
   return (
     subject.partner_state === "working" ||
-    (subject.partner_state === "needs_you" && visibleActions(subject).length === 0)
+    (subject.partner_state === "needs_you" &&
+      visibleActions(subject).length === 0)
   );
 }
 
@@ -148,10 +149,21 @@ export function pollState(
 }
 
 /** The stage a working chapter is on, as a partner reads it, and its percent. */
-export function workingLine(progress: Subject["progress"]): {
+export function workingLine(subject: Pick<Subject, "state" | "progress">): {
   stage: string;
   percent: number | null;
 } {
+  const { progress } = subject;
+  // The run itself is over (it reported for review) and GenEd is drafting the questions its checks asked for (ADR 0047):
+  // the last run's "Saving everything 100%" would read as stuck.
+  if (subject.state === "invalid" || subject.state === "ready") {
+    return {
+      stage: "Writing practice questions for your review",
+      percent: null,
+    };
+  }
+  if (subject.state === "failed")
+    return { stage: "Trying again", percent: null }; // within its automatic retries
   if (!progress) return { stage: "Getting started", percent: null };
   const stage = INGESTION_STAGES[progress.stage]?.label ?? "Working";
   return { stage, percent: Math.floor(progress.percent) };

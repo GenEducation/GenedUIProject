@@ -107,6 +107,14 @@ describe("pathSteps", () => {
     const steps = pathSteps("ready", at("submit", 9, { percent: 100 }));
     expect(steps.every((s) => s.status === "done")).toBe(true);
   });
+
+  it("says the chapter was sent for review only when it is ready", () => {
+    const done = at("submit", 9, { percent: 100 });
+    const deliver = (state: "ready" | "invalid") =>
+      runPhases(state, done).find((p) => p.key === "deliver");
+    expect(deliver("ready")?.summary).toMatch(/^Sent to you for review/);
+    expect(deliver("invalid")?.summary).not.toMatch(/sent to you/i);
+  });
 });
 
 describe("milestones", () => {

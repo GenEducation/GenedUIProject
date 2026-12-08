@@ -16,7 +16,17 @@ describe("summarizeReport", () => {
     );
     expect(problems[1].text).toMatch(/^3 textbook figures need to be linked/);
     expect(problems[2].text).toMatch(
-      /1 other check failed \(SYNTHETIC structural detail\)/,
+      /^1 lesson step needs more practice questions\. GenEd is writing/,
+    );
+    expect(problems[2].text).not.toMatch(/SYNTHETIC structural detail/);
+  });
+
+  it("never shows an operator's detail for a check it has no words for", () => {
+    const [p] = summarizeReport(
+      "- VIOLATION SYNTHETIC_check node[2c2390d7-58c7]: SYNTHETIC internal detail\n",
+    ).problems;
+    expect(p.text).toBe(
+      "1 other check needs a fix on GenEd's side. GenEd has been told; the full report has the details.",
     );
   });
 });
