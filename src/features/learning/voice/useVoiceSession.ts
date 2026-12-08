@@ -56,6 +56,8 @@ const IN_CONVERSATION: ReadonlySet<VoicePhase> = new Set(["hearing", "thinking",
 /** How long a screen action's reply is waited for before the socket may follow the lesson to its next step anyway. */
 const AWAIT_REPLY_MS = 8000;
 
+/** Phases in which the socket is up and a screen action sent now reaches the server. */
+const VOICE_CARRIES: ReadonlySet<VoicePhase> = new Set(["listening", "hearing", "thinking", "speaking"]);
 const STARTING: VoiceSession = { phase: "connecting", heard: "", level: 0, error: null, muted: false, language: null, pushToTalk: false, held: false };
 
 /** The capture worklet's RMS is in int16 units; ordinary speech sits around 1–3k. */
@@ -179,6 +181,8 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
     let closed = false;
     /** The learner's last final words, waiting for the reply they start. */
     let pendingLearnerText: string | null = null;
+    /** How the chat answers the screen action last sent, until its spoken reply starts. */
+    let screenFallback: (() => void) | null = null;
     const turnByResponse = new Map<number, string>();
     /**
      * Per tutor reply: the check it may be reading aloud, whether its audio began, and whether it was cut off. Only a reply
@@ -237,6 +241,11 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
         case "status":
           if (e.state === "reconnecting") {
             cutAllReplies(); // audio from the lost session never counts
+            // A screen action the lost session never answered is answered in the chat (a reconnect is a fresh session).
+            const inChat = screenFallback;
+            screenFallback = null;
+            setAwaitingReply(false);
+            inChat?.();
             update({ phase: "reconnecting" });
           }
           else if (e.state === "reconnected") update({ phase: "listening" });
@@ -252,11 +261,16 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
             store.setVoiceSession(m.session_id);
             // The screen's picks and reactions are answered aloud in this conversation (voice_wire_v1 `screen_action`).
             store.setVoiceLink({
-              act: (action, learnerText) => {
-                if (closed || !pipeline) return;
+              act: (action, learnerText, inChat) => {
+                // A socket that is closed or reconnecting would lose it: the chat answers instead.
+                if (closed || !pipeline?.worker || !VOICE_CARRIES.has(live.current.phase)) {
+                  inChat();
+                  return;
+                }
                 pendingLearnerText = learnerText;
+                screenFallback = inChat;
                 setAwaitingReply(true);
-                pipeline.worker?.postMessage({ t: "send", msg: { type: "screen_action", request_id: crypto.randomUUID(), ...action } });
+                pipeline.worker.postMessage({ t: "send", msg: { type: "screen_action", request_id: crypto.randomUUID(), ...action } });
               },
               hold: (on) => {
                 holds.current = Math.max(0, holds.current + (on ? 1 : -1));
@@ -271,6 +285,7 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
               update({ heard: "" });
             } else update({ heard: m.text });
           } else if (m.type === "response_started") {
+            screenFallback = null;
             setAwaitingReply(false);
             turnByResponse.set(m.response_no, m.turn_id);
             replies.set(m.response_no, { mark: store.spokenCheckAtStart(), began: false, cut: false });
@@ -295,6 +310,13 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
                 replies.delete(m.response_no);
               } else if (!playback.completed) replies.delete(m.response_no);
             }
+          } else if (m.type === "error" && m.code === "screen_action_unavailable") {
+            // The server could not take the screen's action on this session: answered in the chat, never dropped.
+            const inChat = screenFallback;
+            screenFallback = null;
+            pendingLearnerText = null;
+            setAwaitingReply(false);
+            inChat?.();
           } else if (m.type === "error" && m.code === "language_not_enabled") {
             goOffline(`Voice isn't available in ${languageLabel(language)} (${language}) right now. Choose another language, or keep going in the chat.`);
             refused = true;

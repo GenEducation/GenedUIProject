@@ -174,6 +174,42 @@ describe("voice mode", () => {
     await waitFor(() => expect(fake.options!.init.instance_node_id).toBe(NODE_2));
   });
 
+  it("a screen action the server refuses is answered in the chat, never dropped", async () => {
+    await openVoice();
+    await server({ type: "ready", session_id: "s", degraded: [] });
+    const inChat = vi.fn();
+    act(() => store().voiceLink!.act({ intent: "reaction", attempt_id: "attempt-synthetic" }, null, inChat));
+    expect(fake.sent.at(-1)).toMatchObject({ t: "send", msg: { type: "screen_action", intent: "reaction", attempt_id: "attempt-synthetic" } });
+    expect(inChat).not.toHaveBeenCalled();
+    await server({ type: "error", code: "screen_action_unavailable", message: "reaction", fatal: false });
+    expect(inChat).toHaveBeenCalledTimes(1);
+  });
+
+  it("a screen action whose spoken reply started never also goes to the chat", async () => {
+    await openVoice();
+    await server({ type: "ready", session_id: "s", degraded: [] });
+    const inChat = vi.fn();
+    act(() => store().voiceLink!.act({ intent: "reaction", attempt_id: "attempt-synthetic" }, null, inChat));
+    await server({ type: "response_started", response_no: 1, turn_id: "aaaaaaaa-0000-4000-8000-000000000002" });
+    await emit({ t: "status", state: "reconnecting" } as PipelineEvent);
+    await server({ type: "error", code: "screen_action_unavailable", message: "reaction", fatal: false });
+    expect(inChat).not.toHaveBeenCalled();
+  });
+
+  it("a screen action lost to a reconnect, or made while reconnecting, is answered in the chat", async () => {
+    await openVoice();
+    await server({ type: "ready", session_id: "s", degraded: [] });
+    const lost = vi.fn();
+    act(() => store().voiceLink!.act({ intent: "reaction", attempt_id: "attempt-synthetic" }, null, lost));
+    await emit({ t: "status", state: "reconnecting" } as PipelineEvent);
+    expect(lost).toHaveBeenCalledTimes(1);
+    const sent = fake.sent.length;
+    const meanwhile = vi.fn();
+    act(() => store().voiceLink!.act({ intent: "concepts", text: "SYNTHETIC explain" }, "SYNTHETIC explain", meanwhile));
+    expect(meanwhile).toHaveBeenCalledTimes(1);
+    expect(fake.sent).toHaveLength(sent);
+  });
+
   it("a cancelled reply that never closed is settled as interrupted, and none of it unheard stays in the chat", async () => {
     await openVoice();
     const turn_id = "aaaaaaaa-0000-4000-8000-000000000002";

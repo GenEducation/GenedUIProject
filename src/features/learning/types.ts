@@ -58,12 +58,17 @@ export type ScreenIntent = "practice_question" | "concepts" | "examples" | "prac
 
 /** A live voice session's handle for the screen (`voice_wire_v1` `screen_action`): the tutor answers aloud, in the conversation. */
 export interface VoiceLink {
-  /** A pick, or a recorded answer or activity attempt to react to; `learnerText` is shown as the learner's turn. */
+  /**
+   * A pick, or a recorded answer or activity attempt to react to; `learnerText` is shown as the learner's turn. `inChat` runs
+   * instead when the voice cannot carry it (reconnecting, closed, or the server refused it), so nothing the learner did on screen
+   * goes unanswered.
+   */
   act: (
     action:
       | { intent: ScreenIntent; text: string }
       | { intent: "reaction"; attempt_id?: string; activity_attempt_id?: string },
     learnerText: string | null,
+    inChat: () => void,
   ) => void;
   /** An activity needs the microphone (or is playing a passage): hold the conversation's microphone until released. */
   hold: (on: boolean) => void;

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { asError } from "@/utils/errors";
+import { playAnswerTone } from "@/utils/answerTone";
 import { useStudentStore } from "@/features/student/store/useStudentStore";
 import { useLessonLaunch } from "@/features/student/learner/useLessonLaunch";
 import { DeliveryLedger, type DeliveryBinding } from "./delivery/checkDelivery";
@@ -1080,10 +1081,15 @@ export const useLessonStore = create<LessonState>((set, get) => {
         const node = activeNodeId();
         applyInstance(result.instance);
         if (result.attempt_id && result.outcome !== "needs_confirmation" && node) {
-          // In voice the tutor reacts aloud, cutting off what it was saying: the answer is the learner's move.
+          // In voice the tutor reacts aloud, cutting off what it was saying: the answer is the learner's move. A tone says right
+          // or not quite at once; the spoken reaction, a moment later, says why.
+          const attemptId = result.attempt_id;
+          const inChat = () => void runTurn({ turn_id: uuid(), kind: "result_reaction", instance_node_id: node, attempt_id: attemptId }, null);
           const link = get().voiceLink;
-          if (link) link.act({ intent: "reaction", attempt_id: result.attempt_id }, null);
-          else void runTurn({ turn_id: uuid(), kind: "result_reaction", instance_node_id: node, attempt_id: result.attempt_id }, null);
+          if (link) {
+            if (result.outcome === "correct" || result.outcome === "incorrect") playAnswerTone(result.outcome === "correct" ? "right" : "not_quite");
+            link.act({ intent: "reaction", attempt_id: attemptId }, null, inChat);
+          } else inChat();
         }
         return result;
       } catch (error) {
@@ -1110,9 +1116,13 @@ export const useLessonStore = create<LessonState>((set, get) => {
         applyInstance(result.instance);
         if (result.status === "committed" && result.attempt_id) {
           const node = activeNodeId();
+          const attemptId = result.attempt_id;
+          const inChat = () => {
+            if (node) void runTurn({ turn_id: uuid(), kind: "result_reaction", instance_node_id: node, attempt_id: attemptId }, null);
+          };
           const link = get().voiceLink;
-          if (link) link.act({ intent: "reaction", attempt_id: result.attempt_id }, null);
-          else if (node) void runTurn({ turn_id: uuid(), kind: "result_reaction", instance_node_id: node, attempt_id: result.attempt_id }, null);
+          if (link) link.act({ intent: "reaction", attempt_id: attemptId }, null, inChat);
+          else inChat();
         }
         return result;
       } catch (error) {
@@ -1143,17 +1153,16 @@ export const useLessonStore = create<LessonState>((set, get) => {
       if (get().instanceId !== instanceId) return;
       applyInstance(instance);
       // In voice the tutor reacts aloud, in the conversation; the server derives the turn from the attempt, so once.
-      const link = get().voiceLink;
-      if (link) {
-        link.act({ intent: "reaction", activity_attempt_id: attemptId }, learnerText?.trim() || null);
-        return;
-      }
-      if (!currentTurn(attemptId)) {
+      const inChat = () => {
+        if (currentTurn(attemptId)) return;
         void runTurn(
           { turn_id: attemptId, kind: "result_reaction", instance_node_id: nodeId, activity_attempt_id: attemptId },
           learnerText?.trim() || null,
         );
-      }
+      };
+      const link = get().voiceLink;
+      if (link) link.act({ intent: "reaction", activity_attempt_id: attemptId }, learnerText?.trim() || null, inChat);
+      else inChat();
     },
 
     oralContext: () => {
@@ -1165,13 +1174,14 @@ export const useLessonStore = create<LessonState>((set, get) => {
       const { instanceId } = get();
       if (!instanceId) return;
       applyInstance(await lessonService.instance(instanceId));
-      const link = get().voiceLink;
-      if (attemptId && link) {
-        link.act({ intent: "reaction", attempt_id: attemptId }, null);
-        return;
-      }
+      if (!attemptId) return;
       const node = activeNodeId();
-      if (attemptId && node) void runTurn({ turn_id: uuid(), kind: "result_reaction", instance_node_id: node, attempt_id: attemptId }, null);
+      const inChat = () => {
+        if (node) void runTurn({ turn_id: uuid(), kind: "result_reaction", instance_node_id: node, attempt_id: attemptId }, null);
+      };
+      const link = get().voiceLink;
+      if (link) link.act({ intent: "reaction", attempt_id: attemptId }, null, inChat);
+      else inChat();
     },
 
     done: async () => {
@@ -1284,27 +1294,27 @@ export const useLessonStore = create<LessonState>((set, get) => {
     pick: async (intent, text) => {
       const trimmed = text.trim().slice(0, 1000);
       if (!trimmed) return;
+      const inChat = async () => {
+        if (gap) await gap.closed;
+        const node = activeNodeId();
+        if (!node) return;
+        await runTurn(
+          {
+            turn_id: uuid(),
+            kind: "learner_message",
+            instance_node_id: node,
+            text: trimmed,
+            latency_ms: lastReplyAt ? Math.min(Date.now() - lastReplyAt, 3_600_000) : 0,
+            routing_mode: "conversation_only",
+            screen_intent: intent,
+            interrupts: openTurnInterrupt(),
+          },
+          trimmed,
+        );
+      };
       const link = get().voiceLink;
-      if (link) {
-        link.act({ intent, text: trimmed }, trimmed);
-        return;
-      }
-      if (gap) await gap.closed;
-      const node = activeNodeId();
-      if (!node) return;
-      await runTurn(
-        {
-          turn_id: uuid(),
-          kind: "learner_message",
-          instance_node_id: node,
-          text: trimmed,
-          latency_ms: lastReplyAt ? Math.min(Date.now() - lastReplyAt, 3_600_000) : 0,
-          routing_mode: "conversation_only",
-          screen_intent: intent,
-          interrupts: openTurnInterrupt(),
-        },
-        trimmed,
-      );
+      if (link) link.act({ intent, text: trimmed }, trimmed, () => void inChat());
+      else await inChat();
     },
 
     setTutorVoiceBusy: (busy) => {
