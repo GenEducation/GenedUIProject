@@ -4,8 +4,10 @@ import type {
   AuthoringResponse,
   BankPackage,
   BankQuestionContent,
+  ShortenSuggestion,
   RejectionReason,
   ChapterCorrection,
+  DeviceReview,
   ExcludedPagesDecision,
   LearningOutcome,
   PartnerBook,
@@ -205,6 +207,12 @@ export const sourcesService = {
     return response.text();
   },
 
+  /** How much of the chapter's questions and pictures each device can show. Read only; empty counts before any bank exists. */
+  deviceReview: async (id: string): Promise<DeviceReview[]> => {
+    const response = await authFetch(`${sourcePath(id)}/device-review`);
+    return response.json();
+  },
+
   /** The chapter's newest release and its proposals. 404 until a ready run has been staged for review. */
   release: async (id: string): Promise<SourceRelease> => {
     const response = await authFetch(`${sourcePath(id)}/release`);
@@ -347,6 +355,23 @@ export const sourcesService = {
         method: "POST",
         body: JSON.stringify({ question }),
       })
+    ).json(),
+
+  /** A suggested shorter version of a question the device refuses only for its length. Nothing is stored: the partner saves
+   * it with `editQuestion`. 422 when the question is not refused for length; 503 when no suggestion can be made now. */
+  suggestShorter: async (
+    id: string,
+    questionId: string,
+    version: number,
+  ): Promise<ShortenSuggestion> =>
+    (
+      await authFetch(
+        `${sourcePath(id)}/bank/questions/${questionId}/shorten`,
+        {
+          method: "POST",
+          body: JSON.stringify({ version }),
+        },
+      )
     ).json(),
 
   /** Ask for more questions for one part of the chapter, with optional short hints (a context or style); a null part

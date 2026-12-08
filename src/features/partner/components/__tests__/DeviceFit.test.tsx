@@ -298,7 +298,7 @@ const LIMITS: DeviceLimits = {
 };
 
 describe("refusal wording and limits text", () => {
-  it("words the 500 character stem refusal", () => {
+  it("words the stem refusal without a fixed number", () => {
     const refused = (refusal: string) =>
       question({
         device: {
@@ -306,7 +306,9 @@ describe("refusal wording and limits text", () => {
         } as BankQuestion["device"],
       });
     render(<DeviceRefusalNote q={refused("stem_too_long")} />);
-    expect(screen.getByText(/over 500 characters/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/question text is too long for the device/),
+    ).toBeInTheDocument();
   });
 
   it("builds the limits paragraph from the payload", () => {

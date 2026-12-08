@@ -1075,3 +1075,64 @@ export interface OutcomeCheckDecisions {
     lo_code?: string;
   }[];
 }
+
+/** How a set of questions fares on a device (backend `device_review.QuestionTally`). */
+export interface DeviceQuestionTally {
+  total: number;
+  compatible: number;
+  accepted: number;
+  accepted_compatible: number;
+  /** Refused only for their length: the device shortener can still fix them. */
+  length_only: number;
+  /** Refusal code → how many questions the device refuses for it. */
+  refusals: Record<string, number>;
+}
+
+export interface DeviceStepReview {
+  section_key: string;
+  title: string;
+  /** From the accepted questions; null before the chapter has a blueprint. */
+  ready: boolean | null;
+  questions: DeviceQuestionTally;
+}
+
+/** One accepted picture in the device review, so the reviewer can open it. */
+export interface DevicePictureItem {
+  candidate_id: string;
+  origin: "drawn" | "textbook_crop" | string;
+  title: string;
+  status: "ready" | "refused" | "waiting" | "not_marked";
+  problems: string[];
+}
+
+export interface DevicePictureTally {
+  total: number;
+  ready: number;
+  refused: number;
+  waiting: number;
+  not_marked: number;
+  problems: Record<string, number>;
+  /** Absent from an older backend. */
+  items?: DevicePictureItem[];
+}
+
+/** `POST /v1/sources/{id}/bank/questions/{qid}/shorten`: a suggestion for the edit form, nothing stored. */
+export interface ShortenSuggestion {
+  question_id: string;
+  version: number;
+  profile: string;
+  refusal: string;
+  /** null when no shorter version keeps the question's meaning and shape. */
+  prompt: string | null;
+  /** A choice question's option texts, same count and order; null for other kinds. */
+  options: string[] | null;
+}
+
+/** `GET /v1/sources/{id}/device-review`: one per device profile. Read only. */
+export interface DeviceReview {
+  profile: string;
+  ready: boolean | null;
+  questions: DeviceQuestionTally;
+  steps: DeviceStepReview[];
+  pictures: DevicePictureTally;
+}

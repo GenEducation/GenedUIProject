@@ -24,6 +24,7 @@ import {
   PenLine,
   PencilLine,
   ListChecks,
+  Smartphone,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -48,6 +49,7 @@ import { SourceReportModal } from "./SourceReportModal";
 import { SourceQuestionsModal } from "./SourceQuestionsModal";
 import { SourceReleaseModal } from "./SourceReleaseModal";
 import { SourceAuthoringModal } from "./SourceAuthoringModal";
+import { DeviceReviewModal } from "./DeviceReviewModal";
 import { IngestionPathPanel } from "./IngestionPathPanel";
 import { RunOutcome, RunProgress } from "./RunStatus";
 import {
@@ -140,6 +142,7 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
   // The tab the visuals popup opens on: "redraws" from the ready notice or the release review; null picks by counts.
   const [visualsTab, setVisualsTab] = useState<VisualsTab | null>(null);
   const [reportFor, setReportFor] = useState<Subject | null>(null);
+  const [deviceFor, setDeviceFor] = useState<Subject | null>(null);
   const [questionsFor, setQuestionsFor] = useState<Subject | null>(null);
   const [authoringFor, setAuthoringFor] = useState<Subject | null>(null);
   const [correctionFor, setCorrectionFor] = useState<Subject | null>(null);
@@ -1020,6 +1023,21 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                               </span>
                             )}
 
+                            {(subject.has_report || subject.release) && (
+                              <Button
+                                iconOnly
+                                variant="outline"
+                                aria-label="Device review"
+                                title="What the device can show"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDeviceFor(subject);
+                                }}
+                              >
+                                <Smartphone size={19} />
+                              </Button>
+                            )}
+
                             {/* Every stage shows delete. Where the server would refuse (queued, running, published) it is
                             disabled with the reason; a refusal the list can't foresee still shows in the confirm. */}
                             {(() => {
@@ -1198,6 +1216,13 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
         onReviewVisuals={setVisualsFor}
         onReviewRelease={setReleaseFor}
         onPrepareRelease={(subject) => void runAction(subject, startIngestion)}
+      />
+
+      {/* Device review popup: how much of the chapter the device can show */}
+      <DeviceReviewModal
+        subject={deviceFor}
+        onClose={() => setDeviceFor(null)}
+        onOpenVisuals={setVisualsFor}
       />
 
       {/* Visual review popup */}

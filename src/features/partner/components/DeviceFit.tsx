@@ -33,13 +33,17 @@ const REFUSAL: Record<string, string> = {
   too_many_entries: "too many pairs (at most 4)",
   too_many_blanks: "too many blanks (at most 2)",
   entry_too_long: "a choice or entry is too long",
-  stem_too_long: "the question is over 500 characters",
+  stem_too_long: "the question text is too long for the device",
   not_ascii: "uses characters the device cannot show",
   not_renderable: "the device cannot draw it",
   figure_not_allowed: "needs a picture the device cannot show",
   figure_unavailable: "needs a picture the device cannot show",
   unscorable: "its answer cannot be checked automatically",
   activity: "activities run in the app, not on the device",
+  figure_linked: "has a picture attached to the question",
+  too_many_groups: "too many groups",
+  too_many_tiles: "too many tiles",
+  too_many_positions: "too many positions on the line",
 };
 
 const TIER: Record<string, { label: string; tone: string; hint: string }> = {
@@ -117,7 +121,10 @@ export function DeviceRefusalNote({ q }: { q: BankQuestion }) {
   );
 }
 
-function refusalText(code: string | null, limits?: DeviceLimits): string {
+export function refusalText(
+  code: string | null,
+  limits?: DeviceLimits,
+): string {
   const stem = limits ? stemLimit(limits) : undefined;
   if (code === "stem_too_long" && stem)
     return `the question is over ${stem} characters`;

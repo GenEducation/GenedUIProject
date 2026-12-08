@@ -67,7 +67,7 @@ export const BANK_POLL_MS = 5000;
 /** A queued run no worker has claimed after this long is called out: writing is likely switched off on the server. */
 const STUCK_AFTER_MIN = 5;
 
-const REASONS: { value: RejectionReason; label: string }[] = [
+export const REASONS: { value: RejectionReason; label: string }[] = [
   { value: "incorrect", label: "The answer is wrong" },
   { value: "ambiguous", label: "More than one answer could be right" },
   { value: "off_objective", label: "Doesn't test this part of the chapter" },
