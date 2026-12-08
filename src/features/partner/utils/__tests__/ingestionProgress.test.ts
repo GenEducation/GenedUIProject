@@ -72,7 +72,7 @@ describe("ingestion progress, as a partner reads it", () => {
       "36 pages · 1 unreadable",
       "9 concepts · 7 new, 2 already in Zoovi",
       "41 questions · 8 figures",
-      null,
+      "Sent to you for review. Nothing reaches students until you publish.",
     ]);
   });
 });
