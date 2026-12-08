@@ -42,6 +42,13 @@ type Explainer = (
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
 
+const drafting =
+  (what: (n: number) => string): Explainer =>
+  (n) => ({
+    text: `${what(n)} GenEd is writing practice questions for this; you review them before anything reaches students.`,
+    fixedBy: "admin",
+  });
+
 const EXPLAIN: Record<string, Explainer> = {
   plan_lo_uncovered: (_n, lines) => {
     const outcomes = [
@@ -88,10 +95,35 @@ const EXPLAIN: Record<string, Explainer> = {
     text: `${plural(n, "concept has", "concepts have")} no question to check ${n === 1 ? "it" : "them"}. Add a question for ${n === 1 ? "it" : "each"}.`,
     fixedBy: "you",
   }),
+  // ADR 0047: GenEd drafts what these ask for after the run, so they are not the partner's to fix
+  node_checks: drafting(
+    (n) =>
+      `${plural(n, "lesson step needs", "lesson steps need")} more practice questions.`,
+  ),
+  compliant_node_unassessed: drafting(
+    (n) =>
+      `${plural(n, "lesson step has", "lesson steps have")} no concept to check yet.`,
+  ),
+  component_pool_unreachable: drafting(
+    (n) =>
+      `${plural(n, "concept needs", "concepts need")} more varied questions.`,
+  ),
+  component_pool_no_alternate: drafting(
+    (n) =>
+      `${plural(n, "concept needs", "concepts need")} a second question for a retry.`,
+  ),
+  assessment_bank_incomplete: drafting(
+    () => "The chapter's question bank isn't complete yet.",
+  ),
+  essential_without_exit_check: drafting(
+    (n) =>
+      `${plural(n, "key concept needs", "key concepts need")} a closing check.`,
+  ),
 };
 
-const otherProblem: Explainer = (n, lines) => ({
-  text: `${plural(n, "other check", "other checks")} failed (${lines[0]?.detail || "see the full report"}). An admin reviews these.`,
+const otherProblem: Explainer = (n) => ({
+  // the check's own detail is written for operators (it can quote internal ids): the full report keeps it
+  text: `${plural(n, "other check needs", "other checks need")} a fix on GenEd's side. GenEd has been told; the full report has the details.`,
   fixedBy: "admin",
 });
 

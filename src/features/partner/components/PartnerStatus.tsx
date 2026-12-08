@@ -36,9 +36,10 @@ export function PartnerStatus({
   onDecidePages: (decision: "confirm" | "include") => void;
 }) {
   const working = isEffectivelyWorking(subject);
-  const label = PARTNER_STATE_LABELS[working ? "working" : subject.partner_state];
+  const label =
+    PARTNER_STATE_LABELS[working ? "working" : subject.partner_state];
   if (working) {
-    const { stage, percent } = workingLine(subject.progress);
+    const { stage, percent } = workingLine(subject);
     return (
       <div
         className="flex w-full min-w-0 flex-col gap-1.5"
@@ -82,9 +83,16 @@ export function PartnerStatus({
   }
   if (subject.partner_state === "gened_problem") {
     return (
-      <div className="flex min-w-0 flex-col gap-0.5" data-partner-state="gened_problem">
+      <div
+        className="flex min-w-0 flex-col gap-0.5"
+        data-partner-state="gened_problem"
+      >
         <p role="status" className={titleClass}>
-          <AlertCircle size={14} aria-hidden className="shrink-0 text-amber-600" />
+          <AlertCircle
+            size={14}
+            aria-hidden
+            className="shrink-0 text-amber-600"
+          />
           <span className="truncate">{label}</span>
         </p>
         <p className={bodyClass}>{GENED_PROBLEM_COPY}</p>
@@ -95,7 +103,11 @@ export function PartnerStatus({
     return (
       <div className="flex min-w-0 flex-col gap-0.5" data-partner-state="live">
         <p className={titleClass}>
-          <CheckCircle2 size={14} aria-hidden className="shrink-0 text-emerald-600" />
+          <CheckCircle2
+            size={14}
+            aria-hidden
+            className="shrink-0 text-emerald-600"
+          />
           <span className="truncate">{label}</span>
         </p>
         <p className={bodyClass}>Students can open this chapter.</p>
