@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Subject } from "../store/usePartnerStore";
 import type { CandidateState, VisualSummary } from "../types/visuals";
-import { ACTIVE_STATES } from "../types/sources";
 import { visualsService } from "../services/visualsService";
 
 export interface VisualCounts {
@@ -122,7 +121,7 @@ export function useVisualsIndex(subjects: Subject[]) {
   // No push channel for visuals: poll while an ingestion is running, then for
   // INDEX_POLL_MAX more tries once it finishes. Nothing polls on a registry
   // where no ingestion has run since the page opened.
-  const anyInProgress = subjects.some((s) => ACTIVE_STATES.has(s.state));
+  const anyInProgress = subjects.some((s) => s.partner_state === "working");
   const sawInProgress = useRef(false);
   useEffect(() => {
     if (anyInProgress) sawInProgress.current = true;

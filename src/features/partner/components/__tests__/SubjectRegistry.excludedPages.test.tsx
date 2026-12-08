@@ -38,6 +38,8 @@ beforeEach(() => {
       },
       page_count: 44,
       excluded_pages: CUT,
+      partner_state: "needs_you",
+      partner_actions: ["confirm_pages"],
     }),
     makeSource({
       state: "ready",
@@ -65,7 +67,7 @@ describe("SubjectRegistry — pages left out as the solutions appendix", () => {
     await screen.findByText("SYNTHETIC cut chapter");
     fireEvent.click(
       within(rowFor("SYNTHETIC cut chapter")).getByRole("button", {
-        name: "No, include them",
+        name: "Include them",
       }),
     );
     await waitFor(() =>
@@ -74,19 +76,24 @@ describe("SubjectRegistry — pages left out as the solutions appendix", () => {
     expect(sourcesFixture.get("synthetic-cut")?.chapter.last_pdf_page).toBe(44);
     await waitFor(() =>
       expect(
-        within(rowFor("SYNTHETIC cut chapter")).queryByRole("note"),
+        within(rowFor("SYNTHETIC cut chapter")).queryByRole("button", {
+          name: "Include them",
+        }),
       ).toBeNull(),
     );
   });
 
-  it("cannot take the pages back while a run is going", async () => {
-    sourcesFixture.setState("synthetic-cut", "running");
+  it("asks nothing while the chapter is working", async () => {
+    sourcesFixture.setPartner("synthetic-cut", {
+      partner_state: "working",
+      partner_actions: [],
+    });
     render(<SubjectRegistry onUploadClick={vi.fn()} />);
     await screen.findByText("SYNTHETIC cut chapter");
     expect(
-      within(rowFor("SYNTHETIC cut chapter")).getByRole("button", {
-        name: "No, include them",
+      within(rowFor("SYNTHETIC cut chapter")).queryByRole("button", {
+        name: "Include them",
       }),
-    ).toBeDisabled();
+    ).toBeNull();
   });
 });

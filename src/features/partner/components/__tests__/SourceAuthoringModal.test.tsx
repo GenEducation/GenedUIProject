@@ -135,17 +135,17 @@ beforeEach(() => {
 
 async function openAuthoring() {
   render(<SubjectRegistry onUploadClick={vi.fn()} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Review decisions" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Review questions" }));
   const dialog = await screen.findByRole("dialog");
   await within(dialog).findByText("SYNTHETIC picture question?");
   return dialog;
 }
 
 describe("Completing a chapter's questions", () => {
-  it("offers Review decisions instead of a re-run that would end the same way", async () => {
+  it("offers Review questions instead of a re-run that would end the same way", async () => {
     render(<SubjectRegistry onUploadClick={vi.fn()} />);
     expect(
-      await screen.findByRole("button", { name: "Review decisions" }),
+      await screen.findByRole("button", { name: "Review questions" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Run ingestion again" }),
@@ -196,7 +196,7 @@ describe("Completing a chapter's questions", () => {
       within(dialog).getByText("2 printed · 1 written by you"),
     ).toBeInTheDocument();
     fireEvent.click(
-      within(dialog).getByRole("button", { name: "Save for later" }),
+      within(dialog).getByRole("button", { name: "Save" }),
     );
     expect(
       await within(dialog).findByText(/3 decisions saved/),
@@ -218,8 +218,9 @@ describe("Completing a chapter's questions", () => {
       }),
     ]);
     expect(
-      within(dialog).getByRole("button", { name: "Prepare release" }),
-    ).toBeInTheDocument();
+      within(dialog).queryByRole("button", { name: /prepare release|run/i }),
+    ).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/GenEd carries on by itself/)).toBeInTheDocument();
   });
 
   it("reviews Zoovi's prepared questions: bulk accept leaves doubted ones, a rejection needs a reason, then approve", async () => {
@@ -454,7 +455,7 @@ describe("The popup's layout", () => {
   it("shows the save footer on Zoovi's tab only while another tab holds unsaved work", async () => {
     const dialog = await openAuthoring();
     const saveButton = () =>
-      within(dialog).queryByRole("button", { name: "Save and prepare release" });
+      within(dialog).queryByRole("button", { name: "Save" });
     // Zoovi's question bank has its own approve bar: no second, empty set of buttons under it.
     expect(saveButton()).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("tab", { name: /Printed questions/ }));
@@ -466,7 +467,7 @@ describe("The popup's layout", () => {
     expect(saveButton()).toBeEnabled();
   });
 
-  it("saves and runs in one step", async () => {
+  it("saves in one step, with nothing to run after", async () => {
     const dialog = await openAuthoring();
     fireEvent.click(
       within(dialog).getByRole("tab", { name: /Printed questions/ }),
@@ -477,11 +478,9 @@ describe("The popup's layout", () => {
     fireEvent.click(within(picture).getByLabelText("SYNTHETIC red"));
     expect(within(picture).getByText("Answered")).toBeInTheDocument();
     fireEvent.click(
-      within(dialog).getByRole("button", { name: "Save and prepare release" }),
+      within(dialog).getByRole("button", { name: "Save" }),
     );
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
-    );
+    expect(await within(dialog).findByText(/1 decision saved/)).toBeInTheDocument();
     expect(lastAuthored?.answers).toEqual({
       "item-a": { correct_option_index: 0 },
     });

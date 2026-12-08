@@ -3,6 +3,8 @@ import { http, HttpResponse } from "msw";
 import { server } from "@/test/msw/server";
 import { syntheticPdf, installNodeMultipart } from "@/test/multipart";
 import {
+  lastRegenerate,
+  lastStop,
   lastUpload,
   makeSource,
   sourcesFixture,
@@ -45,37 +47,65 @@ describe("sourcesService", () => {
     });
   });
 
-  it("surfaces a 409 with the server's reason and keeps the session", async () => {
-    const queued = makeSource({ state: "queued" });
-    sourcesFixture.set(queued);
-    await sourcesService.cancel(queued.source_id);
-    await sourcesService.cancel(queued.source_id).then(
+  it("stops a working chapter with POST /stop, and surfaces a 409 with the server's reason", async () => {
+    const working = makeSource({ state: "running" });
+    sourcesFixture.set(working);
+    await sourcesService.stop(working.source_id);
+    expect(lastStop).toBe(working.source_id);
+    await sourcesService.stop(working.source_id).then(
       () => expect.unreachable(),
       (e) => {
         expect(e).toBeInstanceOf(ApiRequestError);
         expect(e.status).toBe(409);
-        expect(e.message).toMatch(/still waiting to start/);
+        expect(e.message).toMatch(/not being worked on/);
       },
     );
     expect(localStorage.getItem("gened_auth_token")).toBe("token-synthetic");
   });
 
-  it("deletes a chapter with DELETE /v1/sources/{id}, and surfaces the server's refusal for one it keeps", async () => {
-    const failed = makeSource({ state: "failed" });
-    const ready = makeSource({ state: "running" });
-    sourcesFixture.set(failed);
+  it("redoes one stage with POST /regenerate {stage, units}", async () => {
+    const ready = makeSource({ state: "ready" });
     sourcesFixture.set(ready);
+    const out = await sourcesService.regenerate(ready.source_id, "concepts", [
+      "2.1",
+    ]);
+    expect(out.stage).toBe("concepts");
+    expect(lastRegenerate).toEqual({
+      id: ready.source_id,
+      body: { stage: "concepts", units: ["2.1"] },
+    });
+    sourcesFixture.set({ ...ready, state: "running" });
+    await sourcesService.regenerate(ready.source_id, "concepts").then(
+      () => expect.unreachable(),
+      (e) => expect(e.status).toBe(409),
+    );
+  });
+
+  it("deletes any chapter with DELETE /v1/sources/{id}, and surfaces the server's refusal for a published one", async () => {
+    const failed = makeSource({ state: "failed" });
+    const running = makeSource({ state: "running" });
+    const published = makeSource({
+      state: "ready",
+      release: {
+        batch_id: "b",
+        state: "published",
+        staged_at: "2026-10-01T00:00:00Z",
+        published_at: "2026-10-02T00:00:00Z",
+      },
+    });
+    for (const s of [failed, running, published]) sourcesFixture.set(s);
     await sourcesService.remove(failed.source_id);
+    await sourcesService.remove(running.source_id);
     expect(sourcesFixture.get(failed.source_id)).toBeUndefined();
-    await sourcesService.remove(ready.source_id).then(
+    expect(sourcesFixture.get(running.source_id)).toBeUndefined();
+    await sourcesService.remove(published.source_id).then(
       () => expect.unreachable(),
       (e) => {
         expect(e).toBeInstanceOf(ApiRequestError);
         expect(e.status).toBe(409);
-        expect(e.message).toMatch(/running cannot be deleted/);
       },
     );
-    expect(sourcesFixture.get(ready.source_id)).toBeDefined();
+    expect(sourcesFixture.get(published.source_id)).toBeDefined();
   });
 
   it("sends the optional full-coverage codes as one field each", async () => {

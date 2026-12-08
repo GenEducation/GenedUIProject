@@ -10,24 +10,16 @@ import {
   Cog,
   FileText,
   Hourglass,
-  Images,
-  Info,
   ListTree,
   Minus,
-  PenLine,
   Sparkles,
-  Upload,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { LiveReadiness } from "./DeviceFit";
 import type { Subject } from "../store/usePartnerStore";
-import { AuthoringProblemNotice } from "./AuthoringProblemNotice";
 import {
   ATTENTION_COUNTS,
-  nextStepCopy,
-  UPLOAD_STEPS,
-  checkLabel,
   COUNT_LABELS,
   elapsed,
   milestones,
@@ -461,163 +453,6 @@ function PhaseRow({ phase, running }: { phase: Phase; running: boolean }) {
   );
 }
 
-const BANNER_TONE = {
-  action: "border-[#287624]/20 bg-[#287624]/5",
-  problem: "border-red-200 bg-red-50/70",
-  info: "border-[#1D6315]/10 bg-white",
-  done: "border-[#1D6315]/10 bg-[#E8F0CC]/40",
-} as const;
-
-/**
- * What the chapter needs from the partner now, first thing in the panel: nothing while it runs (and that leaving is
- * safe), else the server's next step, the action for it, and the failed checks behind it with who can fix each.
- */
-function NextStepBanner({
-  subject,
-  onUploadAgain,
-  onReviewVisuals,
-  onAddQuestions,
-}: {
-  subject: Subject;
-  onUploadAgain?: () => void;
-  onReviewVisuals?: () => void;
-  onAddQuestions?: () => void;
-}) {
-  if (subject.state === "queued" || subject.state === "running") {
-    return (
-      <div
-        role="note"
-        aria-label="What to do next"
-        className="flex items-start gap-2 rounded-xl border border-[#287624]/15 bg-[#287624]/5 px-3 py-2.5 text-[12px] lg:text-[13px] text-[#1D6315]"
-      >
-        <Info size={14} aria-hidden className="mt-px shrink-0 text-[#287624]" />
-        <p>
-          <b>Nothing to do yet.</b>{" "}
-          {subject.state === "queued"
-            ? "It starts as soon as a worker is free"
-            : "It keeps running if you leave this page"}
-          ; this row says what to do once it finishes.
-        </p>
-      </div>
-    );
-  }
-  const problem = subject.gened_problem;
-  if (problem?.kind === "authoring")
-    return (
-      <AuthoringProblemNotice sourceId={subject.source_id} problem={problem} />
-    );
-  const outcome = subject.outcome;
-  if (!outcome || outcome.next_step === "wait" || outcome.next_step === "start")
-    return null;
-  const copy = problem
-    ? {
-        title: "GenEd had a problem processing this chapter",
-        body: `${
-          problem.kind === "lost"
-            ? "The run stopped responding"
-            : "The run failed"
-        } after ${problem.attempts} tries. Your work is saved and GenEd has been told. You can try again.`,
-        tone: "problem" as const,
-      }
-    : nextStepCopy(outcome.next_step);
-  const yours = outcome.findings.filter((f) => f.owner === "partner");
-  const ours = outcome.findings.filter((f) => f.owner === "gened");
-  return (
-    <div
-      role="note"
-      aria-label="What to do next"
-      className={`rounded-xl border p-3 ${BANNER_TONE[copy.tone]}`}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-[10px] font-black uppercase tracking-widest text-[#1D6315]/50">
-            What to do next
-          </p>
-          <p className="text-sm font-black text-[#1D6315]">{copy.title}</p>
-          <p className="text-[11px] text-[#1D6315]/70">{copy.body}</p>
-          {outcome.next_step === "none" && (
-            <LiveReadiness sourceId={subject.source_id} />
-          )}
-        </div>
-        {(outcome.next_step === "add_questions" ||
-          outcome.next_step === "review_questions") &&
-        onAddQuestions ? (
-          <Button
-            size="sm"
-            pill
-            leadingIcon={<PenLine size={13} />}
-            onClick={onAddQuestions}
-          >
-            Review decisions
-          </Button>
-        ) : (
-          // A published chapter's bank stays open: questions can still be added or fixed (e.g. for the device), and a
-          // replacement release carries them.
-          !UPLOAD_STEPS.has(outcome.next_step) &&
-          onAddQuestions && (
-            <Button
-              size="sm"
-              pill
-              variant="secondary"
-              leadingIcon={<PenLine size={13} />}
-              onClick={onAddQuestions}
-            >
-              Review questions
-            </Button>
-          )
-        )}
-        {UPLOAD_STEPS.has(outcome.next_step) && onUploadAgain && (
-          <Button
-            size="sm"
-            pill
-            leadingIcon={<Upload size={13} />}
-            onClick={onUploadAgain}
-          >
-            Upload again
-          </Button>
-        )}
-        {outcome.next_step === "review_visuals" && onReviewVisuals && (
-          <Button
-            size="sm"
-            pill
-            leadingIcon={<Images size={13} />}
-            onClick={onReviewVisuals}
-          >
-            Review pictures
-          </Button>
-        )}
-      </div>
-      {(yours.length > 0 || ours.length > 0) && (
-        <ul
-          className="mt-2 flex flex-wrap gap-1.5"
-          aria-label="Checks that did not pass"
-        >
-          {yours.map((f) => (
-            <li
-              key={f.check}
-              className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800"
-            >
-              {checkLabel(f.check)}
-              {f.count > 1 ? ` (${f.count})` : ""} · you can fix this
-            </li>
-          ))}
-          {ours.map((f) => (
-            <li
-              key={f.check}
-              className="rounded-md bg-[#1D6315]/5 px-1.5 py-0.5 text-[10px] font-bold text-[#1D6315]/60"
-              title={f.check}
-            >
-              {checkLabel(f.check)}
-              {f.count > 1 ? ` (${f.count})` : ""} · A fix on GenEd&apos;s side
-              is needed
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 /** The run's headline numbers so far; a dash until the stage that makes one has finished. */
 function FoundSoFar({ subject }: { subject: Subject }) {
   const counts = subject.progress?.counts;
@@ -677,15 +512,9 @@ function Fact({
 export function IngestionPathPanel({
   subject,
   onOpenReport,
-  onUploadAgain,
-  onReviewVisuals,
-  onAddQuestions,
 }: {
   subject: Subject;
   onOpenReport?: () => void;
-  onUploadAgain?: () => void;
-  onReviewVisuals?: () => void;
-  onAddQuestions?: () => void;
 }) {
   const [allSteps, setAllSteps] = useState(false);
   const [uploadDetails, setUploadDetails] = useState(false);
@@ -721,12 +550,9 @@ export function IngestionPathPanel({
       onClick={(e) => e.stopPropagation()}
       className="mx-1 mb-1 -mt-1 flex flex-col gap-4 rounded-b-2xl border border-t-0 border-[#1D6315]/5 bg-[#F7F4EA]/70 p-4"
     >
-      <NextStepBanner
-        subject={subject}
-        onUploadAgain={onUploadAgain}
-        onReviewVisuals={onReviewVisuals}
-        onAddQuestions={onAddQuestions}
-      />
+      {subject.partner_state === "live" && (
+        <LiveReadiness sourceId={subject.source_id} />
+      )}
 
       <div className="grid gap-5 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         {/* THE RUN */}

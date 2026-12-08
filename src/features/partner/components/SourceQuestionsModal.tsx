@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   HelpCircle,
   Loader2,
-  Play,
   X,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
@@ -28,8 +27,6 @@ interface SourceQuestionsModalProps {
   onClose: () => void;
   /** Answers saved: the registry refreshes. */
   onSaved: () => void;
-  /** Queue the chapter's next run, which takes the answers to the worker. */
-  onRerun: (subject: Subject) => Promise<void>;
 }
 
 /** Most-similar candidates shown at once; the rest are one click away. */
@@ -82,13 +79,11 @@ function QuestionsBody({
   subject,
   onClose,
   onSaved,
-  onRerun,
 }: SourceQuestionsModalProps & { subject: Subject }) {
   const [data, setData] = useState<QuestionsResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [saving, setSaving] = useState(false);
-  const [rerunning, setRerunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedAll, setSavedAll] = useState(false);
 
@@ -149,20 +144,6 @@ function QuestionsBody({
       );
     } finally {
       setSaving(false);
-    }
-  };
-
-  const rerun = async () => {
-    setRerunning(true);
-    setError(null);
-    try {
-      await onRerun(subject);
-      onClose();
-    } catch (e) {
-      setError(
-        asError(e).message || "The chapter didn't start. Please try again.",
-      );
-      setRerunning(false);
     }
   };
 
@@ -247,15 +228,9 @@ function QuestionsBody({
                   className="text-emerald-600"
                   aria-hidden
                 />
-                Answers saved. Run the chapter again to use them.
+                Answers saved. GenEd carries on by itself.
               </p>
-              <Button
-                leadingIcon={<Play size={14} />}
-                loading={rerunning}
-                onClick={() => void rerun()}
-              >
-                Run the chapter again
-              </Button>
+              <Button onClick={onClose}>Done</Button>
             </div>
           ) : (
             <div className="flex flex-col sm:flex-row sm:items-center gap-3">

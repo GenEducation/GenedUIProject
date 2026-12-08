@@ -20,6 +20,7 @@ import type {
   SourceListParams,
   SourceListResponse,
   SourceView,
+  RegenerateStage,
   ActivityReview,
   OutcomeCheck,
   OutcomeCheckDecisions,
@@ -158,13 +159,27 @@ export const sourcesService = {
     return response.json();
   },
 
-  /** Take a queued run off the queue (a running one can't be stopped). */
-  cancel: async (id: string): Promise<SourceView> => {
-    const response = await authFetch(`${sourcePath(id)}/ingestions`, {
-      method: "DELETE",
-    });
-    return response.json();
-  },
+  /** One chapter, as the list shows it (the Working screen polls this). */
+  get: async (id: string): Promise<SourceView> =>
+    (await authFetch(sourcePath(id))).json(),
+
+  /** Halt a working chapter at the next unit boundary; everything committed is kept. 404 if the server has no
+   * 409 if the chapter is not queued or running. Returns the chapter, now needs_you with `resume`. */
+  stop: async (id: string): Promise<SourceView> =>
+    (await authFetch(`${sourcePath(id)}/stop`, { method: "POST" })).json(),
+
+  /** Redo one stage (`units` narrows it; null is all of it). 202; 409 while a run is going or nothing stored matches. */
+  regenerate: async (
+    id: string,
+    stage: RegenerateStage,
+    units?: string[] | null,
+  ): Promise<{ stage: string; dropped: string[] }> =>
+    (
+      await authFetch(`${sourcePath(id)}/regenerate`, {
+        method: "POST",
+        body: JSON.stringify({ stage, units: units ?? null }),
+      })
+    ).json(),
 
   /** Confirm the pages left out at upload as the solutions, or include them (the chapter runs again). 409 when
    * nothing is waiting for an answer or the chapter is still running. */

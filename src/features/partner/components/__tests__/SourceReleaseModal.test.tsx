@@ -142,7 +142,7 @@ beforeEach(() => {
 async function openReview() {
   render(<SubjectRegistry onUploadClick={vi.fn()} />);
   const buttons = await screen.findAllByRole("button", {
-    name: "Review & publish",
+    name: "Publish",
   });
   expect(buttons).toHaveLength(1);
   fireEvent.click(buttons[0]);
@@ -268,8 +268,8 @@ describe("Reviewing and publishing a chapter", () => {
       await within(dialog).findByText(/A rejected part stops publishing/),
     ).toBeInTheDocument();
     expect(
-      within(dialog).getByRole("button", { name: "Run the chapter again" }),
-    ).toBeInTheDocument();
+      within(dialog).queryByRole("button", { name: /run|again|retry/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows a question accepted in question review as accepted, and still lets the partner reject it", async () => {
