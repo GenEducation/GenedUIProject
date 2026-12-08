@@ -188,7 +188,7 @@ describe("A chapter without Zoovi's questions", () => {
 
   it("answers textbook questions inside their step, saves by itself, and closes with nothing to run after", async () => {
     const dialog = await openAuthoring();
-    const build = within(dialog).getByRole("button", { name: "Save & close" });
+    const build = within(dialog).getByRole("button", { name: "Done" });
     expect(build).toBeDisabled();
     expect(within(railGroup(dialog, "Needs you")).getByText("2 to answer")).toBeInTheDocument();
     // With nothing of Zoovi's to decide, it opens straight on the textbook questions.
@@ -211,7 +211,7 @@ describe("A chapter without Zoovi's questions", () => {
       "item-a": { correct_option_index: 1 },
       "item-b": { accepted_answers: ["SYNTHETIC one", "SYNTHETIC two"], concept_key: "2.1:beta" },
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save & close" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
@@ -220,7 +220,7 @@ describe("A chapter without Zoovi's questions", () => {
     const picture = within(dialog).getByRole("article", { name: "SYNTHETIC picture question?" });
     fireEvent.click(within(picture).getByLabelText("SYNTHETIC red"));
     // Before the autosave fires: the button saves first, then closes.
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save & close" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(lastAuthored?.answers).toEqual({ "item-a": { correct_option_index: 0 } });
   });

@@ -131,7 +131,8 @@ export function FinishButton({ model, large = false }: { model: ReviewModel; lar
         <Check size={14} strokeWidth={3} aria-hidden /> Approved
       </span>
     );
-  const label = model.hasBank ? "Approve & build" : "Save & close";
+  // Textbook work saves as it is typed: closing is just Done, as in the other popups.
+  const label = model.hasBank ? "Approve & build" : "Done";
   return (
     <Button
       size={large ? "lg" : "sm"}

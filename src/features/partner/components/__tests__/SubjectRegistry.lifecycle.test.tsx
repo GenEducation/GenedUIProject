@@ -59,6 +59,12 @@ const source = (over: Parameters<typeof makeSource>[0] = {}) =>
 const rowFor = () =>
   document.querySelector(`[data-source-row="${SID}"]`) as HTMLElement;
 
+/** Opens the row's ⋯ menu (Teaching visuals, Redo a part, Delete chapter). */
+async function openMenu() {
+  fireEvent.click(within(rowFor()).getByRole("button", { name: "More options" }));
+  return screen.findByRole("menu");
+}
+
 async function renderWith(over: Parameters<typeof makeSource>[0]) {
   sourcesFixture.reset(() => [source(over)]);
   render(<SubjectRegistry onUploadClick={vi.fn()} />);
@@ -95,31 +101,37 @@ describe("partner screens", () => {
         updated_at: new Date().toISOString(),
       },
     });
-    expect(within(rowFor()).getByRole("status")).toHaveTextContent(
+    expect(rowFor().querySelector("[data-partner-state]")).toHaveTextContent(
       "Working: Writing practice questions",
     );
     expect(within(rowFor()).getByText("61%")).toBeInTheDocument();
     expect(
       within(rowFor()).getByRole("progressbar"),
     ).toHaveAttribute("aria-valuenow", "61");
-    expect(within(rowFor()).getByText(/You can leave this page/)).toBeInTheDocument();
+    // Said once above the list, not under every working chapter.
+    expect(screen.getByText(/Working chapters keep going if you leave this page/)).toBeInTheDocument();
+    expect(within(rowFor()).queryByText(/You can leave this page/)).toBeNull();
     expect(within(rowFor()).getByRole("button", { name: "Stop" })).toBeInTheDocument();
     expect(within(rowFor()).queryByRole("button", { name: RUN_AGAIN })).toBeNull();
   });
 
-  it("Needs you: one button per action, the first is the primary", async () => {
-    await renderWith({
-      partner_state: "needs_you",
-      partner_actions: ["fix_outcomes", "upload_again"],
+  it("Needs you: the first action is the row's one button; the others are offered as links under the status", async () => {
+    const onUpload = vi.fn();
+    sourcesFixture.reset(() => [
+      source({ partner_state: "needs_you", partner_actions: ["fix_outcomes", "upload_again"] }),
+    ]);
+    render(<SubjectRegistry onUploadClick={onUpload} />);
+    await screen.findByText("SYNTHETIC lifecycle");
+    const buttons = within(rowFor()).getAllByRole("button", {
+      name: new RegExp(`^(${ACTION_COPY.fix_outcomes.button}|${ACTION_COPY.upload_again.button})$`),
     });
-    const items = within(rowFor()).getAllByRole("listitem");
-    expect(items).toHaveLength(2);
-    expect(
-      within(items[0]).getByRole("button", { name: ACTION_COPY.fix_outcomes.button }),
-    ).toBeInTheDocument();
-    expect(
-      within(items[1]).getByRole("button", { name: ACTION_COPY.upload_again.button }),
-    ).toBeInTheDocument();
+    expect(buttons.map((b) => [b.textContent, b.getAttribute("data-action")])).toEqual([
+      [ACTION_COPY.upload_again.button, "upload_again"],
+      [ACTION_COPY.fix_outcomes.button, "fix_outcomes"],
+    ]);
+    expect(within(rowFor()).getByText(/Also:/)).toBeInTheDocument();
+    fireEvent.click(within(rowFor()).getByRole("button", { name: ACTION_COPY.upload_again.button }));
+    expect(onUpload).toHaveBeenCalled();
   });
 
   it("Ready to publish: a Publish button that opens the review", async () => {
@@ -165,13 +177,13 @@ describe("partner screens", () => {
       usePartnerStore.setState({ subjects: [] });
       const { unmount } = render(<SubjectRegistry onUploadClick={vi.fn()} />);
       await screen.findByText(`SYNTHETIC ${code}`);
-      const item = within(rowFor()).getByRole("listitem");
-      expect(item).toHaveAttribute("data-action", code);
+      expect(rowFor().querySelector("[data-partner-state=needs_you]")).toHaveAttribute("data-action", code);
+      expect(within(rowFor()).getByText(new RegExp(ACTION_COPY[code].title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))).toBeInTheDocument();
       if (code === "confirm_pages") {
-        expect(within(item).getByRole("button", { name: "Leave them out" })).toBeInTheDocument();
-        expect(within(item).getByRole("button", { name: "Include them" })).toBeInTheDocument();
+        expect(within(rowFor()).getByRole("button", { name: "Leave them out" })).toBeInTheDocument();
+        expect(within(rowFor()).getByRole("button", { name: "Include them" })).toBeInTheDocument();
       } else {
-        expect(within(item).getByRole("button", { name: ACTION_COPY[code].button })).toBeInTheDocument();
+        expect(within(rowFor()).getByRole("button", { name: ACTION_COPY[code].button })).toBeInTheDocument();
       }
       unmount();
     }
@@ -207,6 +219,58 @@ describe("partner screens", () => {
       await screen.findByText("SYNTHETIC lifecycle");
       expect(rowFor()).not.toHaveTextContent(/\b(invalid|failed)\b|plan_lo_uncovered|run_again/i);
       unmount();
+    }
+  });
+});
+
+describe("the list at a glance", () => {
+  it("lists chapters that need the partner first, with how many are in each state above the list", async () => {
+    sourcesFixture.reset(() => [
+      makeSource({ source_id: "a", state: "ready", partner_state: "live", partner_actions: [], chapter: chapter("SYNTHETIC live") }),
+      makeSource({ source_id: "b", state: "running", partner_state: "working", partner_actions: [], chapter: chapter("SYNTHETIC working") }),
+      makeSource({ source_id: "c", state: "ready", partner_state: "needs_you", partner_actions: ["approve_questions"], chapter: chapter("SYNTHETIC needs you") }),
+    ]);
+    render(<SubjectRegistry onUploadClick={vi.fn()} />);
+    await screen.findByText("SYNTHETIC needs you");
+    const titles = [...document.querySelectorAll("[data-source-row] h3")].map((h) => h.textContent);
+    expect(titles).toEqual(["SYNTHETIC needs you", "SYNTHETIC working", "SYNTHETIC live"]);
+    const counts = screen.getByRole("list", { name: "Chapters by state" });
+    expect(counts).toHaveTextContent("1 needs you");
+    expect(counts).toHaveTextContent("1 working");
+    expect(counts).toHaveTextContent("1 live");
+    // Everything fits on one page: the counts are for the whole list.
+    expect(within(counts).queryByText("On this page:")).toBeNull();
+    // A working chapter re-reads the list by itself, and says when it last did.
+    expect(screen.getByText(/Updated just now/)).toBeInTheDocument();
+  });
+});
+
+describe("keyboard and phone", () => {
+  it("opens a chapter's PDF from its title, with the keyboard as well as a click on the row", async () => {
+    const openIngestedPdf = vi.fn();
+    usePartnerStore.setState({ openIngestedPdf });
+    await renderWith({ partner_state: "live", partner_actions: [] });
+    const title = within(rowFor()).getByRole("button", { name: "SYNTHETIC lifecycle" });
+    expect(title).toHaveAttribute("title", "Open the chapter's PDF");
+    fireEvent.click(title);
+    expect(openIngestedPdf).toHaveBeenCalledTimes(1);
+  });
+
+  it("on a phone, Run details and Report sit beside the main button as icons", async () => {
+    const realMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("max-width"), media: query, addEventListener: () => {}, removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia; // prettier-ignore
+    try {
+      await renderWith({ partner_state: "needs_you", partner_actions: ["fix_outcomes"], has_report: true });
+      const row = within(rowFor());
+      // One copy of each: chosen for the screen, not two rendered with one hidden.
+      expect(row.getAllByRole("button", { name: "Run details" })).toHaveLength(1);
+      expect(row.getByRole("button", { name: "Run details" }).textContent).toBe("");
+      expect(row.getAllByRole("button", { name: "Report" })).toHaveLength(1);
+      expect(row.getByRole("button", { name: ACTION_COPY.fix_outcomes.button })).toHaveClass("flex-1");
+    } finally {
+      window.matchMedia = realMatchMedia;
     }
   });
 });
@@ -262,6 +326,29 @@ describe("partner actions call the contract's endpoints", () => {
     await waitFor(() => expect(within(rowFor()).queryByRole("button", { name: "Stop" })).toBeNull());
   });
 
+  it("offers Undo for a few seconds after Stop, which continues the chapter where it stopped", async () => {
+    await renderWith({ partner_state: "working", partner_actions: [], state: "running" });
+    let resumed = 0;
+    server.events.on("request:start", ({ request }) => {
+      if (request.method === "POST" && new URL(request.url).pathname.endsWith("/ingestions")) resumed += 1;
+    });
+    fireEvent.click(within(rowFor()).getByRole("button", { name: "Stop" }));
+    const notice = (await screen.findByText(/Stopped “SYNTHETIC lifecycle”\./)).closest("[role=status]") as HTMLElement;
+    expect(notice).toHaveTextContent("Your work is saved.");
+    fireEvent.click(within(notice).getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(resumed).toBe(1));
+    await waitFor(() => expect(within(rowFor()).getByText(/Working/)).toBeInTheDocument());
+    expect(screen.queryByText(/Stopped “SYNTHETIC lifecycle”/)).toBeNull();
+    server.events.removeAllListeners();
+  });
+
+  it("a stopped chapter reads Stopped, calmly, with Continue as its button", async () => {
+    await renderWith({ partner_state: "needs_you", partner_actions: ["resume"], state: "registered" });
+    expect(within(rowFor()).getByText(ACTION_COPY.resume.title)).toBeInTheDocument();
+    expect(within(rowFor()).queryByText(/Needs you/)).toBeNull();
+    expect(within(rowFor()).getByRole("button", { name: "Continue" })).toBeInTheDocument();
+  });
+
   it("Continue (resume) calls POST /ingestions and the chapter shows Working", async () => {
     await renderWith({ partner_state: "needs_you", partner_actions: ["resume"], state: "registered" });
     fireEvent.click(within(rowFor()).getByRole("button", { name: "Continue" }));
@@ -275,7 +362,7 @@ describe("partner actions call the contract's endpoints", () => {
         HttpResponse.json({ message: "SYNTHETIC: it moved on." }, { status: 409 }),
       ),
     );
-    fireEvent.click(within(rowFor()).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(await openMenu()).getByRole("menuitem", { name: "Delete chapter" }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete Permanently" }));
     expect(await screen.findByText("SYNTHETIC: it moved on.")).toBeInTheDocument();
   });
@@ -300,14 +387,20 @@ describe("Redo a part (advanced)", () => {
     );
   });
 
-  it("is not offered while the chapter is working, and a 409 is explained", async () => {
+  it("is not offered while the chapter is working; the menu still holds Delete", async () => {
     await renderWith({ partner_state: "working", partner_actions: [], state: "running" });
-    expect(within(rowFor()).queryByRole("button", { name: "More options" })).toBeNull();
+    const menu = await openMenu();
+    expect(within(menu).queryByRole("menuitem", { name: "Reading the pages" })).toBeNull();
+    expect(within(menu).getByRole("menuitem", { name: "Delete chapter" })).toBeEnabled();
   });
 
-  it("is not offered for a live chapter", async () => {
+  it("is not offered for a live chapter, whose Delete is off with the reason", async () => {
     await renderWith({ partner_state: "live", partner_actions: [] });
-    expect(within(rowFor()).queryByRole("button", { name: "More options" })).toBeNull();
+    const menu = await openMenu();
+    expect(within(menu).queryByRole("menuitem", { name: "Reading the pages" })).toBeNull();
+    const del = within(menu).getByRole("menuitem", { name: "Delete chapter" });
+    expect(del).toBeDisabled();
+    expect(del).toHaveAccessibleDescription(/students are learning from them/);
   });
 
   it("concepts needs chosen sections, sends their keys and warns about re-approval; hidden with no sections", async () => {
@@ -333,6 +426,35 @@ describe("Redo a part (advanced)", () => {
     fireEvent.click(go);
     await waitFor(() =>
       expect(lastRegenerate).toEqual({ id: SID, body: { stage: "concepts", units: ["2.2"] } }),
+    );
+  });
+
+  it("picks every section with All sections, and clears them again", async () => {
+    server.use(
+      http.get(`${BASE}/v1/sources/:id/authoring`, () =>
+        HttpResponse.json({
+          sections: [
+            { key: "2.1", title: "SYNTHETIC one", text: "" },
+            { key: "2.2", title: "SYNTHETIC two", text: "" },
+          ],
+          concepts: [], removed: [],
+          authored: {}, authored_at: null,
+        }),
+      ),
+    );
+    await renderWith({ partner_state: "ready_to_publish", partner_actions: ["publish"], has_authoring: true });
+    fireEvent.click(within(rowFor()).getByRole("button", { name: "More options" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Finding the key concepts" }));
+    const all = await screen.findByLabelText("All sections");
+    fireEvent.click(all);
+    expect(screen.getByLabelText("SYNTHETIC one")).toBeChecked();
+    expect(screen.getByLabelText("SYNTHETIC two")).toBeChecked();
+    fireEvent.click(all);
+    expect(screen.getByRole("button", { name: "Redo this part" })).toBeDisabled();
+    fireEvent.click(all);
+    fireEvent.click(screen.getByRole("button", { name: "Redo this part" }));
+    await waitFor(() =>
+      expect(lastRegenerate).toEqual({ id: SID, body: { stage: "concepts", units: ["2.1", "2.2"] } }),
     );
   });
 
@@ -369,7 +491,7 @@ describe("polling and the approval flow", () => {
   it("approve -> Working (assembling) -> Ready to publish -> Publish -> Live, with no manual step", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await renderWith({ partner_state: "working", partner_actions: [], state: "running" });
-    expect(within(rowFor()).getByRole("status")).toHaveTextContent("Working");
+    expect(rowFor().querySelector("[data-partner-state]")).toHaveTextContent("Working");
     expect(within(rowFor()).queryByRole("button", { name: RUN_AGAIN })).toBeNull();
 
     // assembling finishes on the server: the screen moves on by itself
@@ -391,7 +513,11 @@ describe("polling and the approval flow", () => {
     expect(within(rowFor()).getByText("GenEd problem")).toBeInTheDocument();
     sourcesFixture.setPartner(SID, { partner_state: "working", partner_actions: [] });
     await act(() => vi.advanceTimersByTimeAsync(PROBLEM_POLL_MS));
-    await waitFor(() => expect(within(rowFor()).getByRole("status")).toHaveTextContent("Working"));
+    await waitFor(() => expect(rowFor().querySelector("[data-partner-state]")).toHaveTextContent("Working"));
+    // Said aloud once, as a change of state: not a status line in every row that reads out each percent.
+    const live = document.querySelector("[aria-live=polite]") as HTMLElement;
+    expect(live).toHaveTextContent("SYNTHETIC lifecycle: Working");
+    expect(rowFor().querySelector("[role=status]")).toBeNull();
   });
 
   it("backs off to the slow poll after two minutes of watching", async () => {
@@ -425,7 +551,7 @@ describe("every state polls or has an action", () => {
         // a needs-you chapter with only hidden actions reads as Working and keeps polling
         if (st === "needs_you" && acts.length === 1 && acts[0] === "prepare_release") {
           expect(polls).toBe(true);
-          expect(row.getByRole("status")).toHaveTextContent("Working");
+          expect(document.querySelector("[data-source-row] [data-partner-state]")).toHaveTextContent("Working");
         }
       });
 });

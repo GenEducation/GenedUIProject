@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
-  AlertTriangle,
   BookOpen,
   CheckCircle2,
   ChevronDown,
@@ -30,10 +29,10 @@ import {
 } from "../utils/reportSummary";
 import {
   actionCopy,
-  GENED_PROBLEM_COPY,
   visibleActions,
 } from "../utils/partnerLifecycle";
 import type { Subject } from "../store/usePartnerStore";
+import { GenedProblemNote, StateChip, StateIcon, chapterState } from "./StateMark";
 
 interface SourceReportModalProps {
   /** The chapter whose report to show; null keeps the popup closed. */
@@ -158,12 +157,8 @@ function Outcome({
     return null;
   if (subject.partner_state === "gened_problem")
     return (
-      <section
-        aria-label="What to do next"
-        className={`flex items-center gap-3 rounded-2xl border px-4 py-3.5 ${TONE.info.box}`}
-      >
-        <AlertTriangle size={22} aria-hidden className={TONE.info.icon} />
-        <p className="text-sm font-bold text-[#1D6315]">{GENED_PROBLEM_COPY}</p>
+      <section aria-label="What to do next">
+        <GenedProblemNote />
       </section>
     );
   const copy = actionCopy(code ?? "publish");
@@ -200,9 +195,7 @@ function Outcome({
       aria-label="What to do next"
       className={`flex flex-col gap-3 rounded-2xl border px-4 py-3.5 sm:flex-row sm:items-center ${tone.box}`}
     >
-      <span className={`shrink-0 ${tone.icon}`} aria-hidden>
-        <ClipboardList size={22} />
-      </span>
+      <StateIcon state={chapterState(subject)} size={22} />
       <div className="min-w-0 flex-1">
         <p className="text-[10px] lg:text-[11px] font-black uppercase tracking-widest text-[#1D6315]/50">
           What to do next
@@ -403,9 +396,12 @@ function ReportBody(props: SourceReportModalProps & { subject: Subject }) {
           <p className="text-[10px] lg:text-[11px] font-black uppercase tracking-widest text-[#1D6315]/40">
             Ingestion report
           </p>
-          <h2 className="text-lg md:text-xl lg:text-2xl font-black text-[#1D6315] tracking-tight truncate">
-            {subject.title}
-          </h2>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+            <h2 className="min-w-0 text-lg md:text-xl lg:text-2xl font-black text-[#1D6315] tracking-tight truncate">
+              {subject.title}
+            </h2>
+            <StateChip subject={subject} />
+          </div>
           <p className="text-[11px] lg:text-xs font-bold text-[#1D6315]/50 uppercase tracking-wider truncate">
             {subject.book_title} · Ch {subject.chapter_ordinal} · Grade{" "}
             {subject.grade} · {subject.subject}

@@ -168,7 +168,7 @@ describe("Reviewing and publishing a chapter", () => {
       within(dialog).getByText("Chapter 6: 2 lesson steps"),
     ).toBeInTheDocument();
     expect(
-      within(dialog).getByRole("button", { name: "Publish chapter" }),
+      within(dialog).getByRole("button", { name: "Publish" }),
     ).toBeDisabled();
 
     // Details are laid out in words: never raw JSON, ids, embeddings or model names.
@@ -331,7 +331,7 @@ describe("Reviewing and publishing a chapter", () => {
     );
     await waitFor(() => expect(lastReleaseDecisions).toHaveLength(5));
     const publish = await within(dialog).findByRole("button", {
-      name: "Publish chapter",
+      name: "Publish",
     });
     await waitFor(() => expect(publish).toBeEnabled());
 
@@ -403,7 +403,7 @@ describe("Reviewing and publishing a chapter", () => {
     );
     await waitFor(() => expect(lastReleaseDecisions).toHaveLength(5));
     const publish = await within(dialog).findByRole("button", {
-      name: "Publish chapter",
+      name: "Publish",
     });
     await waitFor(() => expect(publish).toBeEnabled());
 
@@ -424,7 +424,7 @@ describe("Reviewing and publishing a chapter", () => {
     expect(sourcesFixture.getRelease(SID)!.release.state).toBe("ready");
 
     fireEvent.click(
-      within(dialog).getByRole("button", { name: "Publish chapter" }),
+      within(dialog).getByRole("button", { name: "Publish" }),
     );
     fireEvent.click(
       within(await within(dialog).findByRole("alertdialog")).getByRole(
@@ -470,7 +470,7 @@ describe("Reviewing and publishing a chapter", () => {
     );
     await waitFor(() => expect(lastReleaseDecisions).toHaveLength(5));
     const publish = await within(dialog).findByRole("button", {
-      name: "Publish chapter",
+      name: "Publish",
     });
     await waitFor(() => expect(publish).toBeEnabled());
     fireEvent.click(publish);

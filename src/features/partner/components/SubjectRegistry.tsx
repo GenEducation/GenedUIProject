@@ -1,11 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useMemo, useRef, useEffect, useState } from "react";
 import {
   Plus,
   Sparkles,
-  Trash2,
-  Square,
   Search,
   SlidersHorizontal,
   X,
@@ -14,10 +12,10 @@ import {
   ChevronDown,
   Images,
   RotateCw,
+  Square,
   AlertCircle,
   FileText,
   Route,
-  PencilLine,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -43,8 +41,10 @@ import { SourceQuestionsModal } from "./SourceQuestionsModal";
 import { SourceReleaseModal } from "./SourceReleaseModal";
 import { SourceAuthoringModal } from "./SourceAuthoringModal";
 import { IngestionPathPanel } from "./IngestionPathPanel";
-import { PartnerStatus } from "./PartnerStatus";
-import { RegenerateMenu } from "./RegenerateMenu";
+import { ChapterPrimaryAction, PartnerStatus } from "./PartnerStatus";
+import { STATE_MARK, StateIcon, chapterState, countLabel, orderForAttention, stateCounts, type ChapterState } from "./StateMark";
+import { useMediaQuery } from "@/features/admin/components/ui/useMediaQuery";
+import { ChapterMenu } from "./RegenerateMenu";
 import { deleteBlockedReason } from "../types/sources";
 import { isEffectivelyWorking, pollIntervalMs } from "../utils/partnerLifecycle";
 import { ChapterCorrectionModal } from "./ChapterCorrectionModal";
@@ -59,6 +59,16 @@ interface SubjectRegistryProps {
 
 /** Retrying a failed read, with nothing else moving. */
 const WORKING_FALLBACK_MS = 10_000;
+/** "just now", "12 s ago", "3 min ago": when the list was last read. */
+function updatedAgo(now: number, at: number): string {
+  const s = Math.max(0, Math.round((now - at) / 1000));
+  if (s < 5) return "just now";
+  if (s < 60) return `${s} s ago`;
+  return `${Math.round(s / 60)} min ago`;
+}
+
+/** How long Undo stays offered after Stop. */
+export const STOP_UNDO_MS = 8_000;
 
 const inputClass =
   "w-full px-3 py-2 bg-[#F7F4EA] border border-[#1D6315]/10 focus:border-[#1D6315]/40 rounded-xl text-xs font-bold text-[#1D6315] outline-none placeholder:text-[#1D6315]/30";
@@ -129,6 +139,13 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
     return () => clearTimeout(timer);
   }, [justUploadedId, subjects, clearJustUploaded]);
   const [actionError, setActionError] = useState<string | null>(null);
+  /** The chapter just stopped: a few seconds to take it back, so one click is never a mistake that sticks. */
+  const [justStopped, setJustStopped] = useState<Subject | null>(null);
+  useEffect(() => {
+    if (!justStopped) return;
+    const t = setTimeout(() => setJustStopped(null), STOP_UNDO_MS);
+    return () => clearTimeout(t);
+  }, [justStopped]);
   const uploadNotice = usePartnerStore((state) => state.uploadNotice);
 
   const clearUploadNotice = usePartnerStore((state) => state.clearUploadNotice);
@@ -159,6 +176,35 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
   // is ready or is live does not change by itself: those refetch after every action and when the tab regains focus.
   const anyWorking = subjects.some((s) => isEffectivelyWorking(s));
   const anyProblem = subjects.some((s) => s.partner_state === "gened_problem");
+  /** A phone: one layout chosen here rather than two rendered and one hidden, so nothing is read out twice. */
+  const phone = useMediaQuery("(max-width: 639px)", false);
+  // Only a chapter changing state is said aloud, once: not every percent of a working one.
+  const lastStates = useRef<Map<string, ChapterState> | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  useEffect(() => {
+    const next = new Map(subjects.map((x) => [x.id, chapterState(x)] as const));
+    const before = lastStates.current;
+    lastStates.current = next;
+    if (!before) return;
+    const changed = subjects.filter((x) => before.has(x.id) && before.get(x.id) !== next.get(x.id));
+    if (changed.length)
+      setAnnouncement(changed.map((x) => `${x.title}: ${STATE_MARK[next.get(x.id)!]?.label ?? ""}`).join(". "));
+  }, [subjects]);
+
+  // Within the page, what waits on the partner comes first (see `orderForAttention`).
+  const ordered = useMemo(() => orderForAttention(subjects), [subjects]);
+  const counts = useMemo(() => stateCounts(subjects), [subjects]);
+  // When the list was last read, said while it re-reads itself, so the automatic refresh is visible.
+  const [updatedAt, setUpdatedAt] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    setUpdatedAt(Date.now());
+  }, [subjects]);
+  useEffect(() => {
+    if (!anyWorking && !anyProblem) return;
+    const t = setInterval(() => setNow(Date.now()), 5_000);
+    return () => clearInterval(t);
+  }, [anyWorking, anyProblem]);
   // While reads fail, keep retrying even with nothing moving, so the banner clears once Zoovi answers again.
   const retrying = subjectsError !== null;
   useEffect(() => {
@@ -243,6 +289,7 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
     setActionError(null);
     try {
       await stopIngestion(subject.id);
+      setJustStopped(subject);
     } catch (err) {
       const status = asError(err).status;
       setActionError(
@@ -518,6 +565,38 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
         );
       })}
 
+      <p className="sr-only" aria-live="polite">
+        {announcement}
+      </p>
+
+      {justStopped && (
+        <div
+          role="status"
+          className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#1D6315]/10 bg-white px-4 py-2.5 text-xs text-[#1D6315] shadow-[0_8px_24px_-16px_rgba(29,99,21,0.4)]"
+        >
+          <Square size={13} className="shrink-0 text-[#1D6315]/60" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="font-bold">Stopped &ldquo;{justStopped.title}&rdquo;.</span> Your work is saved.
+          </span>
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={busyId === justStopped.id}
+            onClick={() => {
+              const subject = justStopped;
+              setJustStopped(null);
+              // Undo is the chapter's own Continue: it carries on where it stopped.
+              void runAction(subject, startIngestion);
+            }}
+          >
+            Undo
+          </Button>
+          <Button iconOnly size="sm" variant="tertiary" aria-label="Dismiss" onClick={() => setJustStopped(null)}>
+            <X size={14} />
+          </Button>
+        </div>
+      )}
+
       {actionError && (
         <div
           role="alert"
@@ -540,6 +619,34 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
       {/* Registry List */}
       <div className="flex-1 flex flex-col bg-[#FCFBF6] rounded-[2rem] md:rounded-[2.5rem] p-3 md:p-4 border border-gray-100/50 shadow-[0_8px_40px_rgba(0,0,0,0.02)] min-h-0 overflow-hidden">
         <div className="flex-1 overflow-y-auto scrollbar-hide pr-1 md:pr-2">
+          {/* Where the list stands at a glance, said once for the whole list rather than under every row. With more than
+          one page the counts say they are for this page: the server can't count by state yet. */}
+          {counts.length > 0 && (
+            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-1 text-[11.5px] text-[#1D6315]/60">
+              <ul aria-label="Chapters by state" className="flex flex-wrap items-center gap-1.5">
+                {total_count > subjects.length && (
+                  <li className="font-bold text-[#1D6315]/50">On this page:</li>
+                )}
+                {counts.map(({ state, count }) => (
+                  <li
+                    key={state}
+                    data-chapter-state={state}
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold ${STATE_MARK[state].chip}`}
+                  >
+                    <StateIcon state={state} size={11} className="!text-current" />
+                    {countLabel(state, count)}
+                  </li>
+                ))}
+              </ul>
+              <span className="flex-1" />
+              {(anyWorking || anyProblem) && (
+                <span className="inline-flex items-center gap-1">
+                  {anyWorking && "Working chapters keep going if you leave this page · "}
+                  Updated {updatedAgo(now, updatedAt)}
+                </span>
+              )}
+            </div>
+          )}
           <div className="space-y-2 md:space-y-3">
             {isSubjectsLoading &&
               subjects.length === 0 &&
@@ -561,9 +668,7 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                   </div>
                 </div>
               ))}
-            {subjects.map((subject, i) => {
-              const working = subject.partner_state === "working";
-              const live = subject.partner_state === "live";
+            {ordered.map((subject, i) => {
               const visualCounts = visualsIndex.countsFor(subject);
               const hasVisuals =
                 !!visualCounts &&
@@ -601,111 +706,116 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                           {/* Chapter, book & grade */}
                           <div className="flex flex-col gap-0.5 group-hover:translate-x-1 transition-transform min-w-0 [grid-area:title]">
                             <h3 className="text-base md:text-lg font-bold text-[#1D6315] tracking-tight truncate">
-                              {subject.title}
-                            </h3>
-                            <p className="text-[11px] lg:text-[12px] font-bold text-[#1D6315]/50 ml-[2px] uppercase tracking-wider truncate">
-                              {subject.book_title} · Ch{" "}
-                              {subject.chapter_ordinal} · Grade {subject.grade}
-                              {/* Narrow rows have no room for the subject chip; it reads here instead. */}
-                              <span className="@[600px]/row:hidden">
-                                {" "}
-                                · {subject.subject}
-                              </span>
-                            </p>
-                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                pill
-                                aria-expanded={showPath}
-                                aria-controls={`path-${subject.id}`}
-                                leadingIcon={<Route size={14} aria-hidden />}
+                              {/* The row opens the chapter's PDF on a click; the title is the same thing for the keyboard. */}
+                              {/* eslint-disable-next-line no-restricted-syntax -- the chapter's title as a link to its PDF, not an action button */}
+                              <button
+                                type="button"
+                                title="Open the chapter's PDF"
+                                className="max-w-full truncate text-left decoration-[#1D6315]/30 underline-offset-4 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#287624]"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  togglePath(subject.id);
+                                  openIngestedPdf(subject);
                                 }}
                               >
-                                {showPath ? "Hide run details" : "Run details"}
-                                <ChevronDown
-                                  size={14}
-                                  aria-hidden
-                                  className={`transition-transform ${showPath ? "rotate-180" : ""}`}
-                                />
-                              </Button>
-                              {subject.has_report && (
+                                {subject.title}
+                              </button>
+                            </h3>
+                            <p className="text-[11px] lg:text-[12px] font-bold leading-snug text-[#1D6315]/50 ml-[2px] uppercase tracking-wider line-clamp-2">
+                              {subject.book_title} · Ch{" "}
+                              {subject.chapter_ordinal} · Grade {subject.grade} · {subject.subject}
+                            </p>
+                            {!phone && (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                                 <Button
                                   size="sm"
                                   variant="outline"
                                   pill
-                                  leadingIcon={
-                                    <FileText size={14} aria-hidden />
-                                  }
+                                  aria-expanded={showPath}
+                                  aria-controls={`path-${subject.id}`}
+                                  leadingIcon={<Route size={14} aria-hidden />}
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    setReportFor(subject);
+                                    togglePath(subject.id);
                                   }}
                                 >
-                                  Report
+                                  {showPath ? "Hide run details" : "Run details"}
+                                  <ChevronDown
+                                    size={14}
+                                    aria-hidden
+                                    className={`transition-transform ${showPath ? "rotate-180" : ""}`}
+                                  />
                                 </Button>
-                              )}
-                            </div>
+                                {subject.has_report && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    pill
+                                    leadingIcon={
+                                      <FileText size={14} aria-hidden />
+                                    }
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setReportFor(subject);
+                                    }}
+                                  >
+                                    Report
+                                  </Button>
+                                )}
+                              </div>
+                            )}
                           </div>
 
-                          {/* Subject, and the run: its phases while it runs, what it means once it has finished */}
-                          <div className="flex min-w-0 items-center gap-4 @[1040px]/row:gap-6 [grid-area:status]">
-                            <span
-                              title={subject.subject}
-                              className="hidden @[600px]/row:inline-block w-[128px] lg:w-[148px] shrink-0 text-center text-sm lg:text-[15px] font-bold text-[#1D6315]/70 bg-[#287624]/5 px-3 py-1.5 rounded-xl border border-[#1D6315]/10 truncate"
-                            >
-                              {subject.subject}
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <PartnerStatus
-                                subject={subject}
-                                busy={busy}
-                                onAction={(code) => handleAction(subject, code)}
-                                onDecidePages={(decision) =>
-                                  void runAction(subject, (id) =>
-                                    decideExcludedPages(id, decision),
-                                  )
-                                }
-                              />
-                            </div>
+                          {/* Where the chapter stands, in words; what to press is always in the actions column. */}
+                          <div className="flex min-w-0 flex-col gap-1.5 [grid-area:status]">
+                            <PartnerStatus subject={subject} onAction={(code) => handleAction(subject, code)} />
                           </div>
 
                           {/* Actions (on one line, one minimum width, so every row's status starts at the same place; they wrap
                           rather than overflow when the row is narrow) */}
-                          <div className="flex flex-wrap items-center justify-start gap-2.5 [grid-area:actions] @[600px]/row:justify-end @[1040px]/row:min-w-[240px]">
-                            {live && (
-                              <Button
-                                iconOnly
-                                variant="outline"
-                                aria-label="Correct this chapter"
-                                title="Correct this chapter"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setLiveCorrectionFor(subject);
-                                }}
-                              >
-                                <PencilLine size={19} />
-                              </Button>
+                          <div className="flex flex-wrap items-center justify-start gap-2 [grid-area:actions] @[600px]/row:justify-end @[600px]/row:flex-nowrap @[1040px]/row:min-w-[220px] max-sm:flex-nowrap">
+                            <ChapterPrimaryAction
+                              fill={phone}
+                              subject={subject}
+                              busy={busy}
+                              onAction={(code) => handleAction(subject, code)}
+                              onDecidePages={(decision) =>
+                                void runAction(subject, (id) => decideExcludedPages(id, decision))
+                              }
+                              onStop={() => void stopChapter(subject)}
+                              onCorrect={() => setLiveCorrectionFor(subject)}
+                            />
+                            {/* On a phone the run details and report sit here as icons, so the row needs no line of its own for them. */}
+                            {phone && (
+                              <>
+                                <Button
+                                  iconOnly
+                                  variant="outline"
+                                  aria-label={showPath ? "Hide run details" : "Run details"}
+                                  aria-expanded={showPath}
+                                  aria-controls={`path-${subject.id}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    togglePath(subject.id);
+                                  }}
+                                >
+                                  <Route size={18} />
+                                </Button>
+                                {subject.has_report && (
+                                  <Button
+                                    iconOnly
+                                    variant="outline"
+                                    aria-label="Report"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setReportFor(subject);
+                                    }}
+                                  >
+                                    <FileText size={18} />
+                                  </Button>
+                                )}
+                              </>
                             )}
-
-                            {working && (
-                              <Button
-                                pill
-                                variant="outline"
-                                leadingIcon={<Square size={14} />}
-                                loading={busy}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  void stopChapter(subject);
-                                }}
-                              >
-                                Stop
-                              </Button>
-                            )}
-
+                            {/* The chapter's teaching visuals: how many wait for review, and redraws still drawing. */}
                             {hasVisuals && (
                               <span className="relative inline-flex">
                                 <Button
@@ -716,7 +826,11 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                                       ? `Review visuals (${pendingVisuals} to review)`
                                       : "Review visuals"
                                   }
-                                  title="Teaching visuals"
+                                  title={
+                                    pendingVisuals > 0
+                                      ? `Teaching visuals: ${pendingVisuals} to review`
+                                      : "Teaching visuals"
+                                  }
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setVisualsFor(subject);
@@ -727,85 +841,59 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                                 {pendingVisuals > 0 && (
                                   <span
                                     aria-hidden
-                                    className="pointer-events-none absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[8px] font-black px-1.5 py-0.5 rounded-full min-w-[18px] text-center"
+                                    className="pointer-events-none absolute -top-1.5 -right-1.5 min-w-[18px] rounded-full bg-red-500 px-1.5 py-0.5 text-center text-[8px] font-black text-white"
                                   >
                                     {pendingVisuals}
-                                    {visualsIndex.pendingMayBeMore(subject)
-                                      ? "+"
-                                      : ""}
+                                    {visualsIndex.pendingMayBeMore(subject) ? "+" : ""}
                                   </span>
                                 )}
                                 {redrawsRunning > 0 && (
                                   <span
                                     title={`${redrawsRunning} redraw${redrawsRunning === 1 ? "" : "s"} still drawing`}
-                                    className="pointer-events-none absolute -bottom-1.5 -right-1.5 inline-flex items-center gap-0.5 bg-[#287624] text-white text-[8px] font-black px-1.5 py-0.5 rounded-full min-w-[18px] text-center tabular-nums"
+                                    className="pointer-events-none absolute -bottom-1.5 -right-1.5 inline-flex min-w-[18px] items-center gap-0.5 rounded-full bg-[#287624] px-1.5 py-0.5 text-center text-[8px] font-black tabular-nums text-white"
                                   >
-                                    <RotateCw
-                                      size={7}
-                                      className="animate-spin"
-                                      aria-hidden
-                                    />
+                                    <RotateCw size={7} className="animate-spin" aria-hidden />
                                     {redrawsRunning}
-                                    <span className="sr-only">
-                                      {" "}
-                                      redraws still drawing
-                                    </span>
+                                    <span className="sr-only"> redraws still drawing</span>
                                   </span>
                                 )}
                               </span>
                             )}
 
-                            {!isEffectivelyWorking(subject) && !live && (
-                              <RegenerateMenu
-                                subject={subject}
-                                onDone={() => void fetchSubjects()}
-                              />
-                            )}
-
-                            {/* Any chapter that is not live can be deleted (after a confirm); a working one is stopped first by the
-                            server. A refusal the list can't foresee (404, 409) shows in the confirm. */}
-                            {(() => {
-                              const blocked = deleteBlockedReason(subject);
-                              return (
-                                // The tooltip sits on a wrapper: a disabled button gets no pointer events to show its own.
-                                <span
-                                  title={blocked ?? "Delete chapter"}
-                                  className="inline-flex"
-                                >
-                                  <Button
-                                    iconOnly
-                                    variant="destructive"
-                                    aria-label="Delete"
-                                    aria-description={blocked ?? undefined}
-                                    disabled={
-                                      blocked !== null ||
-                                      (isDeleting &&
-                                        deleteFor?.id === subject.id)
-                                    }
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setDeleteError(null);
-                                      setDeleteFor(subject);
-                                    }}
-                                  >
-                                    <Trash2 size={19} />
-                                  </Button>
-                                </span>
-                              );
-                            })()}
+                            {/* Everything else, deleting included, behind ⋯: never a red button beside the main one. */}
+                            <ChapterMenu
+                              subject={subject}
+                              deleteBlocked={deleteBlockedReason(subject)}
+                              onDelete={() => {
+                                setDeleteError(null);
+                                setDeleteFor(subject);
+                              }}
+                              onDone={() => void fetchSubjects()}
+                            />
                           </div>
                         </div>
                       </div>
                     </div>
                   </motion.div>
-                  {showPath && (
-                    <div id={`path-${subject.id}`}>
-                      <IngestionPathPanel
-                        subject={subject}
-                        onOpenReport={() => setReportFor(subject)}
-                      />
-                    </div>
-                  )}
+                  {/* Opens and closes as one smooth height change, so the rows below glide instead of jumping. */}
+                  <AnimatePresence initial={false}>
+                    {showPath && (
+                      <motion.div
+                        key="path"
+                        id={`path-${subject.id}`}
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.24, ease: [0.2, 0.7, 0.2, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <IngestionPathPanel
+                          subject={subject}
+                          onOpenReport={() => setReportFor(subject)}
+                        />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </React.Fragment>
               );
             })}

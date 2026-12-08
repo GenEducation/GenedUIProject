@@ -6,6 +6,7 @@ import { ArrowRight, Check, CheckCircle2, Images, RotateCw, SkipForward, Smartph
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import type { Subject } from "../../store/usePartnerStore";
+import { StateChip } from "../StateMark";
 import type {
   CandidateState,
   VisualDecisionOut,
@@ -229,9 +230,12 @@ function VisualsModalBody({
           <p className="text-[10px] font-black uppercase tracking-widest text-[#1D6315]/40">
             Teaching visuals
           </p>
-          <h2 className="text-lg md:text-xl font-black text-[#1D6315] tracking-tight truncate">
-            {subject.title}
-          </h2>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+            <h2 className="min-w-0 text-lg md:text-xl font-black text-[#1D6315] tracking-tight truncate">
+              {subject.title}
+            </h2>
+            <StateChip subject={subject} />
+          </div>
           <p className="text-[11px] font-bold text-[#1D6315]/50 uppercase tracking-wider line-clamp-2 sm:truncate">
             {subject.book_title} · Ch {subject.chapter_ordinal} · Grade{" "}
             {subject.grade} · {subject.subject}

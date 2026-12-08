@@ -151,7 +151,7 @@ describe("SubjectRegistry — a published chapter", () => {
     sourcesFixture.reset(() => [quiet]);
     render(<SubjectRegistry onUploadClick={vi.fn()} />);
     await screen.findByText("SYNTHETIC quiet run");
-    expect(screen.getByRole("status")).toHaveTextContent("Working: ");
+    expect(document.querySelector("[data-partner-state]")).toHaveTextContent("Working: ");
     expect(screen.getByText("50%")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
     expect(screen.queryByText(/^No update since /)).toBeNull();

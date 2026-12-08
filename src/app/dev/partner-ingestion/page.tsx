@@ -87,6 +87,7 @@ export default function PartnerIngestionHarness() {
     // Number Play, released: its device review and bank, for the Device review popup.
     const released: BankPackage = settle(releasedBank());
     const visuals = numberPlayVisuals();
+    const stopped = new Set<string>();
     let bankOpenedAt = 0;
     let stepThreeDone = false;
     let authoring = REVIEW_AUTHORING;
@@ -186,13 +187,18 @@ export default function PartnerIngestionHarness() {
       }
       // The redraw summary is a list, one entry per chapter with redraws: none here.
       if (path.endsWith("/summary")) return json([]);
-      if (path.endsWith("/v1/sources")) {
-        const items = [
+      // The chapter list, with Stop and Continue played: a stopped chapter waits on the partner to continue it.
+      const listed = (): SourceView[] => ([
           source(4, "Fractions", { state: "running", partner_state: "working", partner_actions: [], progress: progressAt(startedAt), created_at: new Date(startedAt - 90_000).toISOString(), queued_at: new Date(startedAt - 30_000).toISOString(), started_at: new Date(startedAt).toISOString() }),
           source(5, "Playing with Constructions", { state: "running", partner_state: "working", partner_actions: [] }),
           source(6, "Symmetry", { state: "queued", partner_state: "working", partner_actions: [], queued_at: new Date().toISOString() }),
           // The chapter in review: its questions wait on the partner.
           source(7, "Fractions (in review)", { state: "ready", partner_state: "needs_you", partner_actions: ["approve_questions"] }),
+          // One chapter in each other state, so every row can be seen.
+          source(8, "Data Handling", { state: "ready", partner_state: "needs_you", partner_actions: ["outcome_check", "review_pictures", "fix_edition_label"] }),
+          source(9, "Patterns in Mathematics", { state: "stopped" as SourceView["state"], partner_state: "needs_you", partner_actions: ["resume"] }),
+          source(10, "Lines and Angles", { state: "ready", partner_state: "gened_problem", partner_actions: [] }),
+          source(11, "Prime Time", { state: "ready", partner_state: "live", partner_actions: [], release: { batch_id: "live-batch", state: "published", staged_at: "2026-10-01T08:00:00Z", published_at: "2026-10-02T08:00:00Z" } }),
           source(3, "Number Play", {
             state: "ready", has_report: true, visuals: { submitted: 12 },
             created_at: "2026-10-13T07:58:00Z", queued_at: "2026-10-13T08:00:00Z", started_at: "2026-10-13T08:01:00Z", finished_at: "2026-10-13T08:39:00Z",
@@ -203,7 +209,19 @@ export default function PartnerIngestionHarness() {
             },
             release: { batch_id: "preview-batch", state: "ready", staged_at: "2026-10-13T08:39:30Z", published_at: null },
           }),
-        ];
+        ]).map((x) =>
+        stopped.has(x.source_id) ? { ...x, state: "stopped" as SourceView["state"], partner_state: "needs_you", partner_actions: ["resume"] } : x,
+      );
+      const one = /\/v1\/sources\/(preview-\d+)(\/stop|\/ingestions)?$/.exec(path);
+      if (one) {
+        const [, id, act] = one;
+        if (act === "/stop") stopped.add(id);
+        if (act === "/ingestions") stopped.delete(id);
+        const item = listed().find((x) => x.source_id === id);
+        return item ? json(item) : new Response(JSON.stringify({ message: "Not found" }), { status: 404 });
+      }
+      if (path.endsWith("/v1/sources")) {
+        const items = listed();
         return json({ items, total_count: items.length, limit: 20, offset: 0 });
       }
       return json(url.includes("strands") ? [] : { items: [], total_count: 0, limit: 20, offset: 0 });
