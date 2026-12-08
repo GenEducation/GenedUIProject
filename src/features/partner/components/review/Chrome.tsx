@@ -131,7 +131,7 @@ export function FinishButton({ model, large = false }: { model: ReviewModel; lar
         <Check size={14} strokeWidth={3} aria-hidden /> Approved
       </span>
     );
-  const label = model.hasBank ? "Approve & build" : "Build the chapter";
+  const label = model.hasBank ? "Approve & build" : "Save & close";
   return (
     <Button
       size={large ? "lg" : "sm"}
@@ -501,7 +501,7 @@ export function ReadyToApprove({ model, steps }: { model: ReviewModel; steps: Re
         {model.approvedNow ? <Check size={30} strokeWidth={3} aria-hidden /> : <Rocket size={28} aria-hidden />}
       </motion.span>
       <h2 className="text-2xl font-black tracking-tight text-[#1D6315]">
-        {model.approvedNow ? "Approved" : model.hasBank ? `All ${steps.length} steps are done` : "Ready to build"}
+        {model.approvedNow ? "Approved" : model.hasBank ? `All ${steps.length} steps are done` : "Your answers are saved"}
       </h2>
       <p className="text-[13.5px] text-[#1D6315]/65">
         {[
@@ -510,6 +510,7 @@ export function ReadyToApprove({ model, steps }: { model: ReviewModel; steps: Re
         ]
           .filter(Boolean)
           .join(" · ")}
+        {!model.hasBank && " · GenEd carries on by itself."}
       </p>
       {model.hasBank && (
         <ul aria-label="Steps" className="my-1 flex w-full flex-col divide-y divide-[#1D6315]/6 rounded-2xl bg-white text-left">

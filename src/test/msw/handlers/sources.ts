@@ -11,6 +11,7 @@ import type {
   SourceRelease,
   SourceState,
   SourceView,
+  PartnerScreen,
 } from "@/features/partner/types/sources";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:0/test-api";
@@ -43,6 +44,80 @@ export const SYNTHETIC_OTHER_OUTCOME: LearningOutcome = {
   competency_name: "SYNTHETIC competency C",
 };
 
+
+type PartnerFields = Pick<
+  SourceView,
+  "partner_state" | "partner_actions" | "partner_sections"
+>;
+
+const ACTION_FOR_NEXT_STEP: Record<string, string | undefined> = {
+  answer_questions: "answer_questions",
+  add_questions: "approve_questions",
+  review_questions: "approve_questions",
+  outcome_check: "outcome_check",
+  fix_outcomes: "fix_outcomes",
+  fix_chapter_details: "fix_chapter_details",
+  fix_edition_label: "fix_edition_label",
+  upload_again: "upload_again",
+  upload_pages_with_questions: "upload_again",
+  upload_clearer_pdf: "upload_clearer_pdf",
+  review_visuals: "review_pictures",
+  redraw_pictures: "review_pictures",
+  review_release: "publish",
+  start: "start",
+};
+
+/**
+ * What the server's `partner_state` / `partner_actions` would be for a fixture written in the old vocabulary
+ * (`state`, `outcome.next_step`). Fixtures that care set the partner fields themselves.
+ */
+export function partnerFieldsFor(s: SourceView): PartnerFields {
+  const fields = (
+    partner_state: PartnerScreen,
+    partner_actions: string[] = [],
+  ): PartnerFields => ({ partner_state, partner_actions, partner_sections: [] });
+  if (s.gened_problem) return fields("gened_problem");
+  if (s.state === "queued" || s.state === "running") return fields("working");
+  if (s.state === "registered") return fields("needs_you", ["start"]);
+  if (s.state === "review_needed") return fields("needs_you", ["answer_questions"]);
+  const step = s.outcome?.next_step;
+  if (s.release?.state === "published" || step === "none") return fields("live");
+  const code = step ? ACTION_FOR_NEXT_STEP[step] : undefined;
+  if (code === "publish") return fields("ready_to_publish", ["publish"]);
+  if (code) return fields("needs_you", [code]);
+  if (step === "prepare_release" || step === "wait") return fields("working");
+  if (step === "contact_gened" || step === "run_again")
+    return fields("gened_problem");
+  if (s.state === "ready") return fields("ready_to_publish", ["publish"]);
+  return fields("gened_problem");
+}
+
+/** Partner fields a test set on purpose; every other source's are derived from its current state. */
+const explicitPartner = new Map<string, PartnerFields>();
+const PARTNER_KEYS = ["partner_state", "partner_actions", "partner_sections"] as const;
+
+/** The fixture's sources: partner fields are derived on every read, so a handler that changes `state` stays honest. */
+class SourceStore extends Map<string, SourceView> {
+  private view(s: SourceView): SourceView {
+    return { ...s, ...(explicitPartner.get(s.source_id) ?? partnerFieldsFor(s)) };
+  }
+  override get(id: string) {
+    const s = super.get(id);
+    return s && this.view(s);
+  }
+  override set(id: string, s: SourceView) {
+    // A handler that moves the run on (a new `state`) retires the screen a test pinned for the old one.
+    if (super.get(id) && super.get(id)!.state !== s.state)
+      explicitPartner.delete(id);
+    const raw = { ...s } as Partial<SourceView>;
+    for (const k of PARTNER_KEYS) delete raw[k];
+    return super.set(id, raw as SourceView);
+  }
+  override values() {
+    return [...super.values()].map((s) => this.view(s))[Symbol.iterator]();
+  }
+}
+
 let seq = 0;
 
 export function makeSource(overrides: Partial<SourceView> = {}): SourceView {
@@ -50,7 +125,10 @@ export function makeSource(overrides: Partial<SourceView> = {}): SourceView {
   const id =
     overrides.source_id ??
     `synthetic-press-synthetic-book-6-ch${seq}-${String(seq).padStart(10, "0")}`;
-  return {
+  const source: SourceView = {
+    partner_state: "needs_you",
+    partner_actions: [],
+    partner_sections: [],
     source_id: id,
     board: "CBSE",
     publisher: "synthetic_press",
@@ -82,9 +160,19 @@ export function makeSource(overrides: Partial<SourceView> = {}): SourceView {
     updated_at: new Date(Date.UTC(2026, 0, 1, 0, seq)).toISOString(),
     ...overrides,
   };
+  if (
+    overrides.partner_state !== undefined ||
+    overrides.partner_actions !== undefined
+  )
+    explicitPartner.set(id, {
+      partner_state: source.partner_state,
+      partner_actions: source.partner_actions,
+      partner_sections: source.partner_sections,
+    });
+  return { ...source, ...(explicitPartner.get(id) ?? partnerFieldsFor(source)) };
 }
 
-const store = new Map<string, SourceView>();
+const store = new SourceStore();
 const reports = new Map<string, string>();
 const questions = new Map<string, QuestionsResponse>();
 const releases = new Map<string, SourceRelease>();
@@ -101,6 +189,9 @@ export let lastAuthored: AuthoredQuestions | null = null;
 /** The last release decisions POST, for asserting what the screen sent. */
 export let lastReleaseDecisions: ReleaseDecision[] | null = null;
 /** The last answers PUT, for asserting what the screen sent. */
+/** The last regenerate POST body and the last stopped source, for asserting what the screen called. */
+export let lastRegenerate: { id: string; body: unknown } | null = null;
+export let lastStop: string | null = null;
 export let lastAnswers: Record<string, RecordedAnswer> | null = null;
 let strands: string[] = ["synthetic_existing"];
 /** The last upload's multipart fields, for asserting what the form sent. */
@@ -111,6 +202,9 @@ export const sourcesFixture = {
   reset(build?: () => SourceView[]) {
     store.clear();
     reports.clear();
+    explicitPartner.clear();
+    lastRegenerate = null;
+    lastStop = null;
     questions.clear();
     releases.clear();
     authoring.clear();
@@ -124,6 +218,11 @@ export const sourcesFixture = {
     for (const s of build?.() ?? []) store.set(s.source_id, s);
   },
   get: (id: string) => store.get(id),
+  /** Make a source show a given screen whatever its legacy state says. */
+  setPartner: (id: string, fields: Partial<PartnerFields>) => {
+    const s = store.get(id);
+    if (s) explicitPartner.set(id, { ...s, ...fields });
+  },
   set: (s: SourceView) => void store.set(s.source_id, s),
   setState: (id: string, state: SourceState, detail: string | null = null) => {
     const s = store.get(id);
@@ -209,14 +308,6 @@ const STARTABLE = new Set<SourceState>([
   "ready",
   "failed",
 ]);
-const DELETABLE = new Set<SourceState>([
-  "registered",
-  "review_needed",
-  "invalid",
-  "ready",
-  "failed",
-]);
-
 export const sourcesHandlers = [
   http.get(`${SOURCES}/learning-outcomes`, ({ request }) => {
     const q = new URL(request.url).searchParams;
@@ -327,7 +418,33 @@ export const sourcesHandlers = [
       return conflict(`This chapter is already ${s.state}.`);
     const next = { ...s, state: "queued" as const, detail: null };
     store.set(s.source_id, next);
-    return HttpResponse.json(next, { status: 202 });
+    return HttpResponse.json(store.get(next.source_id) ?? next, { status: 202 });
+  }),
+
+  // ADR 0054: halt a working chapter at the next unit boundary; it returns to the partner's hands.
+  http.post(`${SOURCES}/:id/stop`, ({ params }) => {
+    const s = store.get(String(params.id));
+    if (!s) return notFound();
+    if (s.state !== "queued" && s.state !== "running")
+      return conflict("This chapter is not being worked on.");
+    lastStop = s.source_id;
+    store.set(s.source_id, { ...s, state: "registered" });
+    explicitPartner.set(s.source_id, {
+      partner_state: "needs_you",
+      partner_actions: ["resume"],
+      partner_sections: [],
+    });
+    return HttpResponse.json(store.get(s.source_id));
+  }),
+
+  http.post(`${SOURCES}/:id/regenerate`, async ({ params, request }) => {
+    const s = store.get(String(params.id));
+    if (!s) return notFound();
+    if (s.partner_state === "working")
+      return conflict("A run is going; wait for it to finish.");
+    const body = (await request.json()) as { stage: string };
+    lastRegenerate = { id: s.source_id, body };
+    return HttpResponse.json({ stage: body.stage, dropped: [] }, { status: 202 });
   }),
 
   http.delete(`${SOURCES}/:id/ingestions`, ({ params }) => {
@@ -339,14 +456,12 @@ export const sourcesHandlers = [
       );
     const next = { ...s, state: "registered" as const };
     store.set(s.source_id, next);
-    return HttpResponse.json(next);
+    return HttpResponse.json(store.get(next.source_id) ?? next);
   }),
 
   http.delete(`${SOURCES}/:id`, ({ params }) => {
     const s = store.get(String(params.id));
     if (!s) return notFound();
-    if (!DELETABLE.has(s.state))
-      return conflict(`A chapter that is ${s.state} cannot be deleted.`);
     // Mirrors the backend: a source a published release came from is kept, because learners study it.
     if (
       s.release?.state === "published" ||
@@ -406,7 +521,7 @@ export const sourcesHandlers = [
       },
     };
     store.set(s.source_id, next);
-    return HttpResponse.json(next);
+    return HttpResponse.json(store.get(next.source_id) ?? next);
   }),
 
   // Mirrors the backend: any non-empty set of the chapter's board, subject and grade outcomes, never while running.
@@ -446,7 +561,7 @@ export const sourcesHandlers = [
       },
     };
     store.set(s.source_id, next);
-    return HttpResponse.json(next);
+    return HttpResponse.json(store.get(next.source_id) ?? next);
   }),
 
   // Mirrors the backend: answer a pending cut only; including the pages widens the range and queues a re-run.

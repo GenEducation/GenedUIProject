@@ -28,15 +28,13 @@ export function ReviewWorkspace({
   title,
   onClose,
   onSaved,
-  onRerun,
 }: {
   sourceId: string;
   title: string;
   onClose: () => void;
   onSaved: () => void;
-  onRerun: () => Promise<void>;
 }) {
-  const model = useReviewModel({ sourceId, onSaved, onFinished: onClose, onRerun });
+  const model = useReviewModel({ sourceId, onSaved, onFinished: onClose });
   const { steps } = model;
   const [picked, setPicked] = useState<string | null>(null);
   const [activity, setActivity] = useState(false);
@@ -116,7 +114,7 @@ export function ReviewWorkspace({
       {selected !== DEVICE && model.loaded && <DeviceBanner model={model} onFix={() => pick(DEVICE)} />}
       {model.authoringProblem && (
         <div className="px-4 pt-3 sm:px-6">
-          <AuthoringProblemNotice sourceId={sourceId} problem={model.authoringProblem} onRetried={() => void model.reload()} />
+          <AuthoringProblemNotice />
         </div>
       )}
 

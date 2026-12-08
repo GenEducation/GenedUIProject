@@ -10,10 +10,8 @@ import {
   ChevronDown,
   ClipboardList,
   FileWarning,
-  Images,
   Loader2,
   PenLine,
-  Play,
   ShieldCheck,
   Upload,
   UserRound,
@@ -30,9 +28,12 @@ import {
   type ReportProblem,
   type ReportQuestion,
 } from "../utils/reportSummary";
-import { nextStepCopy, UPLOAD_STEPS } from "../utils/ingestionPath";
+import {
+  actionCopy,
+  GENED_PROBLEM_COPY,
+  visibleActions,
+} from "../utils/partnerLifecycle";
 import type { Subject } from "../store/usePartnerStore";
-import type { NextStep } from "../types/sources";
 
 interface SourceReportModalProps {
   /** The chapter whose report to show; null keeps the popup closed. */
@@ -41,9 +42,7 @@ interface SourceReportModalProps {
   /** The next step's actions, so the report ends in what to do (the server's `outcome`), not only what failed. */
   onAddQuestions?: (subject: Subject) => void;
   onUploadAgain?: (subject: Subject) => void;
-  onReviewVisuals?: (subject: Subject) => void;
   onReviewRelease?: (subject: Subject) => void;
-  onPrepareRelease?: (subject: Subject) => void;
 }
 
 /** react-markdown hands each component its AST `node`; it must not reach the DOM. */
@@ -146,25 +145,28 @@ const TONE = {
   },
 } as const;
 
-/** Where the chapter stands and its one action, first: the server's next step (the row says the same). */
+/** Where the chapter stands and its one action, first: from the chapter's `partner_state` and `partner_actions`. */
 function Outcome({
   subject,
   onClose,
   onAddQuestions,
   onUploadAgain,
-  onReviewVisuals,
   onReviewRelease,
-  onPrepareRelease,
 }: SourceReportModalProps & { subject: Subject }) {
-  const step: NextStep | undefined =
-    subject.outcome?.next_step ??
-    (subject.state === "ready"
-      ? subject.release?.state === "published"
-        ? "none"
-        : "review_release"
-      : undefined);
-  if (!step || step === "wait" || step === "start") return null;
-  const copy = nextStepCopy(step);
+  const code = visibleActions(subject)[0];
+  if (subject.partner_state === "working" || subject.partner_state === "live")
+    return null;
+  if (subject.partner_state === "gened_problem")
+    return (
+      <section
+        aria-label="What to do next"
+        className={`flex items-center gap-3 rounded-2xl border px-4 py-3.5 ${TONE.info.box}`}
+      >
+        <AlertTriangle size={22} aria-hidden className={TONE.info.icon} />
+        <p className="text-sm font-bold text-[#1D6315]">{GENED_PROBLEM_COPY}</p>
+      </section>
+    );
+  const copy = actionCopy(code ?? "publish");
   const act = (fn?: (s: Subject) => void) =>
     fn
       ? () => {
@@ -173,51 +175,33 @@ function Outcome({
         }
       : undefined;
   const action =
-    step === "review_release"
+    code === "publish" || code === "review_pictures"
       ? {
-          label: "Review & publish",
+          label: copy.button,
           icon: <ShieldCheck size={16} />,
           run: act(onReviewRelease),
         }
-      : step === "add_questions" || step === "review_questions"
+      : code === "approve_questions"
         ? {
-            label: "Review questions",
+            label: copy.button,
             icon: <PenLine size={16} />,
             run: act(onAddQuestions),
           }
-        : step === "prepare_release"
+        : code === "upload_again" || code === "upload_clearer_pdf"
           ? {
-              label: "Prepare release",
-              icon: <Play size={16} />,
-              run: act(onPrepareRelease),
-            }
-        : UPLOAD_STEPS.has(step)
-          ? {
-              label: "Upload again",
+              label: copy.button,
               icon: <Upload size={16} />,
               run: act(onUploadAgain),
             }
-          : step === "review_visuals"
-            ? {
-                label: "Review pictures",
-                icon: <Images size={16} />,
-                run: act(onReviewVisuals),
-              }
-            : null;
-  const tone = TONE[copy.tone];
+          : null;
+  const tone = TONE.action;
   return (
     <section
       aria-label="What to do next"
       className={`flex flex-col gap-3 rounded-2xl border px-4 py-3.5 sm:flex-row sm:items-center ${tone.box}`}
     >
       <span className={`shrink-0 ${tone.icon}`} aria-hidden>
-        {copy.tone === "problem" ? (
-          <AlertTriangle size={22} />
-        ) : copy.tone === "done" ? (
-          <CheckCircle2 size={22} />
-        ) : (
-          <ClipboardList size={22} />
-        )}
+        <ClipboardList size={22} />
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-[10px] lg:text-[11px] font-black uppercase tracking-widest text-[#1D6315]/50">

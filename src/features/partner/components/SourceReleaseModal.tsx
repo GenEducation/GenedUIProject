@@ -8,7 +8,6 @@ import {
   ChevronDown,
   Images,
   Loader2,
-  Play,
   Rocket,
   ShieldCheck,
   X,
@@ -40,7 +39,6 @@ interface SourceReleaseModalProps {
   /** Published: the registry refreshes. */
   onPublished: () => void;
   /** Queue the chapter's next run (used when there is nothing to review yet). */
-  onRerun: (subject: Subject) => Promise<void>;
   /** Open the chapter's visuals on its redraws (from the redraw warning); no link without it. */
   onReviewRedraws?: (subject: Subject) => void;
 }
@@ -73,7 +71,6 @@ function ReleaseBody({
   subject,
   onClose,
   onPublished,
-  onRerun,
   onReviewRedraws,
 }: SourceReleaseModalProps & { subject: Subject }) {
   const [data, setData] = useState<SourceRelease | null>(null);
@@ -177,19 +174,6 @@ function ReleaseBody({
     }
   };
 
-  const rerun = async () => {
-    setBusy("rerun");
-    try {
-      await onRerun(subject);
-      onClose();
-    } catch (e) {
-      setLoadError(
-        asError(e).message || "The chapter didn't start. Please try again.",
-      );
-      setBusy(null);
-    }
-  };
-
   const proposals = useMemo(() => data?.proposals ?? [], [data]);
   // Names for the ids parts point at (a question's concepts, a step's sections…), from the whole release.
   const lookup = useMemo(() => buildLookup(proposals), [proposals]);
@@ -222,7 +206,7 @@ function ReleaseBody({
           <p className="text-xs text-[#1D6315]/60 mt-1 max-w-xl">
             Check what the run made from your chapter. Everything needs your
             accept before students can open it; a part you reject stops the
-            chapter from being published until it is run again.
+            chapter from being published until GenEd prepares a new release.
           </p>
         </div>
         <Button
@@ -244,13 +228,8 @@ function ReleaseBody({
             >
               {loadError}
             </p>
-            <Button
-              variant="secondary"
-              leadingIcon={<Play size={14} />}
-              loading={busy === "rerun"}
-              onClick={() => void rerun()}
-            >
-              Run the chapter again
+            <Button variant="secondary" onClick={() => void load()}>
+              Reload
             </Button>
           </div>
         ) : !data ? (
@@ -393,7 +372,7 @@ function ReleaseBody({
             <div className="flex flex-col sm:flex-row sm:items-center gap-3">
               <p className="flex-1 text-xs font-bold text-[#1D6315]/55">
                 {rejected.length
-                  ? "A rejected part stops publishing. Run the chapter again to make a new release."
+                  ? "A rejected part stops publishing until GenEd prepares a new release."
                   : pending.length
                     ? `${pending.length} part${pending.length === 1 ? "" : "s"} left to review`
                     : "Everything is accepted."}
@@ -409,16 +388,7 @@ function ReleaseBody({
                   Accept all {pending.length}
                 </Button>
               )}
-              {rejected.length > 0 ? (
-                <Button
-                  leadingIcon={<Play size={14} />}
-                  loading={busy === "rerun"}
-                  disabled={!!busy && busy !== "rerun"}
-                  onClick={() => void rerun()}
-                >
-                  Run the chapter again
-                </Button>
-              ) : (
+              {rejected.length > 0 ? null : (
                 <Button
                   leadingIcon={<Rocket size={14} />}
                   loading={busy === "publish"}

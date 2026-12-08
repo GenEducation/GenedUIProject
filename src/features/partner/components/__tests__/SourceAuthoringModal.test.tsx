@@ -186,9 +186,9 @@ describe("A chapter without Zoovi's questions", () => {
     expect(screen.queryByRole("button", { name: "Run ingestion again" })).not.toBeInTheDocument();
   });
 
-  it("answers textbook questions inside their step, saves by itself, then builds the chapter", async () => {
+  it("answers textbook questions inside their step, saves by itself, and closes with nothing to run after", async () => {
     const dialog = await openAuthoring();
-    const build = within(dialog).getByRole("button", { name: "Build the chapter" });
+    const build = within(dialog).getByRole("button", { name: "Save & close" });
     expect(build).toBeDisabled();
     expect(within(railGroup(dialog, "Needs you")).getByText("2 to answer")).toBeInTheDocument();
     // With nothing of Zoovi's to decide, it opens straight on the textbook questions.
@@ -211,16 +211,16 @@ describe("A chapter without Zoovi's questions", () => {
       "item-a": { correct_option_index: 1 },
       "item-b": { accepted_answers: ["SYNTHETIC one", "SYNTHETIC two"], concept_key: "2.1:beta" },
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Build the chapter" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save & close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
-  it("saves what is still typed before building, in one click", async () => {
+  it("saves what is still typed before closing, in one click", async () => {
     const dialog = await openAuthoring();
     const picture = within(dialog).getByRole("article", { name: "SYNTHETIC picture question?" });
     fireEvent.click(within(picture).getByLabelText("SYNTHETIC red"));
-    // Before the autosave fires: the button saves first, then builds.
-    fireEvent.click(within(dialog).getByRole("button", { name: "Build the chapter" }));
+    // Before the autosave fires: the button saves first, then closes.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save & close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(lastAuthored?.answers).toEqual({ "item-a": { correct_option_index: 0 } });
   });

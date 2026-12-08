@@ -42,15 +42,12 @@ export function useReviewModel({
   sourceId,
   onSaved,
   onFinished,
-  onRerun,
 }: {
   sourceId: string;
   /** Something was stored: the chapter list refreshes. */
   onSaved: () => void;
-  /** The chapter was approved (or queued to run): the popup closes. */
+  /** The chapter was approved, or its textbook work saved: the popup closes. */
   onFinished: () => void;
-  /** Queue the chapter's next run, for a chapter without Zoovi's questions. */
-  onRerun: () => Promise<void>;
 }) {
   const [pkg, setPkg] = useState<BankPackage | null>(null);
   const [authoring, setAuthoring] = useState<AuthoringResponse | null>(null);
@@ -437,11 +434,8 @@ export function useReviewModel({
     setError(null);
     try {
       if (dirty && !(await save())) return;
-      if (hasBank && pkg) {
-        await sourcesService.approveBank(sourceId, pkg.version);
-      } else {
-        await onRerun();
-      }
+      // Textbook work alone needs nothing run after it: GenEd carries on by itself once it is saved (ADR 0054).
+      if (hasBank && pkg) await sourcesService.approveBank(sourceId, pkg.version);
       onSaved();
       onFinished();
     } catch (e) {

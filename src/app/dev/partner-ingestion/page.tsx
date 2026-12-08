@@ -70,6 +70,7 @@ function source(n: number, title: string, over: Partial<SourceView>): SourceView
     source_id: `preview-${n}`, board: "CBSE", publisher: "ncert", subject: "Mathematics", grade: 6,
     book_title: "Ganita Prakash", edition_label: "2024", chapter: { ordinal: n, title, first_pdf_page: 1, last_pdf_page: 36 },
     pdf_file_name: "chapter.pdf", page_count: 36, strand: "number", lo_codes: [], state: "ready", detail: null,
+    partner_state: "ready_to_publish", partner_actions: ["publish"], partner_sections: [],
     visuals: null, has_report: false, questions: 0, progress: null, queued_at: null, finished_at: null,
     created_at: at, updated_at: at, ...over,
   };
@@ -187,15 +188,11 @@ export default function PartnerIngestionHarness() {
       if (path.endsWith("/summary")) return json([]);
       if (path.endsWith("/v1/sources")) {
         const items = [
-          source(4, "Fractions", { state: "running", progress: progressAt(startedAt), created_at: new Date(startedAt - 90_000).toISOString(), queued_at: new Date(startedAt - 30_000).toISOString(), started_at: new Date(startedAt).toISOString() }),
-          source(5, "Playing with Constructions", { state: "running" }),
-          source(6, "Symmetry", { state: "queued", queued_at: new Date().toISOString() }),
-          source(7, "Fractions (in review)", {
-            state: "ready",
-            outcome: { next_step: "review_questions", findings: [], can_run_again: false, run_again_blocked: null,
-                       actions: [{ step: "run_again", enabled: false,
-                                   reason: "Running it again would end the same way until you change something." }] }, // prettier-ignore
-          }),
+          source(4, "Fractions", { state: "running", partner_state: "working", partner_actions: [], progress: progressAt(startedAt), created_at: new Date(startedAt - 90_000).toISOString(), queued_at: new Date(startedAt - 30_000).toISOString(), started_at: new Date(startedAt).toISOString() }),
+          source(5, "Playing with Constructions", { state: "running", partner_state: "working", partner_actions: [] }),
+          source(6, "Symmetry", { state: "queued", partner_state: "working", partner_actions: [], queued_at: new Date().toISOString() }),
+          // The chapter in review: its questions wait on the partner.
+          source(7, "Fractions (in review)", { state: "ready", partner_state: "needs_you", partner_actions: ["approve_questions"] }),
           source(3, "Number Play", {
             state: "ready", has_report: true, visuals: { submitted: 12 },
             created_at: "2026-10-13T07:58:00Z", queued_at: "2026-10-13T08:00:00Z", started_at: "2026-10-13T08:01:00Z", finished_at: "2026-10-13T08:39:00Z",

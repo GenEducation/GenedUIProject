@@ -81,7 +81,7 @@ function serve(allCovered: boolean) {
       title="SYNTHETIC chapter"
       onClose={vi.fn()}
       onSaved={vi.fn()}
-      onRerun={vi.fn(async () => {})}
+     
     />,
   );
 }

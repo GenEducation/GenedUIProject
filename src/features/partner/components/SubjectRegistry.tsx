@@ -13,17 +13,11 @@ import {
   ChevronRight,
   ChevronDown,
   Images,
-  Play,
   RotateCw,
   AlertCircle,
   FileText,
-  HelpCircle,
-  ShieldCheck,
   Route,
-  Upload,
-  PenLine,
   PencilLine,
-  ListChecks,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -49,19 +43,10 @@ import { SourceQuestionsModal } from "./SourceQuestionsModal";
 import { SourceReleaseModal } from "./SourceReleaseModal";
 import { SourceAuthoringModal } from "./SourceAuthoringModal";
 import { IngestionPathPanel } from "./IngestionPathPanel";
-import { RunOutcome, RunProgress } from "./RunStatus";
-import {
-  ACTIVE_STATES,
-  deleteBlockedReason,
-  SOURCE_STATE_HINTS,
-  SOURCE_STATE_LABELS,
-  STARTABLE_STATES,
-  type SourceState,
-} from "../types/sources";
-import {
-  CORRECTION_STEPS,
-  UPLOAD_STEPS,
-} from "../utils/ingestionPath";
+import { PartnerStatus } from "./PartnerStatus";
+import { RegenerateMenu } from "./RegenerateMenu";
+import { deleteBlockedReason } from "../types/sources";
+import { isEffectivelyWorking, pollIntervalMs } from "../utils/partnerLifecycle";
 import { ChapterCorrectionModal } from "./ChapterCorrectionModal";
 import { OutcomesCorrectionModal } from "./OutcomesCorrectionModal";
 import { LiveChapterCorrectionModal } from "./LiveChapterCorrectionModal";
@@ -72,40 +57,8 @@ interface SubjectRegistryProps {
   onUploadClick: (prefill?: Subject) => void;
 }
 
-/** While a run is only queued, re-read the list this often. */
-export const LIST_POLL_MS = 10_000;
-/** While a run is processing, this often: the backend reports progress every couple of seconds. */
-export const RUN_POLL_MS = 4_000;
-
-/**
- * Whether a row gets its start / retry / run-again button. With an outcome the server decides: `start` and `run_again`
- * (which is how a lost `running` run comes back) offer it, other steps keep the re-run of a finished run; never when
- * `can_run_again` is false. Without an outcome (an older server) the startable states decide.
- */
-export function canRunFromRow(
-  subject: Pick<Subject, "state" | "outcome">,
-): boolean {
-  const outcome = subject.outcome;
-  if (!outcome) return STARTABLE_STATES.has(subject.state);
-  if (!outcome.can_run_again) return false;
-  return (
-    outcome.next_step === "run_again" ||
-    outcome.next_step === "start" ||
-    outcome.next_step === "prepare_release" ||
-    STARTABLE_STATES.has(subject.state)
-  );
-}
-
-const STATE_OPTIONS = [
-  { value: "", label: "All Statuses" },
-  ...(Object.entries(SOURCE_STATE_LABELS) as [SourceState, string][]).map(
-    ([value, label]) => ({
-      value,
-      label,
-      hint: SOURCE_STATE_HINTS[value],
-    }),
-  ),
-];
+/** Retrying a failed read, with nothing else moving. */
+const WORKING_FALLBACK_MS = 10_000;
 
 const inputClass =
   "w-full px-3 py-2 bg-[#F7F4EA] border border-[#1D6315]/10 focus:border-[#1D6315]/40 rounded-xl text-xs font-bold text-[#1D6315] outline-none placeholder:text-[#1D6315]/30";
@@ -120,7 +73,7 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
   const subjectsError = usePartnerStore((state) => state.subjectsError);
   const subjectsFailures = usePartnerStore((state) => state.subjectsFailures);
   const removeSubject = usePartnerStore((state) => state.removeSubject);
-  const cancelIngestion = usePartnerStore((state) => state.cancelIngestion);
+  const stopIngestion = usePartnerStore((state) => state.stopIngestion);
   const decideExcludedPages = usePartnerStore(
     (state) => state.decideExcludedPages,
   );
@@ -180,9 +133,6 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
 
   const clearUploadNotice = usePartnerStore((state) => state.clearUploadNotice);
   const [busyId, setBusyId] = useState<string | null>(null);
-  // Re-running a chapter whose run produced results (ready / review_needed) needs a confirm: the new run
-  // replaces them. A failed or invalid run has nothing to lose, so its Retry starts straight away.
-  const [rerunFor, setRerunFor] = useState<Subject | null>(null);
   const visualsIndex = useVisualsIndex(subjects);
   const redrawSummary = useRedrawSummary(subjects);
   const openRedraws = (subject: Subject) => {
@@ -204,24 +154,40 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
     fetchSubjects();
   }, [fetchSubjects]);
 
-  // The worker reports run state (and a running chapter's progress) to the server; poll while any run is still
-  // going, faster while one is processing so its progress bar moves.
-  const hasActiveRun = subjects.some((s) => ACTIVE_STATES.has(s.state));
-  const hasRunningRun = subjects.some((s) => s.state === "running");
-  // While reads fail, keep retrying even with no run going, so the banner clears once Zoovi answers again.
+  // Working and GenEd-problem chapters move on their own, so the list re-reads itself (the contract's pace: 4 s for
+  // Working, backing off to 15 s after 2 min; a slow look for a GenEd problem). A chapter that needs the partner,
+  // is ready or is live does not change by itself: those refetch after every action and when the tab regains focus.
+  const anyWorking = subjects.some((s) => isEffectivelyWorking(s));
+  const anyProblem = subjects.some((s) => s.partner_state === "gened_problem");
+  // While reads fail, keep retrying even with nothing moving, so the banner clears once Zoovi answers again.
   const retrying = subjectsError !== null;
   useEffect(() => {
-    if (!hasActiveRun && !retrying) return;
-    // A hidden tab skips its ticks; the next visible one catches up.
-    const timer = setInterval(
-      () => {
-        if (typeof document !== "undefined" && document.hidden) return;
-        void fetchSubjects({ background: true });
-      },
-      hasRunningRun ? RUN_POLL_MS : LIST_POLL_MS,
-    );
-    return () => clearInterval(timer);
-  }, [hasActiveRun, hasRunningRun, retrying, fetchSubjects]);
+    if (!anyWorking && !anyProblem && !retrying) return;
+    const watchStarted = Date.now();
+    let timer: ReturnType<typeof setTimeout>;
+    const next = () => {
+      const wait =
+        (anyWorking || anyProblem
+          ? pollIntervalMs(
+              anyWorking ? "working" : "gened_problem",
+              Date.now() - watchStarted,
+            )
+          : null) ?? WORKING_FALLBACK_MS;
+      timer = setTimeout(() => {
+        // A hidden tab skips its tick; the next visible one catches up.
+        if (typeof document === "undefined" || !document.hidden)
+          void fetchSubjects({ background: true });
+        next();
+      }, wait);
+    };
+    next();
+    return () => clearTimeout(timer);
+  }, [anyWorking, anyProblem, retrying, fetchSubjects]);
+  useEffect(() => {
+    const onFocus = () => void fetchSubjects({ background: true });
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [fetchSubjects]);
 
   /** Start or stop a run, showing the server's reason when it doesn't fit (409). */
   const runAction = async (
@@ -235,6 +201,54 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
     } catch (err) {
       setActionError(
         asError(err).message || "That didn't work. Please try again.",
+      );
+      void fetchSubjects();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  /** One `partner_actions` button: open its screen, or call its endpoint. 409 means the chapter moved on: refetch. */
+  const handleAction = (subject: Subject, code: string) => {
+    switch (code) {
+      case "approve_questions":
+        return setAuthoringFor(subject);
+      case "outcome_check":
+        return setOutcomeCheckFor(subject);
+      case "review_pictures":
+      case "publish":
+        return setReleaseFor(subject);
+      case "upload_clearer_pdf":
+      case "upload_again":
+        return onUploadClick(subject);
+      case "fix_chapter_details":
+      case "fix_edition_label":
+        return setCorrectionFor(subject);
+      case "fix_outcomes":
+        return setOutcomesFor(subject);
+      case "answer_questions":
+        return setQuestionsFor(subject);
+      case "start":
+      case "resume":
+        return void runAction(subject, startIngestion);
+      default:
+        // A code this build does not know: show the latest state, which says what is needed.
+        return void runAction(subject, async () => fetchSubjects());
+    }
+  };
+
+  /** Stop a working chapter. A chapter that moved on (409) says so plainly. */
+  const stopChapter = async (subject: Subject) => {
+    setBusyId(subject.id);
+    setActionError(null);
+    try {
+      await stopIngestion(subject.id);
+    } catch (err) {
+      const status = asError(err).status;
+      setActionError(
+        status === 409
+          ? "This chapter has already moved on."
+          : "Couldn't stop the chapter. Please try again.",
       );
       void fetchSubjects();
     } finally {
@@ -273,8 +287,14 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
       setDeleteFor(null);
     } catch (err) {
       // The server says why (a 409 names the chapter's state); the list may have moved on meanwhile.
+      const status = asError(err).status;
       setDeleteError(
-        asError(err).message || "Failed to delete. Please try again.",
+        status === 404
+          ? "This chapter is already gone."
+          : status === 409
+            ? asError(err).message ||
+              "This chapter can't be deleted right now."
+            : asError(err).message || "Couldn't delete. Please try again.",
       );
       void fetchSubjects();
     } finally {
@@ -411,23 +431,6 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                     className={inputClass}
                   />
                 </div>
-
-                {/* Status */}
-                <div>
-                  <label className={labelClass}>Status</label>
-                  <Select
-                    aria-label="Status"
-                    value={draft.state ?? ""}
-                    onChange={(v) =>
-                      setDraft((d) => ({
-                        ...d,
-                        state: (v || undefined) as SourceState | undefined,
-                      }))
-                    }
-                    options={STATE_OPTIONS}
-                    panelWidth={300}
-                  />
-                </div>
               </div>
 
               <div className="flex items-center gap-2 justify-end">
@@ -559,7 +562,8 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                 </div>
               ))}
             {subjects.map((subject, i) => {
-              const isRunning = ACTIVE_STATES.has(subject.state);
+              const working = subject.partner_state === "working";
+              const live = subject.partner_state === "live";
               const visualCounts = visualsIndex.countsFor(subject);
               const hasVisuals =
                 !!visualCounts &&
@@ -573,39 +577,7 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                 ? redrawTally.queued + redrawTally.drawing
                 : 0;
               const busy = busyId === subject.id;
-              // A chapter waiting on questions says so with its button; its raw detail names server paths.
-              const awaitingAnswers =
-                subject.state === "review_needed" && subject.questions > 0;
-              // The server's next step; a re-run of an upload whose failed checks are the partner's would end the same way.
-              const next = subject.outcome?.next_step ?? null;
-              // The server decides: a lost `running` run comes back as `run_again`. Rows from a server without outcomes
-              // fall back to the states a run can start from.
-              const canRunAgain = canRunFromRow(subject);
-              // A chapter the partner can complete with questions of their own offers that first; uploading stays in its path.
-              const addQuestions = next === "add_questions";
-              // Zoovi prepares a question bank after every run (backend ADR 0047): reviewable whenever the last run left its context.
-              const reviewQuestions = next === "review_questions";
-              const prepareRelease = next === "prepare_release";
-              const needsCorrection =
-                next !== null && CORRECTION_STEPS.has(next);
-              const fixOutcomes = next === "fix_outcomes";
-              const outcomeCheck = next === "outcome_check";
-              const needsUpload =
-                next !== null && UPLOAD_STEPS.has(next) && !addQuestions;
               const showPath = pathOpen.has(subject.id);
-              // Published: live for students, nothing left to review (the server's next step is `none`).
-              const live =
-                subject.state === "ready" &&
-                subject.release?.state === "published";
-              // A live chapter can be corrected (the server offers `replace_published`; an older server without outcomes
-              // offers it for every live row). Learners keep the live chapter and their progress meanwhile.
-              const canCorrectLive =
-                live &&
-                (subject.outcome
-                  ? (subject.outcome.actions?.some(
-                      (a) => a.step === "replace_published" && a.enabled,
-                    ) ?? false)
-                  : true);
 
               return (
                 <React.Fragment key={subject.id}>
@@ -673,65 +645,10 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                                     setReportFor(subject);
                                   }}
                                 >
-                                  {subject.state === "ready"
-                                    ? "Report"
-                                    : "What needs fixing"}
+                                  Report
                                 </Button>
                               )}
                             </div>
-                            {subject.excluded_pages?.status === "pending" && (
-                              // The server cut a solutions appendix at upload; publishing waits until the partner answers.
-                              <div
-                                role="note"
-                                onClick={(e) => e.stopPropagation()}
-                                className="mt-1 ml-[2px] flex flex-wrap items-center gap-2 rounded-lg border border-amber-300/60 bg-amber-50 px-2 py-1 text-[11px] text-amber-900"
-                              >
-                                <AlertCircle
-                                  size={12}
-                                  aria-hidden
-                                  className="shrink-0"
-                                />
-                                <span>
-                                  Pages {subject.excluded_pages.first_page}–
-                                  {subject.excluded_pages.last_page} were left
-                                  out: they look like the chapter&apos;s
-                                  solutions.
-                                </span>
-                                <Button
-                                  size="sm"
-                                  pill
-                                  variant="secondary"
-                                  loading={busy}
-                                  onClick={() =>
-                                    void runAction(subject, (id) =>
-                                      decideExcludedPages(id, "confirm"),
-                                    )
-                                  }
-                                >
-                                  Yes, leave them out
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  pill
-                                  variant="outline"
-                                  disabled={
-                                    busy || !STARTABLE_STATES.has(subject.state)
-                                  }
-                                  title={
-                                    STARTABLE_STATES.has(subject.state)
-                                      ? undefined
-                                      : "You can add them once this run finishes"
-                                  }
-                                  onClick={() =>
-                                    void runAction(subject, (id) =>
-                                      decideExcludedPages(id, "include"),
-                                    )
-                                  }
-                                >
-                                  No, include them
-                                </Button>
-                              </div>
-                            )}
                           </div>
 
                           {/* Subject, and the run: its phases while it runs, what it means once it has finished */}
@@ -743,93 +660,23 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                               {subject.subject}
                             </span>
                             <div className="min-w-0 flex-1">
-                              {isRunning ? (
-                                <RunProgress subject={subject} />
-                              ) : (
-                                <RunOutcome subject={subject} />
-                              )}
+                              <PartnerStatus
+                                subject={subject}
+                                busy={busy}
+                                onAction={(code) => handleAction(subject, code)}
+                                onDecidePages={(decision) =>
+                                  void runAction(subject, (id) =>
+                                    decideExcludedPages(id, decision),
+                                  )
+                                }
+                              />
                             </div>
                           </div>
 
                           {/* Actions (on one line, one minimum width, so every row's status starts at the same place; they wrap
                           rather than overflow when the row is narrow) */}
                           <div className="flex flex-wrap items-center justify-start gap-2.5 [grid-area:actions] @[600px]/row:justify-end @[1040px]/row:min-w-[240px]">
-                            {/* The state itself is the middle's sentence; here only what can be done about it. */}
-                            {awaitingAnswers && (
-                              <Button
-                                pill
-                                leadingIcon={<HelpCircle size={16} />}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setQuestionsFor(subject);
-                                }}
-                              >
-                                {subject.questions === 1
-                                  ? "Answer 1 question"
-                                  : `Answer ${subject.questions} questions`}
-                              </Button>
-                            )}
-
-                            {/* Only when the server says review is next (a ready run with blocking findings is not); a server
-                            without outcomes falls back to an unpublished ready chapter. */}
-                            {(subject.outcome
-                              ? next === "review_release"
-                              : subject.state === "ready" && !live) && (
-                              <Button
-                                pill
-                                variant="secondary"
-                                leadingIcon={<ShieldCheck size={16} />}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setReleaseFor(subject);
-                                }}
-                              >
-                                Review &amp; publish
-                              </Button>
-                            )}
-
-                            {addQuestions && (
-                              <Button
-                                pill
-                                leadingIcon={<PenLine size={16} />}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setAuthoringFor(subject);
-                                }}
-                              >
-                                Review questions
-                              </Button>
-                            )}
-
-                            {reviewQuestions && (
-                              <Button
-                                pill
-                                variant="secondary"
-                                leadingIcon={<PenLine size={16} />}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setAuthoringFor(subject);
-                                }}
-                              >
-                                Review questions
-                              </Button>
-                            )}
-
-                            {prepareRelease && (
-                              <Button
-                                pill
-                                leadingIcon={<Play size={16} />}
-                                loading={busy}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  void runAction(subject, startIngestion);
-                                }}
-                              >
-                                Prepare release
-                              </Button>
-                            )}
-
-                            {canCorrectLive && (
+                            {live && (
                               <Button
                                 iconOnly
                                 variant="outline"
@@ -844,118 +691,18 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                               </Button>
                             )}
 
-                            {needsCorrection && (
+                            {working && (
                               <Button
                                 pill
-                                leadingIcon={<PencilLine size={16} />}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setCorrectionFor(subject);
-                                }}
-                              >
-                                Fix chapter details
-                              </Button>
-                            )}
-
-                            {outcomeCheck && (
-                              <Button
-                                pill
-                                leadingIcon={<ListChecks size={16} />}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setOutcomeCheckFor(subject);
-                                }}
-                              >
-                                Check outcomes
-                              </Button>
-                            )}
-
-                            {fixOutcomes && (
-                              <Button
-                                pill
-                                leadingIcon={<ListChecks size={16} />}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setOutcomesFor(subject);
-                                }}
-                              >
-                                Change outcomes
-                              </Button>
-                            )}
-
-                            {needsUpload && (
-                              <Button
-                                pill
-                                leadingIcon={<Upload size={16} />}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onUploadClick(subject);
-                                }}
-                              >
-                                Upload again
-                              </Button>
-                            )}
-
-                            {canRunAgain &&
-                              !prepareRelease &&
-                              (subject.state === "registered" ? (
-                                <Button
-                                  iconOnly
-                                  variant="outline"
-                                  aria-label="Start ingestion"
-                                  title="Start ingestion"
-                                  loading={busy}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    void runAction(subject, startIngestion);
-                                  }}
-                                >
-                                  <Play size={18} />
-                                </Button>
-                              ) : subject.state === "failed" ||
-                                subject.state === "invalid" ||
-                                ACTIVE_STATES.has(subject.state) ? (
-                                <Button
-                                  iconOnly
-                                  variant="outline"
-                                  aria-label="Retry ingestion"
-                                  title="Retry"
-                                  loading={busy}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    void runAction(subject, startIngestion);
-                                  }}
-                                >
-                                  <RotateCw size={18} />
-                                </Button>
-                              ) : (
-                                <Button
-                                  iconOnly
-                                  variant="outline"
-                                  aria-label="Run ingestion again"
-                                  title="Run again"
-                                  loading={busy}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setRerunFor(subject);
-                                  }}
-                                >
-                                  <RotateCw size={18} />
-                                </Button>
-                              ))}
-
-                            {subject.state === "queued" && (
-                              <Button
-                                iconOnly
-                                variant="destructive"
-                                aria-label="Stop Ingestion"
+                                variant="outline"
+                                leadingIcon={<Square size={14} />}
                                 loading={busy}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  void runAction(subject, cancelIngestion);
+                                  void stopChapter(subject);
                                 }}
                               >
-                                <Square size={16} className="fill-current" />
+                                Stop
                               </Button>
                             )}
 
@@ -1008,8 +755,15 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                               </span>
                             )}
 
-                            {/* Every stage shows delete. Where the server would refuse (queued, running, published) it is
-                            disabled with the reason; a refusal the list can't foresee still shows in the confirm. */}
+                            {!isEffectivelyWorking(subject) && !live && (
+                              <RegenerateMenu
+                                subject={subject}
+                                onDone={() => void fetchSubjects()}
+                              />
+                            )}
+
+                            {/* Any chapter that is not live can be deleted (after a confirm); a working one is stopped first by the
+                            server. A refusal the list can't foresee (404, 409) shows in the confirm. */}
                             {(() => {
                               const blocked = deleteBlockedReason(subject);
                               return (
@@ -1049,9 +803,6 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                       <IngestionPathPanel
                         subject={subject}
                         onOpenReport={() => setReportFor(subject)}
-                        onUploadAgain={() => onUploadClick(subject)}
-                        onReviewVisuals={() => setVisualsFor(subject)}
-                        onAddQuestions={() => setAuthoringFor(subject)}
                       />
                     </div>
                   )}
@@ -1106,26 +857,9 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
         }}
         onConfirm={handleDelete}
         title="Delete this chapter?"
-        message={`"${deleteFor?.title ?? ""}" will be removed from your registry, with its uploaded PDF and run results.`}
+        message={`"${deleteFor?.title ?? ""}" will be removed from your registry, with its uploaded PDF and saved work.${deleteFor?.partner_state === "working" ? " It is being worked on now: deleting stops it first." : ""} This can't be undone.`}
         isLoading={isDeleting}
         error={deleteError}
-      />
-
-      {/* Re-run confirmation */}
-      <DeleteConfirmationModal
-        isOpen={!!rerunFor}
-        onClose={() => setRerunFor(null)}
-        onConfirm={() => {
-          const subject = rerunFor;
-          setRerunFor(null);
-          if (subject) void runAction(subject, startIngestion);
-        }}
-        title="Run this chapter again?"
-        message={`This starts a fresh ingestion run for "${rerunFor?.title ?? ""}". It can take a while, and it replaces the current results and report.`}
-        confirmLabel="Run again"
-        cancelLabel="Cancel"
-        tone="caution"
-        icon={RotateCw}
       />
 
       {/* Reconciliation questions popup */}
@@ -1133,7 +867,6 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
         subject={questionsFor}
         onClose={() => setQuestionsFor(null)}
         onSaved={() => void fetchSubjects()}
-        onRerun={(subject) => startIngestion(subject.id)}
       />
 
       {/* Correcting where a chapter sits, when core files it differently */}
@@ -1162,7 +895,6 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
         subject={authoringFor}
         onClose={() => setAuthoringFor(null)}
         onSaved={() => void fetchSubjects()}
-        onRerun={(subject) => startIngestion(subject.id)}
       />
 
       {/* Review & publish popup */}
@@ -1174,7 +906,6 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
           openRedraws(subject);
         }}
         onPublished={() => void fetchSubjects()}
-        onRerun={(subject) => startIngestion(subject.id)}
       />
 
       {/* Ingestion report popup */}
@@ -1183,9 +914,7 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
         onClose={() => setReportFor(null)}
         onAddQuestions={setAuthoringFor}
         onUploadAgain={(subject) => onUploadClick(subject)}
-        onReviewVisuals={setVisualsFor}
         onReviewRelease={setReleaseFor}
-        onPrepareRelease={(subject) => void runAction(subject, startIngestion)}
       />
 
       {/* Visual review popup */}

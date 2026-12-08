@@ -12,12 +12,10 @@ interface SourceAuthoringModalProps {
   onClose: () => void;
   /** Something was saved or approved: the registry refreshes. */
   onSaved: () => void;
-  /** Queue the chapter's next run (a chapter without Zoovi's questions finishes this way). */
-  onRerun: (subject: Subject) => Promise<void>;
 }
 
 /** Review questions: every decision a chapter needs before it can be built, step by step (see ``review/``). */
-export function SourceAuthoringModal({ subject, onClose, onSaved, onRerun }: SourceAuthoringModalProps) {
+export function SourceAuthoringModal({ subject, onClose, onSaved }: SourceAuthoringModalProps) {
   return (
     <Modal
       open={!!subject}
@@ -34,7 +32,6 @@ export function SourceAuthoringModal({ subject, onClose, onSaved, onRerun }: Sou
           title={subject.title}
           onClose={onClose}
           onSaved={onSaved}
-          onRerun={() => onRerun(subject)}
         />
       )}
     </Modal>

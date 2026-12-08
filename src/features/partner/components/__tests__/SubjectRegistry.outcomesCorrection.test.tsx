@@ -91,7 +91,7 @@ describe("SubjectRegistry — choosing the outcomes a chapter is checked against
     render(<SubjectRegistry onUploadClick={vi.fn()} />);
     await screen.findByText("SYNTHETIC forces");
     expect(
-      screen.getByText("Choose the learning outcomes this chapter teaches"),
+      screen.getByText(/Choose the learning outcomes/),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Upload again" })).toBeNull();
   });

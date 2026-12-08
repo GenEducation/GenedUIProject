@@ -49,7 +49,7 @@ beforeEach(() => {
 
 function open() {
   render(
-    <ReviewWorkspace sourceId="src-1" title="SYNTHETIC chapter" onClose={vi.fn()} onSaved={vi.fn()} onRerun={vi.fn(async () => {})} />,
+    <ReviewWorkspace sourceId="src-1" title="SYNTHETIC chapter" onClose={vi.fn()} onSaved={vi.fn()} />,
   );
 }
 
