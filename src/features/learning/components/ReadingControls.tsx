@@ -7,6 +7,7 @@ import { practiceExcerpt } from "../reading/alignWords";
 import { canCaptureAudio, type ReadAloudDeps } from "../reading/readAloud";
 import { useSegmentAudio, type AudioDeps } from "../reading/useSegmentAudio";
 import { listenButtons } from "../reading/bookActions";
+import { useReadAloudAvailable } from "../reading/useReadAloudAvailable";
 
 const BUTTON =
   "lesson-display inline-flex items-center gap-1.5 rounded-full bg-[var(--ls-sage)] px-3 py-1.5 text-[13px] font-semibold text-[var(--ls-primary)] disabled:opacity-50";
@@ -45,9 +46,10 @@ export function ReadingControls({
 }) {
   const listen = useSegmentAudio(instanceId, passageId, segment, audio);
   const [practising, setPractising] = useState(false);
+  const available = useReadAloudAvailable();
   const excerpt = practiceExcerpt(text);
   const buttons = listenButtons({
-    audible, voice, phase: listen.phase, canCapture: canCapture(), hasExcerpt: !!excerpt, practising,
+    audible, voice, phase: listen.phase, canCapture: canCapture(), hasExcerpt: !!excerpt, practising, available,
   });
   const { stop } = listen;
 

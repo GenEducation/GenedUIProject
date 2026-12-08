@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { claimReadAloud, releaseReadAloud } from "@/utils/speaker";
 import { useUiText } from "../i18n";
 import { fetchPortionAudio } from "../reading/passageAudio";
 import { useLessonStore } from "../useLessonStore";
@@ -22,7 +23,9 @@ export function ChapterPosition() {
 
 /**
  * Voice: the book's own lines are read aloud by the application before the tutor explains them, and the portion counts as
- * shown only when the audio played to its end. A pause or an unload confirms nothing.
+ * shown only when the audio played to its end. A pause or an unload confirms nothing. The tutor's voice has the speaker
+ * (`@/utils/speaker`): the lines start only while the tutor is quiet, pause the moment it speaks, and carry on once it is
+ * quiet again, unless the learner paused them. The server holds the tutor's opening until the lines were heard.
  */
 export function PortionAudio() {
   const t = useUiText();
@@ -34,6 +37,21 @@ export function PortionAudio() {
   const due = !!instanceId && !!portion && content?.channel === "voice" && !content.shown;
   const [audio, setAudio] = useState<string | null>(null);
   const [audioError, setAudioError] = useState(false);
+  const tutorBusy = useLessonStore((state) => state.tutorVoiceBusy);
+  const element = useRef<HTMLAudioElement | null>(null);
+  /** The lines are waiting for a quiet tutor: before their first start, or after the tutor took the speaker. */
+  const waiting = useRef(true);
+  const player = useMemo(
+    () => ({
+      stop: () => {
+        const playing = element.current;
+        if (!playing || playing.paused) return;
+        waiting.current = true;
+        playing.pause();
+      },
+    }),
+    [],
+  );
 
   useEffect(() => {
     if (!due || !instanceId || !portion) return;
@@ -52,17 +70,41 @@ export function PortionAudio() {
     };
   }, [due, instanceId, portion]);
 
+  // New lines wait for their first start.
+  useEffect(() => {
+    waiting.current = true;
+  }, [audio]);
+
+  // Start (or carry on) once the tutor is quiet. A browser that refuses to start sound leaves the controls to the learner.
+  useEffect(() => {
+    const lines = element.current;
+    if (!audio || !lines || tutorBusy || !waiting.current) return;
+    waiting.current = false;
+    claimReadAloud(player);
+    void lines.play()?.catch(() => releaseReadAloud(player));
+  }, [audio, tutorBusy, player]);
+
+  useEffect(() => () => releaseReadAloud(player), [player]);
+
   if (audioError) return <p role="status" className="text-[12px] text-[var(--ls-ink-mid)]">{t("bookAudioFailed")}</p>;
   if (!audio || !portion) return null;
   return (
     <audio
       aria-label={t("listenToBook")}
+      ref={element}
       controls
-      autoPlay
       src={audio}
       data-testid="portion-audio"
       className="h-8 max-w-[240px]"
-      onEnded={() => void confirmShown(portion, "voice").catch(() => void refresh())}
+      onPlay={() => {
+        waiting.current = false;
+        claimReadAloud(player);
+      }}
+      onPause={() => releaseReadAloud(player)}
+      onEnded={() => {
+        releaseReadAloud(player);
+        void confirmShown(portion, "voice").catch(() => void refresh());
+      }}
     />
   );
 }

@@ -17,16 +17,16 @@ const PAYLOAD: TeacherPayload = {
   student_context: { next_nodes: [] },
 };
 
-let send: ReturnType<typeof vi.fn>;
+let pick: ReturnType<typeof vi.fn>;
 
 function setup(state: { canTalk?: boolean; payload?: TeacherPayload } = {}) {
   const instance = makeLessonInstance();
-  send = vi.fn().mockResolvedValue(undefined);
+  pick = vi.fn().mockResolvedValue(undefined);
   useLessonStore.setState({
     payload: state.payload ?? PAYLOAD,
     instance: state.canTalk === false ? { ...instance, state: "completed" } : instance,
     status: "ready",
-    send,
+    pick,
   } as never);
   return render(<QuickActions />);
 }
@@ -42,7 +42,7 @@ describe("QuickActions", () => {
     expect(dialog).toHaveTextContent("SYNTHETIC a magnet has two poles.");
     expect(dialog).toHaveTextContent("SYNTHETIC explains magnets");
     expect(screen.getByRole("button", { name: /Concepts/ })).toHaveAttribute("aria-expanded", "true");
-    expect(send).not.toHaveBeenCalled();
+    expect(pick).not.toHaveBeenCalled();
   });
 
   it("closes on Escape and gives focus back to its chip", async () => {
@@ -59,7 +59,7 @@ describe("QuickActions", () => {
     setup();
     fireEvent.click(screen.getByRole("button", { name: /Practice/ }));
     fireEvent.click(screen.getByRole("button", { name: /SYNTHETIC why do the screws fall\?/ }));
-    expect(send).toHaveBeenCalledWith(expect.stringContaining("SYNTHETIC why do the screws fall?"));
+    expect(pick).toHaveBeenCalledWith("practice_question", "SYNTHETIC why do the screws fall?");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -68,7 +68,7 @@ describe("QuickActions", () => {
     fireEvent.click(screen.getByRole("button", { name: /Examples/ }));
     expect(screen.getByRole("dialog")).toHaveTextContent("no worked example");
     fireEvent.click(screen.getByRole("button", { name: /Show me an example/ }));
-    expect(send).toHaveBeenCalledWith("Can you show me an example?");
+    expect(pick).toHaveBeenCalledWith("examples", "Can you show me an example?");
   });
 
   it("still shows the book's content when the tutor can't be asked, with its tutor buttons off", () => {

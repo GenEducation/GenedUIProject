@@ -1,6 +1,7 @@
 import { getAuthToken } from "@/utils/authFetch";
 import { appendTranscriptChunk } from "../utils/voiceStreamMerge";
 import type { ExactSubject } from "@/features/subjects/subjectCatalog";
+import { tutorStartsSpeaking } from "@/utils/speaker";
 
 /**
  * VoiceService handles the real-time audio interaction with the April backend.
@@ -473,6 +474,9 @@ class VoiceService {
       }
       return;
     }
+
+    // The tutor starts a stretch of speech: it has the speaker, so any read-aloud stops.
+    if (this.activeSources.length === 0) tutorStartsSpeaking();
 
     const currentTime = this.audioCtx.currentTime;
     if (this.nextStartTime < currentTime) this.nextStartTime = currentTime;

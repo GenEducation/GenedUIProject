@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { asError } from "@/utils/errors";
+import { playAnswerTone } from "@/utils/answerTone";
 import { useStudentStore } from "@/features/student/store/useStudentStore";
 import { useLessonLaunch } from "@/features/student/learner/useLessonLaunch";
 import { DeliveryLedger, type DeliveryBinding } from "./delivery/checkDelivery";
@@ -18,10 +19,12 @@ import type {
   PresentationManifest,
   ReadingIntent,
   RevisitOptions,
+  ScreenIntent,
   SequencedTurnEvent,
   TeacherPayload,
   TurnRequest,
   TurnStreamFrame,
+  VoiceLink,
 } from "./types";
 
 /** How many times a dropped stream is resumed from its cursor before the turn is shown as failed. */
@@ -81,6 +84,13 @@ interface LessonState {
   pageSessionId: string;
   /** The live voice session's id (the voice socket's `ready.session_id`); a reconnect is a new one. Null while there is none. */
   voiceSessionId: string | null;
+  /** The voice tutor is in conversation: hearing the learner, preparing a reply or speaking it. Read-aloud on a step that is not
+   * a reading step waits for it (`@/utils/speaker`). */
+  tutorVoiceBusy: boolean;
+  setTutorVoiceBusy: (busy: boolean) => void;
+  /** The live voice session's handle, once its socket is ready; null without one. Screen picks and reactions go through it. */
+  voiceLink: VoiceLink | null;
+  setVoiceLink: (link: VoiceLink | null) => void;
   /** The assigned portion's printed lines, as the server sent them: the book panel marks them (content-led lessons). */
   contentSource: { portionId: string; lines: string[] } | null;
   setContentSource: (source: { portionId: string; lines: string[] } | null) => void;
@@ -116,6 +126,11 @@ interface LessonState {
   send: (text: string) => Promise<void>;
   /** "Read with me" / "I've read it" from the book: a message the tutor answers, that is never an answer, engagement or progress. */
   sendReading: (intent: ReadingIntent) => Promise<void>;
+  /**
+   * A pick on the board's quick chips: one of the step's printed questions (`text` is the question) or a chip's ask. In a voice
+   * session the tutor answers it aloud, and a reply in progress gives way to it; in chat it is a message. Never an answer.
+   */
+  pick: (intent: ScreenIntent, text: string) => Promise<void>;
   stop: () => Promise<void>;
   retry: (turnId: string) => Promise<void>;
   answer: (
@@ -176,6 +191,11 @@ interface LessonState {
   voiceTurnStarted: (turnId: string, learnerText: string | null) => void;
   voiceTurnEvent: (event: SequencedTurnEvent) => void;
   voiceTurnEnded: (turnId: string, reason: "completed" | "failed" | "interrupted" | "cancelled") => void;
+  /**
+   * A spoken reply was cut off: the chat keeps only the sentences heard to their end (through `heardThroughSeq`), as the tutor's
+   * own memory of it does, so nothing the learner never heard reads as said.
+   */
+  voiceTurnHeard: (turnId: string, heardThroughSeq: number) => void;
   reset: () => void;
 }
 
@@ -194,6 +214,8 @@ const initial = {
   pageSessionId: "",
   sessionLanguage: null,
   voiceSessionId: null,
+  tutorVoiceBusy: false,
+  voiceLink: null,
   contentSource: null,
   notDeliveredItemId: null,
   completedSteps: [],
@@ -1059,10 +1081,15 @@ export const useLessonStore = create<LessonState>((set, get) => {
         const node = activeNodeId();
         applyInstance(result.instance);
         if (result.attempt_id && result.outcome !== "needs_confirmation" && node) {
-          void runTurn(
-            { turn_id: uuid(), kind: "result_reaction", instance_node_id: node, attempt_id: result.attempt_id },
-            null,
-          );
+          // In voice the tutor reacts aloud, cutting off what it was saying: the answer is the learner's move. A tone says right
+          // or not quite at once; the spoken reaction, a moment later, says why.
+          const attemptId = result.attempt_id;
+          const inChat = () => void runTurn({ turn_id: uuid(), kind: "result_reaction", instance_node_id: node, attempt_id: attemptId }, null);
+          const link = get().voiceLink;
+          if (link) {
+            if (result.outcome === "correct" || result.outcome === "incorrect") playAnswerTone(result.outcome === "correct" ? "right" : "not_quite");
+            link.act({ intent: "reaction", attempt_id: attemptId }, null, inChat);
+          } else inChat();
         }
         return result;
       } catch (error) {
@@ -1089,7 +1116,13 @@ export const useLessonStore = create<LessonState>((set, get) => {
         applyInstance(result.instance);
         if (result.status === "committed" && result.attempt_id) {
           const node = activeNodeId();
-          if (node) void runTurn({ turn_id: uuid(), kind: "result_reaction", instance_node_id: node, attempt_id: result.attempt_id }, null);
+          const attemptId = result.attempt_id;
+          const inChat = () => {
+            if (node) void runTurn({ turn_id: uuid(), kind: "result_reaction", instance_node_id: node, attempt_id: attemptId }, null);
+          };
+          const link = get().voiceLink;
+          if (link) link.act({ intent: "reaction", attempt_id: attemptId }, null, inChat);
+          else inChat();
         }
         return result;
       } catch (error) {
@@ -1119,12 +1152,17 @@ export const useLessonStore = create<LessonState>((set, get) => {
       const instance = await lessonService.instance(instanceId);
       if (get().instanceId !== instanceId) return;
       applyInstance(instance);
-      if (!currentTurn(attemptId)) {
+      // In voice the tutor reacts aloud, in the conversation; the server derives the turn from the attempt, so once.
+      const inChat = () => {
+        if (currentTurn(attemptId)) return;
         void runTurn(
           { turn_id: attemptId, kind: "result_reaction", instance_node_id: nodeId, activity_attempt_id: attemptId },
           learnerText?.trim() || null,
         );
-      }
+      };
+      const link = get().voiceLink;
+      if (link) link.act({ intent: "reaction", activity_attempt_id: attemptId }, learnerText?.trim() || null, inChat);
+      else inChat();
     },
 
     oralContext: () => {
@@ -1136,8 +1174,14 @@ export const useLessonStore = create<LessonState>((set, get) => {
       const { instanceId } = get();
       if (!instanceId) return;
       applyInstance(await lessonService.instance(instanceId));
+      if (!attemptId) return;
       const node = activeNodeId();
-      if (attemptId && node) void runTurn({ turn_id: uuid(), kind: "result_reaction", instance_node_id: node, attempt_id: attemptId }, null);
+      const inChat = () => {
+        if (node) void runTurn({ turn_id: uuid(), kind: "result_reaction", instance_node_id: node, attempt_id: attemptId }, null);
+      };
+      const link = get().voiceLink;
+      if (link) link.act({ intent: "reaction", attempt_id: attemptId }, null, inChat);
+      else inChat();
     },
 
     done: async () => {
@@ -1245,6 +1289,38 @@ export const useLessonStore = create<LessonState>((set, get) => {
       set({ sessionLanguage: language });
     },
 
+    setVoiceLink: (link) => set({ voiceLink: link }),
+
+    pick: async (intent, text) => {
+      const trimmed = text.trim().slice(0, 1000);
+      if (!trimmed) return;
+      const inChat = async () => {
+        if (gap) await gap.closed;
+        const node = activeNodeId();
+        if (!node) return;
+        await runTurn(
+          {
+            turn_id: uuid(),
+            kind: "learner_message",
+            instance_node_id: node,
+            text: trimmed,
+            latency_ms: lastReplyAt ? Math.min(Date.now() - lastReplyAt, 3_600_000) : 0,
+            routing_mode: "conversation_only",
+            screen_intent: intent,
+            interrupts: openTurnInterrupt(),
+          },
+          trimmed,
+        );
+      };
+      const link = get().voiceLink;
+      if (link) link.act({ intent, text: trimmed }, trimmed, () => void inChat());
+      else await inChat();
+    },
+
+    setTutorVoiceBusy: (busy) => {
+      if (get().tutorVoiceBusy !== busy) set({ tutorVoiceBusy: busy });
+    },
+
     setVoiceSession: (id) => {
       if (get().voiceSessionId === id) return;
       // A reconnect is a fresh session (backend ADR 0025, no resume): a reply of the session it replaces is over, whether
@@ -1317,6 +1393,14 @@ export const useLessonStore = create<LessonState>((set, get) => {
     },
 
     voiceTurnEvent: (event) => onEvent(event.turn_id, event),
+
+    voiceTurnHeard: (turnId, heardThroughSeq) => {
+      updateTurn(turnId, (t) => ({
+        ...t,
+        status: t.status === "streaming" || t.status === "completed" ? "interrupted" : t.status,
+        deltas: t.deltas.filter((d) => d.seq <= heardThroughSeq),
+      }));
+    },
 
     voiceTurnEnded: (turnId, reason) => {
       // The terminal event normally closed it already; this settles one that ended without it (a cancel).

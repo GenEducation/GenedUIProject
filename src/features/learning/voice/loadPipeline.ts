@@ -4,7 +4,7 @@ import type { SequencedTurnEvent } from "../types";
 export type PipelineEvent =
   | { t: "status"; state: "open" | "closed" | "error" | "reconnecting" | "reconnected" | "gave_up" | "stalled" | "worker_error"; code?: number; message?: string }
   | { t: "server"; msg: VoiceServerMessage }
-  | { t: "ui"; ev: "utterance_start" | "utterance_end" | "speaking" | "first_sample" | "drained" | "stopped" | string; on?: boolean; responseNo?: number }
+  | { t: "ui"; ev: "utterance_start" | "utterance_end" | "speaking" | "first_sample" | "drained" | "stopped" | "segment_ended" | string; on?: boolean; responseNo?: number; segmentSeq?: number }
   | { t: "capture"; rms: number; speaking?: boolean }
   | { t: "mic"; event: string; detail?: Record<string, unknown> }
   | { t: "playback_stats"; speaking?: boolean };

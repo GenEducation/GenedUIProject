@@ -1,6 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { ReadingControls } from "../ReadingControls";
+import { useLessonStore } from "../../useLessonStore";
+import { tutorStartsSpeaking } from "@/utils/speaker";
 import { ListenError, LISTEN_MESSAGES, problemFor } from "../../reading/passageAudio";
 import type { AudioDeps } from "../../reading/useSegmentAudio";
 import type { ReadAloudDeps, SocketLike } from "../../reading/readAloud";
@@ -176,5 +178,47 @@ describe("read-aloud practice", () => {
     expect(screen.getByRole("region", { name: "Reading practice" })).toHaveTextContent("SYNTHETIC one. SYNTHETIC two. SYNTHETIC three.");
     expect(socket).not.toHaveBeenCalled();
     expect(capture.openMic).not.toHaveBeenCalled();
+  });
+});
+
+describe("the tutor has the speaker", () => {
+  afterEach(() => useLessonStore.setState({ tutorVoiceBusy: false, payload: null }));
+
+  it("stops the part the moment the tutor starts speaking", async () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Listen" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Pause listening" })).toBeInTheDocument());
+
+    act(() => tutorStartsSpeaking());
+
+    expect(audios[0].paused).toBe(true);
+    expect(audios[0].currentTime).toBe(0);
+    expect(screen.getByRole("button", { name: "Listen" })).toBeInTheDocument();
+  });
+
+  it("never starts a part still loading when the tutor speaks first", async () => {
+    let arrive: (blob: Blob) => void = () => {};
+    fetchAudio = vi.fn(() => new Promise<Blob>((resolve) => (arrive = resolve)));
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Listen" }));
+    await waitFor(() => expect(fetchAudio).toHaveBeenCalled());
+
+    act(() => tutorStartsSpeaking());
+    await act(async () => arrive(new Blob(["x"], { type: "audio/wav" })));
+
+    expect(audios.every((a) => a.play.mock.calls.length === 0)).toBe(true);
+    expect(screen.getByRole("button", { name: "Listen" })).toBeEnabled();
+  });
+
+  it("waits for the tutor on a step that is not a reading step", () => {
+    useLessonStore.setState({ tutorVoiceBusy: true });
+    show();
+    expect(screen.getByRole("button", { name: "Listen" })).toBeDisabled();
+  });
+
+  it("keeps Listen on a reading step while the tutor talks", () => {
+    useLessonStore.setState({ tutorVoiceBusy: true, payload: { node: { reading_role: "reading" } } as never });
+    show();
+    expect(screen.getByRole("button", { name: "Listen" })).toBeEnabled();
   });
 });

@@ -1,4 +1,7 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { playAnswerTone } from "@/utils/answerTone";
+
+vi.mock("@/utils/answerTone", () => ({ playAnswerTone: vi.fn() }));
 import { waitFor } from "@testing-library/react";
 import {
   CHECK_ITEM, CHECK_ITEM_2, FIGURE_GROUP, LESSON_ID, NODE_1, NODE_2, OPTION_A,
@@ -93,6 +96,33 @@ describe("useLessonStore — answers", () => {
     expect(store().instance?.revision).toBe(5);
     await settled();
     expect(turnRequests.at(-1)).toMatchObject({ kind: "result_reaction", attempt_id: result?.attempt_id });
+  });
+
+  it("in voice, the reaction is spoken in the conversation, never a chat turn that cuts the reply short", async () => {
+    const acts: unknown[] = [];
+    useLessonStore.setState({ voiceLink: { act: (...args) => acts.push(args), hold: () => {} } });
+    turnRequests.length = 0;
+    vi.mocked(playAnswerTone).mockClear();
+    const result = await store().answer(CHECK_ITEM, { kind: "choice", option_ids: [OPTION_A] });
+    expect(acts).toEqual([[{ intent: "reaction", attempt_id: result?.attempt_id }, null, expect.any(Function)]]);
+    expect(turnRequests).toHaveLength(0);
+    // The learner hears at once that it was right; the tutor says why.
+    expect(playAnswerTone).toHaveBeenCalledWith("right");
+  });
+
+  it("in voice, a reaction the voice cannot carry is answered in the chat", async () => {
+    useLessonStore.setState({ voiceLink: { act: (_action, _text, inChat) => inChat(), hold: () => {} } });
+    turnRequests.length = 0;
+    const result = await store().answer(CHECK_ITEM, { kind: "choice", option_ids: [OPTION_A] });
+    await settled();
+    expect(turnRequests.at(-1)).toMatchObject({ kind: "result_reaction", attempt_id: result?.attempt_id });
+  });
+
+  it("in the chat, an answer plays no tone", async () => {
+    vi.mocked(playAnswerTone).mockClear();
+    await store().answer(CHECK_ITEM, { kind: "choice", option_ids: [OPTION_A] });
+    await settled();
+    expect(playAnswerTone).not.toHaveBeenCalled();
   });
 
   it("on a stale revision (409), rereads the lesson and rethrows", async () => {
@@ -265,5 +295,61 @@ describe("useLessonStore — a W2 lesson's later try asks another question", () 
     await store().refreshContent(); // the lesson state as the receipt of the reply that presented it returns it
     await waitFor(() => expect(store().payload?.node.check_items.map((c) => c.id)).toEqual([CHECK_ITEM_2]));
     expect(lessonFixture.payloadReads).toBeGreaterThan(reads);
+  });
+});
+
+describe("useLessonStore — a pick on the board's chips", () => {
+  beforeEach(async () => {
+    lessonFixture.setHistory([{ turn_id: "t-old", kind: "opening", status: "completed", created_at: "x", figure_group_ids: [] }]);
+    await store().load(LESSON_ID);
+    turnRequests.length = 0;
+  });
+
+  it("is a conversation-only message in chat, never an answer", async () => {
+    await store().pick("practice_question", "SYNTHETIC why do the screws fall?");
+    expect(turnRequests.at(-1)).toMatchObject({
+      kind: "learner_message", text: "SYNTHETIC why do the screws fall?", routing_mode: "conversation_only",
+      screen_intent: "practice_question",
+    });
+    await settled();
+  });
+
+  it("goes to the voice conversation when one is live, and sends no chat turn", async () => {
+    const acts: unknown[] = [];
+    useLessonStore.setState({ voiceLink: { act: (...args) => acts.push(args), hold: () => {} } });
+    await store().pick("concepts", "Can you explain the key ideas of this step simply?");
+    expect(acts).toEqual([[
+      { intent: "concepts", text: "Can you explain the key ideas of this step simply?" },
+      "Can you explain the key ideas of this step simply?",
+      expect.any(Function),
+    ]]);
+    expect(turnRequests).toHaveLength(0);
+  });
+
+  it("in voice, an activity attempt's reaction is spoken in the conversation", async () => {
+    const acts: unknown[] = [];
+    useLessonStore.setState({ voiceLink: { act: (...args) => acts.push(args), hold: () => {} } });
+    await store().afterActivity(NODE_1, "attempt-synthetic", "SYNTHETIC heard");
+    expect(acts).toEqual([[{ intent: "reaction", activity_attempt_id: "attempt-synthetic" }, "SYNTHETIC heard", expect.any(Function)]]);
+    expect(turnRequests).toHaveLength(0);
+  });
+
+  it("a pick the voice cannot carry goes to the chat as a screen turn", async () => {
+    useLessonStore.setState({ voiceLink: { act: (_action, _text, inChat) => inChat(), hold: () => {} } });
+    await store().pick("concepts", "SYNTHETIC explain it simply");
+    await waitFor(() => expect(turnRequests.at(-1)).toMatchObject({ kind: "learner_message", screen_intent: "concepts" }));
+    await settled();
+  });
+});
+
+describe("useLessonStore — a spoken reply cut off", () => {
+  it("keeps in the chat only the sentences heard to their end", () => {
+    useLessonStore.setState({ turns: [{
+      turnId: "t-voice", status: "completed", deltas: [{ seq: 2, text: "SYNTHETIC heard. " }, { seq: 3, text: "SYNTHETIC unheard." }],
+    } as never] });
+    store().voiceTurnHeard("t-voice", 2);
+    expect(store().turns[0]).toMatchObject({ status: "interrupted", deltas: [{ seq: 2, text: "SYNTHETIC heard. " }] });
+    store().voiceTurnHeard("t-voice", 0);
+    expect(store().turns[0].deltas).toEqual([]);
   });
 });

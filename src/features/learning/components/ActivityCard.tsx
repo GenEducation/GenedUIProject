@@ -8,6 +8,7 @@ import type { LessonActivity } from "@/features/student/learner/types";
 import { browserOralDeps, canCaptureAudio, INITIAL_ORAL, OralAnswerSession, type OralState } from "../check/oralAnswer";
 import { useSessionLanguage, useUiText } from "../i18n";
 import { fetchActivityAudio } from "../reading/passageAudio";
+import { useReadAloudAvailable } from "../reading/useReadAloudAvailable";
 import { useSegmentAudio } from "../reading/useSegmentAudio";
 import type { ActivityAttempt } from "../types";
 import { useLessonStore } from "../useLessonStore";
@@ -19,7 +20,10 @@ export function ActivityCard({ nodeId, activity }: { nodeId: string; activity: L
   const submit = useLessonStore((state) => state.submitActivity);
   const afterActivity = useLessonStore((state) => state.afterActivity);
   const oralContext = useLessonStore((state) => state.oralContext);
-  const setVoiceMode = useLessonStore((state) => state.setVoiceMode);
+  // A voice conversation stays on through the activity: the learner can ask the tutor about it. While a passage plays or a
+  // spoken answer records, the activity holds the conversation's microphone, so neither is heard as a message.
+  const voiceLink = useLessonStore((state) => state.voiceLink);
+  const tutorBusy = useLessonStore((state) => state.tutorVoiceBusy);
   const language = useSessionLanguage();
   const t = useUiText();
   const promptId = useId();
@@ -41,6 +45,7 @@ export function ActivityCard({ nodeId, activity }: { nodeId: string; activity: L
   }), [nodeId, language]);
   const onPassageEnded = useCallback(() => setHeardPassage(true), []);
   const audio = useSegmentAudio(instanceId, activity.item_id, 1, audioDeps, onPassageEnded);
+  const readAloud = useReadAloudAvailable();
   useEffect(() => {
     const session = new OralAnswerSession(browserOralDeps, setVoice);
     oral.current = session;
@@ -97,7 +102,6 @@ export function ActivityCard({ nodeId, activity }: { nodeId: string; activity: L
     if (!context) return;
     setNotice(null);
     audio.stop();
-    setVoiceMode(false);
     oral.current?.start({
       instanceId: context.instanceId, itemId: activity.item_id, sessionId: context.sessionId,
       expectedRevision: context.revision, language, activity: { nodeId, requestId: crypto.randomUUID() },
@@ -105,6 +109,12 @@ export function ActivityCard({ nodeId, activity }: { nodeId: string; activity: L
   };
 
   const busy = ["starting", "recording", "sending"].includes(voice.phase);
+  const holdsMic = busy || audio.phase === "playing";
+  useEffect(() => {
+    if (!holdsMic || !voiceLink) return;
+    voiceLink.hold(true);
+    return () => voiceLink.hold(false);
+  }, [holdsMic, voiceLink]);
   const listening = activity.mode === "listen";
   const showInput = !activity.attempted || practising;
   const canAnswer = !listening || heardPassage;
@@ -145,12 +155,9 @@ export function ActivityCard({ nodeId, activity }: { nodeId: string; activity: L
           )}
           {listening && (
             <>
-              <Button size="sm" type="button" disabled={audio.phase === "loading" || busy} onClick={() => {
+              <Button size="sm" type="button" disabled={audio.phase === "loading" || busy || (audio.phase !== "playing" && !readAloud)} onClick={() => {
                 if (audio.phase === "playing") audio.pause();
-                else {
-                  setVoiceMode(false);
-                  audio.play();
-                }
+                else audio.play();
               }}>
                 {audio.phase === "playing" ? "Pause passage" : "Play passage"}
               </Button>
@@ -171,7 +178,7 @@ export function ActivityCard({ nodeId, activity }: { nodeId: string; activity: L
               {voice.phase === "recording" ? (
                 <Button size="sm" type="button" onClick={() => oral.current?.finish()}>{t("spokenDone")}</Button>
               ) : (
-                <Button size="sm" type="button" disabled={busy || sending || !canCaptureAudio() || audio.phase === "playing"}
+                <Button size="sm" type="button" disabled={busy || sending || !canCaptureAudio() || audio.phase === "playing" || (!!voiceLink && tutorBusy)}
                   onClick={startSpeaking}>{listening ? "Answer aloud" : t("spokenStart")}</Button>
               )}
               {busy && <Button size="sm" type="button" onClick={() => oral.current?.cancel()}>Cancel</Button>}
