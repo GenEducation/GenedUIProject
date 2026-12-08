@@ -40,6 +40,7 @@ const STEPS: StepActions[] = [
 function todo(step: StepActions) {
   const props = {
     onKeep: vi.fn(),
+    onAcceptCorrection: vi.fn(),
     onWrite: vi.fn(),
     onAsk: vi.fn(),
   };
@@ -66,6 +67,59 @@ describe("StepTodo", () => {
       screen.getByRole("button", { name: /ask zoovi to propose/i }),
     );
     expect(props.onAsk).toHaveBeenCalledWith("p5");
+  });
+
+  it("offers the audit's proposed definition beside keep, and accepts it", () => {
+    const props = todo({
+      section_key: "p9",
+      title: "SYNTHETIC: Held",
+      actions: [
+        {
+          kind: "keep_concept",
+          concept_key: "p9:c1",
+          concept: "Synthetic idea",
+          detail: "SYNTHETIC why.",
+        },
+        {
+          kind: "accept_correction",
+          concept_key: "p9:c1",
+          concept: "Synthetic idea",
+          proposed_definition: "SYNTHETIC corrected definition.",
+        },
+      ],
+    });
+    expect(screen.getByText(/SYNTHETIC corrected definition\./)).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: /accept the correction/i }),
+    );
+    expect(props.onAcceptCorrection).toHaveBeenCalledWith("p9:c1");
+    expect(props.onKeep).not.toHaveBeenCalled();
+  });
+
+  it("shows Prepare more once the automatic refills are spent, and asks with the same refill request", () => {
+    const props = todo({
+      section_key: "p7",
+      title: "SYNTHETIC: Spent refills",
+      actions: [
+        {
+          kind: "add_question",
+          concept_key: "p7:c1",
+          concept: "Shapes",
+          obligation_key: "name",
+          detail: "SYNTHETIC name",
+          needed: 2,
+        },
+        { kind: "prepare_more" },
+      ],
+    });
+    expect(
+      screen.getByRole("button", { name: /write a question/i }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /ask zoovi to propose/i }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Prepare more" }));
+    expect(props.onAsk).toHaveBeenCalledWith("p7");
   });
 
   it("names proposals to decide without a button: they are on the step itself", () => {

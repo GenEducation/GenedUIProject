@@ -21,6 +21,8 @@ import type {
   SourceListResponse,
   SourceView,
   ActivityReview,
+  OutcomeCheck,
+  OutcomeCheckDecisions,
 } from "../types/sources";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "";
@@ -114,7 +116,7 @@ export const sourcesService = {
     return response.json();
   },
 
-  /** Correct the chapter's book, edition, number or title; the chapter can then run again. */
+  /** Correct the chapter's book, edition, number or title; GenEd then continues by itself. */
   correctChapter: async (
     id: string,
     place: ChapterCorrection,
@@ -134,6 +136,24 @@ export const sourcesService = {
     const response = await authFetch(`${sourcePath(id)}/outcomes`, {
       method: "PUT",
       body: JSON.stringify({ lo_codes: loCodes }),
+    });
+    return response.json();
+  },
+
+  /** What the pages teach against the chosen outcomes (404 until a run reported it). */
+  outcomeCheck: async (id: string): Promise<OutcomeCheck> => {
+    const response = await authFetch(`${sourcePath(id)}/outcome-check`);
+    return response.json();
+  },
+
+  /** Confirm every outcome-check decision at once; GenEd continues by itself (nothing to run again). */
+  confirmOutcomeCheck: async (
+    id: string,
+    decisions: OutcomeCheckDecisions,
+  ): Promise<SourceView> => {
+    const response = await authFetch(`${sourcePath(id)}/outcome-check`, {
+      method: "POST",
+      body: JSON.stringify(decisions),
     });
     return response.json();
   },
@@ -313,6 +333,18 @@ export const sourcesService = {
       )
     ).json(),
 
+  /** Accept the definition the audit proposed for a held concept; the next run applies it to the concept. */
+  acceptCorrection: async (
+    id: string,
+    conceptKey: string,
+  ): Promise<BankPackage> =>
+    (
+      await authFetch(
+        `${sourcePath(id)}/bank/concepts/${encodeURIComponent(conceptKey)}/accept-correction`,
+        { method: "POST" },
+      )
+    ).json(),
+
   /** Add the partner's own question or activity to the chapter's bank, for one objective (ADR 0049). */
   createQuestion: async (
     id: string,
@@ -342,10 +374,11 @@ export const sourcesService = {
       )
     ).json(),
 
-  /** Ask for more questions for one part of the chapter, with optional short hints (a context or style). */
+  /** Ask for more questions for one part of the chapter, with optional short hints (a context or style); a null part
+   * retries the chapter's own question authoring (the GenEd-problem Try again). */
   refillPart: async (
     id: string,
-    sectionKey: string,
+    sectionKey: string | null,
     hints: string[] = [],
   ): Promise<BankPackage> =>
     (

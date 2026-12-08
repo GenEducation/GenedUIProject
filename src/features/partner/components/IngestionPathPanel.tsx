@@ -22,6 +22,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { LiveReadiness } from "./DeviceFit";
 import type { Subject } from "../store/usePartnerStore";
+import { AuthoringProblemNotice } from "./AuthoringProblemNotice";
 import {
   ATTENTION_COUNTS,
   nextStepCopy,
@@ -500,10 +501,25 @@ function NextStepBanner({
       </div>
     );
   }
+  const problem = subject.gened_problem;
+  if (problem?.kind === "authoring")
+    return (
+      <AuthoringProblemNotice sourceId={subject.source_id} problem={problem} />
+    );
   const outcome = subject.outcome;
   if (!outcome || outcome.next_step === "wait" || outcome.next_step === "start")
     return null;
-  const copy = nextStepCopy(outcome.next_step);
+  const copy = problem
+    ? {
+        title: "GenEd had a problem processing this chapter",
+        body: `${
+          problem.kind === "lost"
+            ? "The run stopped responding"
+            : "The run failed"
+        } after ${problem.attempts} tries. Your work is saved and GenEd has been told. You can try again.`,
+        tone: "problem" as const,
+      }
+    : nextStepCopy(outcome.next_step);
   const yours = outcome.findings.filter((f) => f.owner === "partner");
   const ours = outcome.findings.filter((f) => f.owner === "gened");
   return (
@@ -592,7 +608,8 @@ function NextStepBanner({
               title={f.check}
             >
               {checkLabel(f.check)}
-              {f.count > 1 ? ` (${f.count})` : ""} · GenEd will look at this
+              {f.count > 1 ? ` (${f.count})` : ""} · A fix on GenEd&apos;s side
+              is needed
             </li>
           ))}
         </ul>

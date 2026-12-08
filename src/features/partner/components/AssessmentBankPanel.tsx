@@ -1,5 +1,6 @@
 "use client";
 
+import { BankReviewGroups } from "./BankReviewGroups";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -23,6 +24,8 @@ import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { asError } from "@/utils/errors";
 import { sourcesService } from "../services/sourcesService";
+import { usePartnerStore } from "../store/usePartnerStore";
+import { AuthoringProblemNotice } from "./AuthoringProblemNotice";
 import { ACTIVITY_MODE, KIND_LABEL, keyText } from "./QuestionFormats";
 import { LearnerPreview } from "./LearnerPreview";
 import {
@@ -46,6 +49,7 @@ import type {
   BankPackage,
   DeviceLimits,
   BankQuestion,
+  BankReviewPart,
   BankQuestionContent,
   BankRun,
   RejectionReason,
@@ -626,12 +630,14 @@ function StepWorkspace({
   renderEditor,
   writer,
   onKeep,
+  onAcceptCorrection,
   onWrite,
   onAsk,
   prev,
   next,
   onPick,
   limits,
+  review,
 }: {
   step: Step;
   total: number;
@@ -648,6 +654,7 @@ function StepWorkspace({
   /** The partner's own question or activity being written for this step, if any. */
   writer: React.ReactNode;
   onKeep: (conceptKey: string) => void;
+  onAcceptCorrection: (conceptKey: string) => void;
   onWrite: (target: WriteTarget) => void;
   onAsk: (sectionKey: string) => void;
   prev: Step | null;
@@ -655,6 +662,7 @@ function StepWorkspace({
   onPick: (key: string) => void;
   /** The device limits the review sends, for the limits text. */
   limits?: DeviceLimits;
+  review?: BankReviewPart;
 }) {
   const { node, questions, phase, todo, index } = step;
   const [asking, setAsking] = useState(false);
@@ -810,6 +818,7 @@ function StepWorkspace({
             generating={generating}
             busy={busy}
             onKeep={onKeep}
+            onAcceptCorrection={onAcceptCorrection}
             onWrite={onWrite}
             onAsk={onAsk}
           />
@@ -1003,7 +1012,29 @@ function StepWorkspace({
               </Button>
             )}
           </div>
-          {toDecide.map(card)}
+          {review && review.concepts.length > 0 ? (
+            <BankReviewGroups
+              part={review}
+              pending={new Set(toDecide.map((q) => q.question_id))}
+              renderCard={(id) => {
+                const q = toDecide.find((x) => x.question_id === id);
+                return q ? card(q) : null;
+              }}
+              accepting={busy === `rec:${node.section_key}`}
+              onAcceptRecommended={() =>
+                act(`rec:${node.section_key}`, () =>
+                  sourcesService.acceptQuestions(
+                    sourceId,
+                    review.recommended_to_accept,
+                  ),
+                )
+              }
+              onPrepareMore={() => onAsk(node.section_key)}
+              onWriteOwn={() => setAsking(true)}
+            />
+          ) : (
+            toDecide.map(card)
+          )}
         </div>
       )}
 
@@ -1191,6 +1222,11 @@ export function AssessmentBankPanel({
   /** The step the partner opened; until they pick one, the first that needs them. */
   const [picked, setPicked] = useState<string | null>(null);
   const [writing, setWriting] = useState<WriteTarget | null>(null);
+  /** Question authoring GenEd gave up on after its retries: the partner may try again. */
+  const authoringProblem = usePartnerStore((st) => {
+    const p = st.subjects.find((x) => x.id === sourceId)?.gened_problem;
+    return p?.kind === "authoring" ? p : null;
+  });
 
   const load = useCallback(
     () =>
@@ -1349,6 +1385,10 @@ export function AssessmentBankPanel({
     !!pkg.approval?.approved &&
     pkg.approval.coverage_ready &&
     blocked.length === 0;
+  // The backend's own coverage review decides: an older backend without it leaves the step check alone.
+  const shortParts = (pkg.review?.parts ?? []).filter((part) => !part.covered);
+  const notCovered = pkg.review ? !pkg.review.all_covered : false;
+  const held = blocked.length > 0 || notCovered;
   const approvalVoided = !pkg.approval?.approved && !!pkg.approval?.approved_at;
   const parent = sharedParent(steps.map((st) => st.node.title));
   const generating = pendingSteps(pkg.runs);
@@ -1415,6 +1455,13 @@ export function AssessmentBankPanel({
 
   return (
     <div className="@container flex flex-col gap-4">
+      {authoringProblem && (
+        <AuthoringProblemNotice
+          sourceId={sourceId}
+          problem={authoringProblem}
+          onRetried={() => void load()}
+        />
+      )}
       {/* The chapter at a glance: how far the review is, and anything wrong on GenEd's side. */}
       <div className="rounded-3xl bg-white border border-[#1D6315]/8 p-4 flex flex-col gap-3">
         <div className="flex items-center gap-4">
@@ -1493,7 +1540,7 @@ export function AssessmentBankPanel({
               {noPlan
                 ? "You can still accept, edit and reject questions, and they're kept, but they can't count until Zoovi plans what each step should check, so no step can be approved yet. "
                 : "Accepted questions are kept, but they can't count until Zoovi plans what each step should check, so those steps can't be approved yet. "}
-              This is on GenEd&rsquo;s side; ask GenEd to check.
+              This is on GenEd&rsquo;s side; nothing here changes it.
             </span>
           </div>
         )}
@@ -1513,8 +1560,8 @@ export function AssessmentBankPanel({
                   : "Zoovi couldn’t write questions for this chapter"}
               </span>
               {lastFailed.detail ? `${lastFailed.detail}. ` : ""}
-              This is on GenEd&rsquo;s side; ask GenEd to check. Once it&rsquo;s
-              fixed, open a step and ask for another question to try again.
+              This is on GenEd&rsquo;s side. Once it&rsquo;s fixed, open a step
+              and ask for another question to try again.
             </span>
           </div>
         )}
@@ -1532,8 +1579,8 @@ export function AssessmentBankPanel({
                 Question writing hasn&rsquo;t started
               </span>
               This chapter has waited {waitedMin} min and no Zoovi writer has
-              picked it up. Question writing may be switched off on this server;
-              ask GenEd to check. This page updates by itself when it starts.
+              picked it up. Question writing may be switched off on this server.
+              This page updates by itself when it starts.
             </span>
           </div>
         )}
@@ -1652,6 +1699,9 @@ export function AssessmentBankPanel({
             )}
             <StepWorkspace
               limits={pkg?.device_limits}
+              review={pkg?.review?.parts.find(
+                (p) => p.section_key === current.node.section_key,
+              )}
               key={current.node.section_key}
               step={current}
               total={steps.length}
@@ -1688,6 +1738,11 @@ export function AssessmentBankPanel({
               onKeep={(conceptKey) =>
                 act(`keep:${conceptKey}`, () =>
                   sourcesService.keepConcept(sourceId, conceptKey),
+                )
+              }
+              onAcceptCorrection={(conceptKey) =>
+                act(`correct:${conceptKey}`, () =>
+                  sourcesService.acceptCorrection(sourceId, conceptKey),
                 )
               }
               onWrite={(target) => {
@@ -1733,13 +1788,13 @@ export function AssessmentBankPanel({
         ) : (
           <div
             className={`sticky bottom-0 z-10 rounded-2xl px-4 py-3 flex flex-wrap items-center gap-3 shadow-[0_-8px_24px_-12px_rgba(29,99,21,0.35)] ${
-              blocked.length > 0
+              held
                 ? "bg-white border border-[#1D6315]/10"
                 : "bg-[#1D6315] text-white"
             }`}
           >
             <span className="min-w-[200px] flex-1 text-xs">
-              {blocked.length > 0 ? (
+              {held ? (
                 <>
                   <span className="flex items-center gap-1.5 text-sm font-black text-[#1D6315]">
                     <AlertTriangle
@@ -1747,10 +1802,28 @@ export function AssessmentBankPanel({
                       className="text-amber-600"
                       aria-hidden
                     />
-                    {blocked.length === 1
-                      ? "1 step still needs accepted questions"
-                      : `${blocked.length} steps still need accepted questions`}
+                    {blocked.length === 0
+                      ? "Some parts are still short of accepted questions"
+                      : blocked.length === 1
+                        ? "1 step still needs accepted questions"
+                        : `${blocked.length} steps still need accepted questions`}
                   </span>
+                  {shortParts.length > 0 && (
+                    <ul
+                      aria-label="Parts still short"
+                      className="mt-0.5 text-[#1D6315]/70"
+                    >
+                      {shortParts.map((part) => (
+                        <li key={part.section_key}>
+                          {part.title}: still short,{" "}
+                          {part.short.length === 1
+                            ? "1 objective needs"
+                            : `${part.short.length} objectives need`}{" "}
+                          more accepted questions.
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   <span className="text-[#1D6315]/55">
                     {noPlan
                       ? "None can be approved until Zoovi plans the chapter's questions."
@@ -1788,12 +1861,12 @@ export function AssessmentBankPanel({
             )}
             <Button
               size="sm"
-              tone={blocked.length > 0 ? "light" : "onDark"}
-              variant={blocked.length > 0 ? "secondary" : "primary"}
+              tone={held ? "light" : "onDark"}
+              variant={held ? "secondary" : "primary"}
               leadingIcon={<CheckCircle2 size={15} />}
               loading={busy === "approve"}
-              disabled={blocked.length > 0}
-              title={blocked.length > 0 ? "Cover every step first" : undefined}
+              disabled={held}
+              title={held ? "Cover every part first" : undefined}
               onClick={() =>
                 act("approve", async () => {
                   const next = await sourcesService.approveBank(

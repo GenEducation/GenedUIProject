@@ -9,10 +9,12 @@ import type {
   ExcludedPagesDecision,
   SourceReleaseRef,
   SourceOutcome,
+  GenedProblem,
   RegisterSourceInput,
   SourceProgress,
   SourceState,
   SourceView,
+  OutcomeCheckDecisions,
 } from "../types/sources";
 
 export interface Student {
@@ -62,6 +64,7 @@ export interface Subject {
   release: SourceReleaseRef | null;
   /** The server's next step for this chapter; null from a server that predates it. */
   outcome: SourceOutcome | null;
+  gened_problem?: GenedProblem | null;
   /** The last run left questions to complete (`SourceAuthoringModal`); how many the partner did; AI drafts' state. */
   has_authoring: boolean;
   authored: number;
@@ -98,6 +101,7 @@ export function toSubject(source: SourceView): Subject {
     visuals: source.visuals,
     release: source.release ?? null,
     outcome: source.outcome ?? null,
+    gened_problem: source.gened_problem ?? null,
     has_authoring: source.has_authoring ?? false,
     authored: source.authored ?? 0,
     queued_at: source.queued_at,
@@ -175,6 +179,11 @@ interface PartnerState {
   /** Save the corrected chapter details, then run the chapter again. */
   correctChapter: (sourceId: string, place: ChapterCorrection) => Promise<void>;
   correctOutcomes: (sourceId: string, loCodes: string[]) => Promise<void>;
+  /** Confirm the outcome check: GenEd continues by itself, the partner runs nothing again. */
+  confirmOutcomeCheck: (
+    sourceId: string,
+    decisions: OutcomeCheckDecisions,
+  ) => Promise<void>;
   cancelIngestion: (sourceId: string) => Promise<void>;
   /** Answer about the pages left out at upload: confirm the cut, or include them (the chapter runs again). */
   decideExcludedPages: (
@@ -487,16 +496,20 @@ export const usePartnerStore = create<PartnerState>((set, get) => ({
 
   correctChapter: async (sourceId, place) => {
     const corrected = await sourcesService.correctChapter(sourceId, place);
-    replaceSubject(set, corrected);
-    const started = await sourcesService.start(sourceId);
-    replaceSubject(set, started);
+    replaceSubject(set, corrected); // GenEd continues by itself: the server queued the run
   },
 
   correctOutcomes: async (sourceId, loCodes) => {
     const corrected = await sourcesService.correctOutcomes(sourceId, loCodes);
-    replaceSubject(set, corrected);
-    const started = await sourcesService.start(sourceId);
-    replaceSubject(set, started);
+    replaceSubject(set, corrected); // GenEd continues by itself: the server queued the run
+  },
+
+  confirmOutcomeCheck: async (sourceId, decisions) => {
+    const source = await sourcesService.confirmOutcomeCheck(
+      sourceId,
+      decisions,
+    );
+    replaceSubject(set, source);
   },
 
   startIngestion: async (sourceId) => {

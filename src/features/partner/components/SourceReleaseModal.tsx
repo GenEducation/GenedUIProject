@@ -274,7 +274,7 @@ function ReleaseBody({
                 className="flex items-center gap-2 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-bold text-amber-800"
               >
                 <AlertCircle size={16} aria-hidden /> Core&apos;s checks blocked
-                this release. Run the chapter again, or ask GenEd to look at it.
+                this release. Run the chapter again.
               </p>
             ) : null}
 
@@ -485,7 +485,10 @@ function KindGroup({
   ) => void;
 }) {
   const pending = proposals.filter((p) => p.state === "pending");
-  const [open, setOpen] = useState(pending.length > 0 && pending.length <= 12);
+  const [open, setOpen] = useState(
+    (pending.length > 0 && pending.length <= 12) ||
+      proposals.some((p) => p.accepted_in_bank),
+  );
   return (
     <section
       aria-label={label}
@@ -578,6 +581,7 @@ function ProposalRow({
   const [reason, setReason] = useState<ReleaseReason | "">("");
   const [showDetails, setShowDetails] = useState(false);
   const mine = busy === proposal.id;
+  const fromBank = !!proposal.accepted_in_bank;
 
   return (
     <li className="px-4 md:px-5 py-3.5">
@@ -589,6 +593,11 @@ function ProposalRow({
           {detail && (
             <p className="mt-0.5 text-xs text-[#1D6315]/60 leading-relaxed line-clamp-3">
               {detail}
+            </p>
+          )}
+          {fromBank && (
+            <p className="mt-0.5 text-[11px] font-bold text-emerald-700">
+              Accepted in question review
             </p>
           )}
           {/* eslint-disable-next-line no-restricted-syntax -- an inline text disclosure, not an action button */}
@@ -610,15 +619,28 @@ function ProposalRow({
           )}
         </div>
         {proposal.state !== "pending" ? (
-          <span
-            className={`shrink-0 px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-widest border ${
-              proposal.state === "accepted"
-                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                : "bg-red-50 text-red-700 border-red-200"
-            }`}
-          >
-            {proposal.state === "accepted" ? "Accepted" : "Rejected"}
-          </span>
+          <div className="shrink-0 flex items-center gap-1.5">
+            {fromBank && !readOnly && !rejecting && (
+              <Button
+                size="sm"
+                variant="tertiary"
+                disabled={!!busy}
+                onClick={() => setRejecting(true)}
+                aria-label={`Reject ${title}`}
+              >
+                Reject
+              </Button>
+            )}
+            <span
+              className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-widest border ${
+                proposal.state === "accepted"
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  : "bg-red-50 text-red-700 border-red-200"
+              }`}
+            >
+              {proposal.state === "accepted" ? "Accepted" : "Rejected"}
+            </span>
+          </div>
         ) : (
           !readOnly &&
           !rejecting && (
@@ -646,7 +668,7 @@ function ProposalRow({
           )
         )}
       </div>
-      {rejecting && proposal.state === "pending" && (
+      {rejecting && (proposal.state === "pending" || fromBank) && (
         <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-2 rounded-xl bg-red-50/60 border border-red-100 p-3">
           <label className="flex-1 flex items-center gap-2 text-xs font-bold text-[#1D6315]/70">
             Why?

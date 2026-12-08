@@ -216,6 +216,12 @@ export type NextStep =
   /** The chapter does not teach some chosen learning outcomes (`SourceProgress.uncovered_outcomes`): remove them or choose others
    * (`PUT /v1/sources/{id}/outcomes`), then run it again. */
   | "fix_outcomes"
+  /** The run's outcome check waits for the partner (`GET/POST /v1/sources/{id}/outcome-check`): GenEd continues by itself
+   * once they confirm. */
+  | "outcome_check"
+  /** Correct a published chapter (outcomes, title or a new upload): the next run stages a replacement beside the live
+   * release, and publishing it moves learners over with their progress. */
+  | "replace_published"
   | "none";
 
 /** One failed check: `partner` means a different upload fixes it, `gened` a problem on GenEd's side. */
@@ -228,8 +234,19 @@ export interface SourceFinding {
 /** The server's decision about what a chapter's newest run means for the partner: render `next_step` as the row's
  * one action, and the run button only when `can_run_again` (a re-run of an upload whose failed checks are the
  * partner's is refused with 409: it would end the same way). */
+/** One action the partner can take, with whether it is available now and, when not, why. */
+export interface SourceAction {
+  step: NextStep;
+  enabled: boolean;
+  reason: string | null;
+}
+
 export interface SourceOutcome {
   next_step: NextStep;
+  /** Every action, `next_step` first. Absent on an older server. */
+  actions?: SourceAction[];
+  /** `questions_in_progress`: waiting on question review, not a failure. */
+  phase?: "questions_in_progress" | null;
   findings: SourceFinding[];
   can_run_again: boolean;
   run_again_blocked: "already_running" | "same_result" | null;
@@ -289,7 +306,21 @@ export interface ExcludedPages {
 
 export type ExcludedPagesDecision = "confirm" | "include";
 
+/** A run that failed on GenEd's side after its automatic retries: nothing the partner did caused it. */
+export interface GenedProblem {
+  /** `authoring`: the question authoring failed after its retries (see `section_key`). */
+  kind: "failed" | "lost" | "authoring";
+  attempts: number;
+  at: string;
+  /** For `authoring`: the lesson part, or null for the chapter's own first authoring. */
+  section_key?: string | null;
+  message: string;
+  action: "try_again";
+}
+
 export interface SourceView {
+  /** Set when automatic retries are used up. Absent on an older server. */
+  gened_problem?: GenedProblem | null;
   source_id: string;
   board: string;
   publisher: string;
@@ -477,6 +508,12 @@ export interface ReleaseProposal {
   state: "pending" | "accepted" | "rejected";
   content_hash: string;
   content: Record<string, unknown>;
+  /** Set on a question the partner already accepted in question review: it needs no second accept (`state` is `accepted`),
+   * and the partner can still reject it here. */
+  accepted_in_bank?: {
+    accepted_by: string | null;
+    accepted_at: string | null;
+  } | null;
 }
 
 export interface SourceRelease {
@@ -860,14 +897,19 @@ export interface StepAction {
   kind:
     | "decide_proposals"
     | "keep_concept"
+    | "accept_correction"
     | "add_activity"
     | "add_question"
-    | "more_questions";
+    | "more_questions"
+    /** The part used its automatic refills and is still short: Prepare more (the refill request), or write your own. */
+    | "prepare_more";
   count?: number;
   activities?: number;
   concept_key?: string;
   concept?: string;
   obligation_key?: string;
+  /** For `accept_correction`: the definition the curriculum audit proposed for the held concept. */
+  proposed_definition?: string;
   /** How many more questions the objective needs. */
   needed?: number | null;
   detail?: string;
@@ -886,7 +928,33 @@ export interface DeviceLimits {
   formats: Record<string, Record<string, number>>;
 }
 
+export interface BankReviewObligation {
+  obligation_key: string;
+  statement: string;
+  covered: boolean;
+  recommended: string[];
+  surplus: string[];
+  near_duplicates: string[];
+}
+export interface BankReviewPart {
+  section_key: string;
+  title: string;
+  covered: boolean;
+  short: { concept_key: string; obligation_key: string; statement: string }[];
+  recommended_to_accept: { question_id: string; version: number }[];
+  concepts: {
+    concept_key: string;
+    title: string;
+    obligations: BankReviewObligation[];
+  }[];
+}
+export interface BankReview {
+  parts: BankReviewPart[];
+  all_covered: boolean;
+}
+
 export interface BankPackage {
+  review?: BankReview;
   version: string;
   findings: BankFinding[];
   nodes: BankNode[];
@@ -948,6 +1016,64 @@ export interface PartnerBook {
   /** How many of the partner's uploads name this book and edition. */
   chapters: number;
   last_used_at: string;
+}
+
+/** A chosen outcome the pages teach, with where (PDF page) and a short quote. */
+export interface OutcomeCheckFound {
+  lo_code: string;
+  name: string | null;
+  page: number;
+  quote: string;
+  concept: string;
+}
+
+/** A chosen outcome no concept of the pages serves. `kept_pages` are the pages the partner named; `still_not_found`
+ * means the targeted read of those pages found nothing (remove it or name other pages). */
+export interface OutcomeCheckNotFound {
+  lo_code: string;
+  name: string | null;
+  reason: string;
+  kept_pages: number[];
+  still_not_found: boolean;
+}
+
+/** A concept the pages teach that matches no chosen outcome, with the existing outcome GenEd suggests (if any). */
+export interface OutcomeCheckConcept {
+  key: string;
+  title: string;
+  section_key: string;
+  suggested_lo_code: string | null;
+  supporting: boolean;
+}
+
+/** A section of only unmatched concepts and the partner's choice. */
+export interface OutcomeCheckSection {
+  section_key: string;
+  title: string;
+  concept_keys: string[];
+  choice: "add_outcome" | "supporting_reading" | null;
+}
+
+/** `GET /v1/sources/{id}/outcome-check`. `pending` holds question authoring back until the partner confirms. */
+export interface OutcomeCheck {
+  pending: boolean;
+  found: OutcomeCheckFound[];
+  not_found: OutcomeCheckNotFound[];
+  also_taught: OutcomeCheckConcept[];
+  supporting_sections: OutcomeCheckSection[];
+}
+
+/** `POST /v1/sources/{id}/outcome-check`: every decision at once. */
+export interface OutcomeCheckDecisions {
+  remove: string[];
+  add: string[];
+  keep: { lo_code: string; pages: number[] }[];
+  supporting: string[];
+  sections: {
+    section_key: string;
+    choice: "add_outcome" | "supporting_reading";
+    lo_code?: string;
+  }[];
 }
 
 /** How a set of questions fares on a device (backend `device_review.QuestionTally`). */

@@ -104,9 +104,7 @@ describe("SubjectRegistry — correcting a chapter core files differently", () =
       within(dialog).getByDisplayValue("SYNTHETIC wrong title"),
       { target: { value: "SYNTHETIC right" } },
     );
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Save and run again" }),
-    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const saved = usePartnerStore
       .getState()
@@ -122,9 +120,7 @@ describe("SubjectRegistry — correcting a chapter core files differently", () =
     fireEvent.change(within(dialog).getByDisplayValue("4"), {
       target: { value: "3" },
     });
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Save and run again" }),
-    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       "already uploaded as 'SYNTHETIC three'",
     );
