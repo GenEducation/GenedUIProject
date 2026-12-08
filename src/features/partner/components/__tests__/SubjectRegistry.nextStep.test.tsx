@@ -346,7 +346,7 @@ describe("SubjectRegistry — Zoovi's prepared questions (backend ADR 0047)", ()
     render(<SubjectRegistry onUploadClick={vi.fn()} />);
     await screen.findByText("SYNTHETIC running");
     expect(
-      screen.getAllByRole("button", { name: "Review decisions" }),
+      screen.getAllByRole("button", { name: "Review questions" }),
     ).toHaveLength(1);
   });
 });

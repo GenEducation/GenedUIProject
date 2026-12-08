@@ -2,7 +2,7 @@
 
 import React from "react";
 import type { Subject } from "../store/usePartnerStore";
-import { NEXT_STEP_COPY, checkLabel, elapsed, nextStepCopy } from "../utils/ingestionPath";
+import { NEXT_STEP_COPY, actionLabel, checkLabel, elapsed, nextStepCopy } from "../utils/ingestionPath";
 import { nowLine, runPhases, type Phase } from "../utils/ingestionPhases";
 import { shownPercent } from "../utils/ingestionProgress";
 
@@ -143,7 +143,7 @@ export function RunProgress({ subject }: { subject: Subject }) {
 const titleClass =
   "flex min-w-0 items-center gap-2 text-[13px] lg:text-[14.5px] font-semibold text-[#1D6315]";
 const bodyClass =
-  "line-clamp-2 pl-4 text-[11.5px] lg:text-[12.5px] text-[#1D6315]/60";
+  "line-clamp-3 pl-4 text-[11.5px] lg:text-[12.5px] leading-snug text-[#1D6315]/65";
 
 const TONE_DOT = {
   action: "bg-[#287624]",
@@ -207,16 +207,36 @@ export function RunOutcome({ subject }: { subject: Subject }) {
   const why = first
     ? `${checkLabel(first.check)} · ${first.owner === "partner" ? copy.body : "GenEd must fix this; rerunning will not help"}`
     : copy.body;
+  // What can't be done right now and why (the server's disabled actions), said here under the state, where it is read,
+  // not squeezed in beside the buttons. A reason that only repeats the state above is left out.
+  const said = `${copy.title} ${why}`.toLowerCase();
+  const blocked = (subject.outcome?.actions ?? []).filter(
+    (a) => !a.enabled && a.reason && !said.includes(a.reason.toLowerCase().replace(/[.]$/, "")),
+  );
   return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <p className={titleClass}>
+    <div className="flex min-w-0 flex-col gap-1">
+      <p className={`${titleClass} items-start`}>
         <span
           aria-hidden
-          className={`h-2 w-2 shrink-0 rounded-full ${TONE_DOT[copy.tone]}`}
+          className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${TONE_DOT[copy.tone]}`}
         />
-        <span className="truncate">{copy.title}</span>
+        <span className="line-clamp-2" title={copy.title}>
+          {copy.title}
+        </span>
       </p>
-      <p className={bodyClass}>{why}</p>
+      <p className={bodyClass} title={why}>
+        {why}
+      </p>
+      {blocked.map((a) => (
+        <p
+          key={a.step}
+          data-action-disabled={a.step}
+          className="ml-4 rounded-lg bg-[#1D6315]/[0.04] px-2 py-1 text-[11px] lg:text-[12px] leading-snug text-[#1D6315]/70"
+        >
+          <span className="font-bold text-[#1D6315]/80">{actionLabel(a.step)} is off.</span>{" "}
+          {a.reason}
+        </p>
+      ))}
     </div>
   );
 }

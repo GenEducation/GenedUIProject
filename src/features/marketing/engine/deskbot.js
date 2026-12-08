@@ -210,6 +210,10 @@ export async function loadDeskbot(url = '/zoovi/zoovi.glb', faceTex, tint) {
 // camera (see fit in createStage).
 const FIT_ASPECT = 1.55;
 const FIT_MAX = 1.7;
+// Phones: the device's size follows the canvas height, so on a tall, narrow screen it filled the whole width, ran off
+// both sides and sat on the copy. Pull the camera back in proportion to how narrow the screen is, so the device keeps
+// to about the same share of the width on every phone (PHONE_FIT is the aspect at which the phone poses need no help).
+const PHONE_FIT = .62;
 /**
  * createStage(canvas, opts) → stage
  * stage.pose is a plain object GSAP can tween: { rotY, rotX, dist, shiftX, shiftY, scale, lift }
@@ -261,14 +265,15 @@ export async function createStage(canvas, opts = {}) {
   // Fit to the window. The device's size follows the canvas height (the camera's field of view is vertical), but the
   // text beside it follows the width, so as the window gets narrower for its height the device would crowd the copy.
   // Below the wide aspect the poses were designed at, pull the camera back and nudge the device further to its side.
-  // Phones (≤700px) have their own stacked poses and aren't refitted. Re-read on every resize.
+  // Phones (≤700px) have their own stacked poses, and are only pulled back so the device fits the width (PHONE_FIT).
+  // Re-read on every resize.
   const fit = { dist: 1, shift: 0 };
   function size() {
     const r = canvas.getBoundingClientRect();
     const w = Math.max(1, r.width), h = Math.max(1, r.height);
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     const phone = matchMedia('(max-width: 700px)').matches;
-    fit.dist = phone ? 1 : Math.min(FIT_MAX, Math.max(1, FIT_ASPECT / (w / h)));
+    fit.dist = phone ? Math.max(1, PHONE_FIT / (w / h)) : Math.min(FIT_MAX, Math.max(1, FIT_ASPECT / (w / h)));
     fit.shift = phone ? 0 : Math.min(.09, (fit.dist - 1) * .22);
   }
   size();
@@ -343,6 +348,49 @@ export async function createStage(canvas, opts = {}) {
       const x = (p.x + 1) / 2 * r.width, y = (1 - p.y) / 2 * r.height;
       const radius = Math.abs((q.y - p.y) / 2 * r.height);
       return { x, y, radius };
+    },
+    /**
+     * A picture of the device, as it renders here, in a given pose, shell colour and face (a PNG data URL, cropped to
+     * the device and its shadow). For a calm section outside the story that shows the real device without a second
+     * WebGL stage. The live canvas is redrawn in its own pose straight after.
+     */
+    snapshot(p = {}, { color = null, face: faceState = 'happy' } = {}) {
+      const saved = { ...pose }, savedColor = bodyMat?.color.clone();
+      Object.assign(pose, p);
+      if (color && bodyMat) bodyMat.color.set(color);
+      screen.renderState({ mode: 'face', faceState }); faceTex.needsUpdate = true;
+      const b = stage.bounds(pose);
+      apply(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);
+      const pr = renderer.domElement.width / Math.max(1, b.w);
+      const padX = (b.right - b.left) * .14, top = Math.max(0, b.top - (b.bottom - b.top) * .04), bottom = Math.min(b.h, b.bottom + (b.bottom - b.top) * .12);
+      const left = Math.max(0, b.left - padX), right = Math.min(b.w, b.right + padX);
+      const out = document.createElement('canvas');
+      out.width = Math.round((right - left) * pr); out.height = Math.round((bottom - top) * pr);
+      out.getContext('2d')?.drawImage(renderer.domElement, left * pr, top * pr, out.width, out.height, 0, 0, out.width, out.height);
+      const url = out.toDataURL('image/png');
+      Object.assign(pose, saved);
+      if (savedColor && bodyMat) bodyMat.color.copy(savedColor);
+      apply(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);
+      return url;
+    },
+    /**
+     * The device's box on screen for a given pose (CSS px, relative to the canvas), without changing the current pose:
+     * { top, bottom, left, right, w, h } where w and h are the canvas's own size.
+     */
+    bounds(p = {}) {
+      const saved = { ...pose }; Object.assign(pose, p);
+      apply(); spin.updateMatrixWorld(true);
+      const r = canvas.getBoundingClientRect();
+      const box = new THREE.Box3().setFromObject(bot);
+      const out = { top: Infinity, bottom: -Infinity, left: Infinity, right: -Infinity, w: r.width, h: r.height };
+      for (let i = 0; i < 8; i++) {
+        const v = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera);
+        const x = (v.x + 1) / 2 * r.width, y = (1 - v.y) / 2 * r.height;
+        out.left = Math.min(out.left, x); out.right = Math.max(out.right, x);
+        out.top = Math.min(out.top, y); out.bottom = Math.max(out.bottom, y);
+      }
+      Object.assign(pose, saved); apply();
+      return out;
     },
     /**
      * Where the bot and its screen land (CSS px, relative to the canvas) for a given pose, without changing the current pose.

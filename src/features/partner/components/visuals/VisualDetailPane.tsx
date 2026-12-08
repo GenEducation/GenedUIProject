@@ -45,6 +45,10 @@ interface VisualDetailPaneProps {
   onRecropped: (newId: string) => void;
   /** Next pending visual, when there is one. */
   onNext: (() => void) | null;
+  /** Shown above the picture: where it stands on the Zoovi device, or the step of a device-fix run. */
+  deviceStrip?: React.ReactNode;
+  /** Marked readable for the device: the device status is read again. */
+  onDeviceChanged?: () => void;
 }
 
 // Render keyed by `id` (see VisualsModal): each visual gets fresh zoom and form state.
@@ -206,6 +210,8 @@ export function VisualDetailPane({
   onDecided,
   onRecropped,
   onNext,
+  deviceStrip,
+  onDeviceChanged,
 }: VisualDetailPaneProps) {
   const { detail, loading, error, reload } = useVisualDetail(id);
   const [zoomed, setZoomed] = useState(false);
@@ -324,6 +330,8 @@ export function VisualDetailPane({
           )}
         </div>
       </div>
+
+      {deviceStrip && <div className="px-5 md:px-7 pt-4">{deviceStrip}</div>}
 
       {loading && !detail && (
         <div className="grid lg:grid-cols-[1.15fr_1fr] gap-6 p-5 md:p-7">
@@ -618,7 +626,10 @@ export function VisualDetailPane({
 
             <DeviceReadableMark
               detail={detail}
-              onMarked={() => void reload()}
+              onMarked={() => {
+                void reload();
+                onDeviceChanged?.();
+              }}
             />
 
             {detail.state === "pending" && (

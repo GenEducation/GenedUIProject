@@ -17,6 +17,8 @@ import "../styles/page-about.css";
 import "../styles/page-faq.css";
 // hand-written changes on top of the generated styles
 import "../styles/site.css";
+// the phone flow (html.flow): one plain column on phones, no pinned stories
+import "../styles/mobile.css";
 
 /**
  * A Zoovi marketing page: the paper-and-ink wrapper every prototype style is scoped to, the top nav, and the page's

@@ -7,7 +7,8 @@
  */
 import { useEffect, useState } from "react";
 import { SubjectRegistry } from "@/features/partner/components/SubjectRegistry";
-import type { IngestionCount, IngestionStage, SourceView } from "@/features/partner/types/sources";
+import type { BankPackage, IngestionCount, IngestionStage, SourceView } from "@/features/partner/types/sources";
+import { REVIEW_AUTHORING, REVIEW_ID, addedFor, deviceReview, finishStepThree, numberPlayVisuals, releasedBank, reviewBank, settle, shorten } from "./reviewFixture";
 
 // Stage shares as the backend weighs them (gened_ingestion.progress.STAGES).
 const STAGES: [IngestionStage, number, number][] = [
@@ -80,17 +81,121 @@ export default function PartnerIngestionHarness() {
   useEffect(() => {
     const startedAt = Date.now();
     const real = window.fetch.bind(window);
+    // The chapter in review: its bank lives here, and Zoovi "finishes" step 3 about 20 s after the popup first asks for it.
+    const bank: BankPackage = reviewBank();
+    // Number Play, released: its device review and bank, for the Device review popup.
+    const released: BankPackage = settle(releasedBank());
+    const visuals = numberPlayVisuals();
+    let bankOpenedAt = 0;
+    let stepThreeDone = false;
+    let authoring = REVIEW_AUTHORING;
     window.fetch = async (input, init) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       const api = process.env.NEXT_PUBLIC_API_URL;
       if (!api || !url.startsWith(api)) return real(input, init);
       await new Promise((r) => setTimeout(r, 200));
       const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
-      if (new URL(url).pathname.endsWith("/v1/sources")) {
+      const path = new URL(url).pathname;
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (path.endsWith("/device-review"))
+        return json(path.includes(`/${REVIEW_ID}/`) ? deviceReview(settle(bank)) : deviceReview(released, visuals.pictures()));
+      // The visual review of Number Play.
+      if (path.endsWith("/v1/visuals/redraws")) return json([]);
+      if (path.endsWith("/v1/visuals/candidates") || path.endsWith("/v1/visuals/library")) {
+        const q = new URL(url).searchParams;
+        const sid = q.get("source_id");
+        return json(!sid || sid === "preview-3" ? visuals.list(path.endsWith("/library") ? "accepted" : (q.get("state") ?? "pending")) : []);
+      }
+      const visualPath = /\/v1\/visuals\/candidates\/([^/]+)(?:\/(device-readable|decision))?$/.exec(path);
+      if (visualPath) {
+        const [, id, action] = visualPath;
+        if (action === "device-readable") {
+          visuals.markReadable(id);
+          return new Response(null, { status: 204 });
+        }
+        if (action === "decision") {
+          const body = JSON.parse(String(init?.body ?? "{}"));
+          visuals.decide(id, body.decision === "accept");
+          return json({ id, state: body.decision === "accept" ? "accepted" : "rejected", regeneration_id: null });
+        }
+        const v = visuals.get(id);
+        return v ? json(v) : new Response(JSON.stringify({ message: "Not found" }), { status: 404 });
+      }
+      if (path.endsWith("/preview-3/bank") && method === "GET") return json(released);
+      if (path.includes(`/${REVIEW_ID}/`)) {
+        const body = init?.body ? JSON.parse(String(init.body)) : null;
+        if (path.endsWith("/authoring")) {
+          if (method === "PUT") authoring = { ...authoring, authored: body, authored_at: new Date().toISOString() };
+          return json(authoring);
+        }
+        if (path.endsWith("/bank")) {
+          bankOpenedAt ||= Date.now();
+          if (!stepThreeDone && Date.now() - bankOpenedAt > 20_000) {
+            finishStepThree(bank);
+            stepThreeDone = true;
+          }
+          // A question request "finishes" after 8 s with two new drafts for its step.
+          for (const r of bank.runs) {
+            if (r.state !== "running" || !r.section_key || Date.now() - Date.parse(r.created_at) < 8_000) continue;
+            r.state = "ready";
+            const n = bank.questions.length;
+            bank.questions.push(...addedFor(r.section_key, n));
+          }
+          return json(settle(bank));
+        }
+        const decision = /\/bank\/questions\/([^/]+)\/(accept|reject)$/.exec(path);
+        if (decision) {
+          const q = bank.questions.find((x) => x.question_id === decision[1]);
+          if (q) Object.assign(q, { state: decision[2] === "accept" ? "accepted" : "rejected", version: q.version + 1 });
+          return json(settle(bank));
+        }
+        if (path.endsWith("/bank/accept")) {
+          for (const item of body.items as { question_id: string }[]) {
+            const q = bank.questions.find((x) => x.question_id === item.question_id);
+            if (q) Object.assign(q, { state: "accepted", version: q.version + 1 });
+          }
+          return json({ ...settle(bank), skipped: [], stale: [] });
+        }
+        if (path.endsWith("/bank/questions") && method === "POST") {
+          // The partner's own question: a draft until accepted (the review accepts it at once).
+          const body0 = body.question;
+          bank.questions.push({
+            question_id: body0.body.id, section_key: body0.body.section_key, concept_key: body0.body.concept_key, state: "draft",
+            version: 1, revision: 1, origin: "partner", verification: "unverified", concept_in_chapter: true, question: body0,
+          }); // prettier-ignore
+          return json(settle(bank));
+        }
+        const shortening = /\/bank\/questions\/([^/]+)\/shorten$/.exec(path);
+        if (shortening) return json(shorten(settle(bank), shortening[1]));
+        const editing = /\/bank\/questions\/([^/]+)$/.exec(path);
+        if (editing && method === "PUT") {
+          const q = bank.questions.find((x) => x.question_id === editing[1]);
+          if (q) Object.assign(q, { question: body.question, state: "draft", version: q.version + 1, revision: q.revision + 1 });
+          return json(settle(bank));
+        }
+        if (path.endsWith("/bank/refill")) {
+          bank.runs = [{ run_id: `r${bank.runs.length + 9}`, scope: "node", section_key: body.section_key, state: "running", spent_usd: 0,
+                         detail: null, nodes: [], created_at: new Date().toISOString() }, ...bank.runs]; // prettier-ignore
+          return json(settle(bank));
+        }
+        if (path.endsWith("/bank/approve")) {
+          bank.approval = { approved: true, coverage_ready: true, approved_at: new Date().toISOString() };
+          return json(bank);
+        }
+      }
+      // The redraw summary is a list, one entry per chapter with redraws: none here.
+      if (path.endsWith("/summary")) return json([]);
+      if (path.endsWith("/v1/sources")) {
         const items = [
           source(4, "Fractions", { state: "running", progress: progressAt(startedAt), created_at: new Date(startedAt - 90_000).toISOString(), queued_at: new Date(startedAt - 30_000).toISOString(), started_at: new Date(startedAt).toISOString() }),
           source(5, "Playing with Constructions", { state: "running" }),
           source(6, "Symmetry", { state: "queued", queued_at: new Date().toISOString() }),
+          source(7, "Fractions (in review)", {
+            state: "ready",
+            outcome: { next_step: "review_questions", findings: [], can_run_again: false, run_again_blocked: null,
+                       actions: [{ step: "run_again", enabled: false,
+                                   reason: "Running it again would end the same way until you change something." }] }, // prettier-ignore
+          }),
           source(3, "Number Play", {
             state: "ready", has_report: true, visuals: { submitted: 12 },
             created_at: "2026-10-13T07:58:00Z", queued_at: "2026-10-13T08:00:00Z", started_at: "2026-10-13T08:01:00Z", finished_at: "2026-10-13T08:39:00Z",

@@ -349,12 +349,12 @@ export const NEXT_STEP_COPY: Record<
   },
   add_questions: {
     title: "Add the missing questions or activities",
-    body: "Open Review decisions. Accept or edit an AI proposal, answer a printed question, or add your own. Save when every highlighted lesson step is covered.",
+    body: "Open Review questions and work through the lesson steps marked “Needs you”. Your answers save as you go.",
     tone: "problem",
   },
   review_questions: {
-    title: "Questions in progress: some lesson steps need your review",
-    body: "Open Review decisions. The steps that need you are listed at the top, each with what is missing and the button that fixes it. When every step is covered, approve, and the chapter runs once with your decisions.",
+    title: "Some lesson steps need your decision",
+    body: "Open Review questions and work through the lesson steps marked “Needs you”. Each says what it still needs. When every step is done, approve once and the chapter is built with your decisions.",
     tone: "problem",
   },
   prepare_release: {

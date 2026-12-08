@@ -2,9 +2,8 @@
 // the markup that pages.js educatorsHtml() rendered. Browser only. runEducators() returns a cleanup for when the page unmounts.
 import { setTeacherPanel } from './content.js';
 import { frameSeq, initStepHops } from './content-educators.js';
-import { initMore } from './content-parents.js';
 import { PH_STEPS as STEPS } from './pages.js';
-import { initScroll, revealOnScroll, reduced, mobile, htmlState, killScroll } from './scroll.js';
+import { initScroll, revealOnScroll, snapToStops, still, mobile, htmlState, killScroll } from './scroll.js';
 import { registerStepper, sectionStops, timelineStops, topOf } from './stepper.js';
 
 export function runEducators() {
@@ -14,7 +13,6 @@ export function runEducators() {
 
   const tail = document.getElementById('tail');
   life.undo.push(initStepHops(tail));
-  life.undo.push(initMore());
   revealOnScroll(tail);
 
   // 2 · philosophy: one pinned section round a file folder
@@ -59,7 +57,8 @@ export function runEducators() {
   life.undo.push(() => lab.dispose());
   const tabRoot = $('.lab-tab');
 
-  if (reduced) {
+  if (still()) {
+    // static layout (reduced motion): no pinning and no snapping; the folder turns its sheets on a tap
     life.undo.push(registerStepper({ stops: () => sectionStops(document.getElementById('main')) }));
     turn(1);
     // the dots sit inside the folder: stop the click there so the folder's own "next sheet" click doesn't also fire
@@ -71,6 +70,35 @@ export function runEducators() {
 
   const { gsap, ScrollTrigger, lenis, destroy } = initScroll();
   life.undo.push(destroy);
+  // Phones: the folder, closed, fills the room between the nav and the philosophy heading under it (styles/mobile.css
+  // reads --fd-s and --fd-ty). Measured on the cover, the part on show while it is closed.
+  if (mobile) {
+    const fd = $('.fd'), cover = $('.fd-cover'), head = $('.ph-head');
+    if (fd && cover && head) {
+      const set = (sc, ty) => { fd.style.setProperty('--fd-s', String(sc)); fd.style.setProperty('--fd-ty', `${ty}px`); };
+      // both ends in the page's own coordinates (the section is usually still below the fold when this runs)
+      const top = pin.getBoundingClientRect().top + (document.querySelector('.nav')?.offsetHeight || 60) + 20;
+      const bottom = head.getBoundingClientRect().top - 24;
+      set(1, 0);
+      const full = cover.getBoundingClientRect().height;
+      const sc = Math.max(.5, Math.min(.95, (bottom - top) / Math.max(1, full)));
+      set(sc, 0);
+      set(sc, bottom - cover.getBoundingClientRect().bottom);
+      life.undo.push(() => { fd.style.removeProperty('--fd-s'); fd.style.removeProperty('--fd-ty'); });
+    }
+  }
+  // Phones: the Teacher Portal tablet sat under the nav and its beats at the foot of the screen, a band of paper
+  // between them. Stack them as one group (tablet, then the copy straight under it) centred in the screen below the nav.
+  if (mobile && tabRoot) {
+    const withTab = $$('.lab-beat[data-b=b1], .lab-beat[data-b=b2], .lab-beat[data-b=b3], .lab-beat[data-b=close]');
+    const nav = (document.querySelector('.nav')?.offsetHeight || 60) + 8, gap = 24;
+    const stageH = $('.lab-stage').clientHeight, tabH = tabRoot.offsetHeight;
+    const copyH = Math.max(...withTab.map((b) => b.offsetHeight));
+    const top = nav + Math.max(0, (stageH - nav - 32 - tabH - gap - copyH) / 2);
+    tabRoot.style.top = `${top}px`;
+    withTab.forEach((b) => { b.style.top = `${top + tabH + gap}px`; b.style.bottom = 'auto'; });
+    life.undo.push(() => { tabRoot.style.top = ''; withTab.forEach((b) => { b.style.top = ''; b.style.bottom = ''; }); });
+  }
   // the philosophy: scroll only turns the pages (eased, a hold on each spread); the animations play on their own
   const PH = { f: 0 };
   const phTl = gsap.timeline({ paused: true, onUpdate: () => turn(PH.f) });
@@ -80,7 +108,7 @@ export function runEducators() {
   // stops: the closed folder, each open spread in the middle of its hold (flip k ends at .5 + (k - 1) * 1.6 + 1, then
   // holds .6), and the section's end
   const PH_STOPS = [0, ...Array.from({ length: STEPS - 1 }, (_, k) => .5 + k * 1.6 + 1 + .3), phTl.duration()];
-  life.undo.push(snapToStops(phST, phTl, lenis, PH_STOPS));
+  life.undo.push(snapToStops(phST, lenis, PH_STOPS, { to: phTl.duration() }));
   // the dots jump to a spread
   dots.forEach((d) => d.addEventListener('click', () => {
     const at = PH_STOPS[+d.dataset.s];
@@ -125,7 +153,7 @@ export function runEducators() {
   // a step back from the start rewinds the portal too
   tl.call(() => setTeacherPanel(tabRoot, 0), [], 4.5);
   const labST = ScrollTrigger.create({ trigger: '#at-work', start: 'top top', end: 'bottom bottom', scrub: true, animation: tl });
-  life.undo.push(snapToStops(labST, tl, lenis, LAB_STOPS));
+  life.undo.push(snapToStops(labST, lenis, LAB_STOPS, { to: tl.duration() }));
   // ↓ / the down button: the hero, the folder's spreads, the lab's beats (the same stops the scroll snaps to), then the
   // sections below.
   life.undo.push(registerStepper({
@@ -144,45 +172,3 @@ export function runEducators() {
 
 // the lab story's stops (timeline times): each beat in the middle of its hold, and the section's two ends
 const LAB_STOPS = [0, .6, 2.45, 5.35, 6.55, 7.75, 9.1, 9.6];
-
-/**
- * A pinned, scrubbed section that stops only on its beats (`stops`, times on its timeline `tl`). Between two beats the
- * screen is mid-change or briefly empty, so when a scroll comes to rest inside the section anywhere but on a stop, it
- * is carried on to the next stop in the direction it was going: the smallest nudge moves the story on a whole beat.
- * Include the section's two ends as stops so the visitor can scroll on out of it. Done through Lenis (which owns the
- * scroll position), not ScrollTrigger's snap, which Lenis overrides.
- */
-function snapToStops(st, tl, lenis, stops) {
-  if (!lenis) return () => {};
-  const D = tl.duration();
-  const yAt = (t) => st.start + (st.end - st.start) * (t / D);
-  let settled = scrollY, timer = 0, release = 0, snapping = false;
-  const settle = () => {
-    const y = scrollY;
-    if (y <= st.start + 2 || y >= st.end - 2) { settled = y; return; }
-    const t = (y - st.start) / (st.end - st.start) * D;
-    if (stops.some((s) => Math.abs(s - t) < .05)) { settled = y; return; }
-    const down = y >= settled;
-    const to = down ? stops.find((s) => s > t) : [...stops].reverse().find((s) => s < t);
-    const done = () => { snapping = false; clearTimeout(release); settled = scrollY; };
-    snapping = true;
-    // if the visitor takes over mid-glide, Lenis drops this scroll without calling onComplete
-    release = setTimeout(done, 1400);
-    lenis.scrollTo(yAt(to), { duration: .9, easing: (x) => 1 - (1 - x) ** 3, onComplete: done });
-  };
-  // wait for the scroll to really rest (trackpad momentum pauses briefly), and give way the moment the visitor scrolls
-  // again, either way: a glide in progress never holds their input back
-  const onScroll = () => { if (snapping) return; clearTimeout(timer); timer = setTimeout(settle, 300); };
-  const takeOver = () => {
-    clearTimeout(timer);
-    if (!snapping) return;
-    snapping = false; clearTimeout(release); settled = scrollY;   // Lenis itself drops the glide for the new input
-  };
-  lenis.on('scroll', onScroll);
-  addEventListener('wheel', takeOver, { passive: true });
-  addEventListener('touchstart', takeOver, { passive: true });
-  return () => {
-    lenis.off?.('scroll', onScroll); clearTimeout(timer); clearTimeout(release);
-    removeEventListener('wheel', takeOver); removeEventListener('touchstart', takeOver);
-  };
-}

@@ -183,7 +183,11 @@ export function Modal({
             style={{ background: "rgb(16 20 32 / 0.55)" }}
           />
 
-          <div className="fixed inset-0 z-[101] flex items-center justify-center p-4 sm:p-6 pointer-events-none">
+          <div
+            className={`fixed inset-0 z-[101] flex items-center justify-center pointer-events-none ${
+              size === "full" ? "p-0 sm:p-6" : "p-4 sm:p-6"
+            }`}
+          >
             <motion.div
               ref={panelRef}
               role="dialog"
@@ -194,7 +198,9 @@ export function Modal({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.92, y: 18 }}
               transition={{ type: "spring", stiffness: 400, damping: 30 }}
-              className={`${SIZE_CLASSNAME[size]} flex flex-col rounded-[24px] overflow-hidden pointer-events-auto outline-none ${className}`}
+              className={`${SIZE_CLASSNAME[size]} flex flex-col ${
+                size === "full" ? "rounded-none sm:rounded-[24px]" : "rounded-[24px]"
+              } overflow-hidden pointer-events-auto outline-none ${className}`}
               style={{
                 background: "var(--surface-card, #FFFFFF)",
                 boxShadow: "0 30px 80px rgb(16 20 32 / 0.28)",

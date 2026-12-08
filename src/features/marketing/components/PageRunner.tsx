@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { SitePage } from "../routes";
+import { initMore } from "../engine/more.js";
 
 type Cleanup = () => void;
 
@@ -20,14 +21,20 @@ const ENGINES: Record<SitePage, () => Promise<Cleanup>> = {
 // mount is unmounted before its turn comes, so it never starts at all.
 let queue: Promise<unknown> = Promise.resolve();
 
-const PHONE = "(max-width: 700px)";
+// The phone flow (engine/scroll.js FLOW_QUERY): phones, and phones held sideways. Keep the two in step.
+const PHONE = "(max-width: 700px), (max-height: 500px) and (pointer: coarse)";
 
 /** Brings a marketing page's server-rendered markup to life, and tears its engine down on unmount. */
 export function PageRunner({ page }: { page: SitePage }) {
-  // The engines build for one layout (phone ≤700px, or wider: different poses, frame sets and step lines), so when the
-  // window crosses that line the engine is torn down and started again for the other one. Within a layout the 3D
-  // stage refits itself on resize (engine/deskbot.js).
+  // The engines build for one layout (the phone flow, or wider: different poses, frame sets and step lines), so when the
+  // window crosses that line the engine is torn down and started again for the other one. Wide, the 3D stage refits
+  // itself on resize (engine/deskbot.js). On phones the engine measures the screen and the copy once to place each
+  // render (engine/phone-fit.js), so a real change of screen size (another device in DevTools, a fold opening, a
+  // rotation) restarts it too; the address bar showing and hiding (a small height change) does not.
   const [layout, setLayout] = useState<"phone" | "wide" | null>(null);
+  const [phoneSize, setPhoneSize] = useState("");
+  // Read more works from the first tap, not only once the heavy engine below has loaded
+  useEffect(() => initMore(), []);
   useEffect(() => {
     const q = matchMedia(PHONE);
     const sync = () => setLayout(q.matches ? "phone" : "wide");
@@ -41,6 +48,23 @@ export function PageRunner({ page }: { page: SitePage }) {
     q.addEventListener("change", onChange);
     return () => q.removeEventListener("change", onChange);
   }, []);
+
+  useEffect(() => {
+    if (layout !== "phone") return;
+    let w = innerWidth, h = innerHeight, timer = 0;
+    const onResize = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (Math.abs(innerWidth - w) < 2 && Math.abs(innerHeight - h) < 140) return;
+        w = innerWidth; h = innerHeight;
+        const site = document.querySelector<HTMLElement>(".zv-site");
+        if (site) site.dataset.intro = "skip";
+        setPhoneSize(`${w}x${h}`);
+      }, 300);
+    };
+    addEventListener("resize", onResize);
+    return () => { clearTimeout(timer); removeEventListener("resize", onResize); };
+  }, [layout]);
 
   useEffect(() => {
     if (!layout) return;
@@ -58,6 +82,6 @@ export function PageRunner({ page }: { page: SitePage }) {
       gone = true;
       cleanup?.();
     };
-  }, [page, layout]);
+  }, [page, layout, phoneSize]);
   return null;
 }

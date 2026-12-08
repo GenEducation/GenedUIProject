@@ -548,7 +548,7 @@ function NextStepBanner({
             leadingIcon={<PenLine size={13} />}
             onClick={onAddQuestions}
           >
-            Review decisions
+            Review questions
           </Button>
         ) : (
           // A published chapter's bank stays open: questions can still be added or fixed (e.g. for the device), and a

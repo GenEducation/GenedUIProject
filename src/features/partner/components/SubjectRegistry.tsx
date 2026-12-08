@@ -24,7 +24,6 @@ import {
   PenLine,
   PencilLine,
   ListChecks,
-  Smartphone,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -49,7 +48,6 @@ import { SourceReportModal } from "./SourceReportModal";
 import { SourceQuestionsModal } from "./SourceQuestionsModal";
 import { SourceReleaseModal } from "./SourceReleaseModal";
 import { SourceAuthoringModal } from "./SourceAuthoringModal";
-import { DeviceReviewModal } from "./DeviceReviewModal";
 import { IngestionPathPanel } from "./IngestionPathPanel";
 import { RunOutcome, RunProgress } from "./RunStatus";
 import {
@@ -61,7 +59,6 @@ import {
   type SourceState,
 } from "../types/sources";
 import {
-  actionLabel,
   CORRECTION_STEPS,
   UPLOAD_STEPS,
 } from "../utils/ingestionPath";
@@ -142,7 +139,6 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
   // The tab the visuals popup opens on: "redraws" from the ready notice or the release review; null picks by counts.
   const [visualsTab, setVisualsTab] = useState<VisualsTab | null>(null);
   const [reportFor, setReportFor] = useState<Subject | null>(null);
-  const [deviceFor, setDeviceFor] = useState<Subject | null>(null);
   const [questionsFor, setQuestionsFor] = useState<Subject | null>(null);
   const [authoringFor, setAuthoringFor] = useState<Subject | null>(null);
   const [correctionFor, setCorrectionFor] = useState<Subject | null>(null);
@@ -792,18 +788,6 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                               </Button>
                             )}
 
-                            {(subject.outcome?.actions ?? [])
-                              .filter((a) => !a.enabled && a.reason)
-                              .map((a) => (
-                                <span
-                                  key={a.step}
-                                  data-action-disabled={a.step}
-                                  className="text-xs text-[#5C6B5A]"
-                                >
-                                  {actionLabel(a.step)}: {a.reason}
-                                </span>
-                              ))}
-
                             {addQuestions && (
                               <Button
                                 pill
@@ -813,7 +797,7 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                                   setAuthoringFor(subject);
                                 }}
                               >
-                                Review decisions
+                                Review questions
                               </Button>
                             )}
 
@@ -827,7 +811,7 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                                   setAuthoringFor(subject);
                                 }}
                               >
-                                Review decisions
+                                Review questions
                               </Button>
                             )}
 
@@ -847,15 +831,16 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
 
                             {canCorrectLive && (
                               <Button
-                                pill
+                                iconOnly
                                 variant="outline"
-                                leadingIcon={<PencilLine size={16} />}
+                                aria-label="Correct this chapter"
+                                title="Correct this chapter"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setLiveCorrectionFor(subject);
                                 }}
                               >
-                                Correct this chapter
+                                <PencilLine size={19} />
                               </Button>
                             )}
 
@@ -1021,21 +1006,6 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                                   </span>
                                 )}
                               </span>
-                            )}
-
-                            {(subject.has_report || subject.release) && (
-                              <Button
-                                iconOnly
-                                variant="outline"
-                                aria-label="Device review"
-                                title="What the device can show"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setDeviceFor(subject);
-                                }}
-                              >
-                                <Smartphone size={19} />
-                              </Button>
                             )}
 
                             {/* Every stage shows delete. Where the server would refuse (queued, running, published) it is
@@ -1216,13 +1186,6 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
         onReviewVisuals={setVisualsFor}
         onReviewRelease={setReleaseFor}
         onPrepareRelease={(subject) => void runAction(subject, startIngestion)}
-      />
-
-      {/* Device review popup: how much of the chapter the device can show */}
-      <DeviceReviewModal
-        subject={deviceFor}
-        onClose={() => setDeviceFor(null)}
-        onOpenVisuals={setVisualsFor}
       />
 
       {/* Visual review popup */}

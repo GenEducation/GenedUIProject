@@ -181,7 +181,7 @@ function Outcome({
         }
       : step === "add_questions" || step === "review_questions"
         ? {
-            label: "Review decisions",
+            label: "Review questions",
             icon: <PenLine size={16} />,
             run: act(onAddQuestions),
           }

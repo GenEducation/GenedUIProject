@@ -1,0 +1,225 @@
+/* Phones, hand-written (no prototype behind it). Imported last by SiteShell.
+   On phones (≤700px, or a phone held sideways) engine/scroll.js puts html.flow on the page. The scroll stories still
+   run there, with their renders (the 3D device, the frame sequences, the folder, the report card) sized for the small
+   screen so the copy beside them has room; the calm sections around them get phone layouts of their own. */
+
+/* ---------- Read more: folded until tapped, with a finger-sized button ---------- */
+html.flow .zv-site .more-btn { display: inline-flex; min-height: 44px; }
+html.flow .zv-site .more-body { grid-template-rows: 0fr; transition: grid-template-rows .55s var(--ease); }
+html.flow .zv-site .more.open .more-body { grid-template-rows: 1fr; }
+html.flow .zv-site .more-body p span { opacity: 0; transition: opacity .3s var(--ease); }
+html.flow .zv-site .more.open .more-body p span { opacity: 1; transition-delay: calc(var(--w, 0) * 14ms + 120ms); }
+html.flow .zv-site .pp-q .more-btn > i { width: 36px; height: 36px; }
+@media (prefers-reduced-motion: reduce) {
+  html.flow .zv-site .more-body, html.flow .zv-site .more-body p span { transition: none !important; }
+}
+
+/* ---------- Parents and Educators heroes: the desk render on top, the text under it in normal flow ----------
+   (the wide layout pins the text to the foot of a 100svh box with overflow hidden: opening Read more pushed the
+   headline up over the render and hid the copy under the buttons) */
+html.flow .zv-site .ahero { height: auto; min-height: 0; overflow: visible; display: flex; flex-direction: column; padding-top: var(--nav-space); }
+html.flow .zv-site .ahero-img { position: relative; inset: auto; top: auto; left: auto; translate: none; width: 100%; height: auto; aspect-ratio: 1 / .92; object-fit: cover; object-position: 86% 70%; }
+html.flow .zv-site .ahero-text { position: relative; inset: auto; width: auto; display: block; margin-top: -28px; padding: 0 var(--gutter) 56px; }
+
+/* ---------- Nav on phones: logo, Log in and a menu button; the page links live in a full-screen sheet ----------
+   (the link row used to shrink until "About" was cut off, with Home, FAQs and Get an Invite dropped altogether).
+   A media query, not html.flow: the nav is React and must be right before any page engine has loaded. */
+.zv-site .nav-menu-btn, .zv-site .nav-sheet { display: none; }
+@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
+  .zv-site .nav .nav-pages { display: none; }
+  .zv-site .nav .nav-links { margin-left: auto; gap: 8px; }
+  .zv-site .nav .nav-login { min-height: 44px; padding: 0 16px; font-size: 14px; }
+  .zv-site .nav .nav-menu-btn {
+    all: unset; box-sizing: border-box; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+    color: var(--ink); background: color-mix(in srgb, var(--lime) 35%, var(--paper)); cursor: pointer;
+  }
+  .zv-site .nav .nav-menu-btn:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+
+  .zv-site .nav-sheet[open] {
+    display: block; position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+    margin: 0; padding: 0; border: 0; background: transparent; color: var(--ink);
+  }
+  .zv-site .nav-sheet::backdrop { background: color-mix(in srgb, var(--ink) 40%, transparent); }
+  .zv-site .nav-sheet-panel {
+    box-sizing: border-box; min-height: 100%; display: flex; flex-direction: column;
+    padding: 10px var(--gutter) max(28px, env(safe-area-inset-bottom));
+    background: var(--paper); animation: zv-sheet-in .32s var(--ease) both;
+  }
+  .zv-site .nav-sheet-head { display: flex; align-items: center; justify-content: space-between; height: 50px; }
+  .zv-site .nav-sheet-head img { height: 24px; width: auto; }
+  .zv-site .nav-sheet-close {
+    all: unset; box-sizing: border-box; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+    background: color-mix(in srgb, var(--ink) 8%, transparent); cursor: pointer;
+  }
+  .zv-site .nav-sheet-close:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+  .zv-site .nav-sheet-links { list-style: none; margin: 28px 0 0; padding: 0; }
+  .zv-site .nav-sheet-links li { border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }
+  .zv-site .nav-sheet-links a {
+    display: flex; align-items: center; justify-content: space-between; min-height: 60px;
+    font: 600 26px/1.1 var(--display); color: var(--ink); text-decoration: none;
+  }
+  .zv-site .nav-sheet-links a .arrow { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; opacity: .45; }
+  .zv-site .nav-sheet-links a[aria-current="page"] { color: var(--green); }
+  .zv-site .nav-sheet-links a[aria-current="page"] .arrow { opacity: 1; color: var(--green); }
+  .zv-site .nav-sheet-links a:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; border-radius: 6px; }
+  .zv-site .nav-sheet-ctas { display: grid; gap: 12px; margin-top: auto; padding-top: 32px; }
+  .zv-site .nav-sheet-ctas .pill { justify-content: center; min-height: 52px; }
+}
+@keyframes zv-sheet-in { from { opacity: 0; transform: translateY(-12px); } }
+@media (prefers-reduced-motion: reduce) { .zv-site .nav-sheet-panel { animation: none; } }
+
+/* iOS before 16 has no overflow: clip (tokens.css clips .zv-site sideways with it): keep stray wide pieces from
+   letting the page pan sideways. On the body, which hands it to the viewport, so nothing sticky stops sticking. */
+@supports not (overflow: clip) {
+  html.flow body { overflow-x: hidden; }
+}
+
+/* =====================================================================================================================
+   Second pass, from a review on a small phone (318×714): what still crowded, clipped or covered the copy.
+   ===================================================================================================================== */
+
+/* The sticky tablet over a stepped list (Home's educators, the Parent Dashboard features): on a phone the full-width
+   tablet filled half the screen and the list slid under it, half covered. Smaller, centred, and fading into the band
+   below it, it leaves the lower two thirds for reading; the step being read lights up (engine: line 66%). */
+/* full width (its band colour hides the list passing under it), with the tablet itself inset to 72% */
+html.flow .zv-site :is(.edu-device, .pf-device) { width: auto; margin-inline: calc(-1 * var(--gutter)); padding: 6px calc(14% + var(--gutter)) 14px; }
+html.flow .zv-site .edu-device { box-shadow: 0 18px 16px -6px var(--tail-bg); }
+html.flow .zv-site .pf-device { box-shadow: 0 18px 16px -6px var(--lime); }
+html.flow .zv-site :is(.edu-points, .pf-points) li { min-height: 0; padding: 6px 0; }
+html.flow .zv-site :is(.edu-points, .pf-points) button { grid-template-columns: 36px 1fr; column-gap: 14px; padding: 14px 12px; opacity: .62; }
+html.flow .zv-site .pf-points button { padding-inline: 0; }
+html.flow .zv-site :is(.edu-points, .pf-points) li.on button { opacity: 1; }
+html.flow .zv-site :is(.edu-points, .pf-points) h3 { font-size: 19px; margin-top: 6px; }
+html.flow .zv-site :is(.edu-points, .pf-points) p { font-size: 15px; }
+html.flow .zv-site :is(.edu-points, .pf-points) .dot { width: 36px; height: 36px; font-size: 15px; }
+html.flow .zv-site :is(.edu-grid, .pf-grid) { margin-top: 28px; gap: 12px; }
+
+/* Parents: the dashboard band repeated the eyebrow the report-card reveal had just shown above it */
+html.flow .zv-site:where([data-page="parents"]) #dashboard > section > .eyebrow { display: none; }
+
+/* Parents and Educators: icon columns that ate a third of the width, squeezing every heading onto three lines */
+html.flow .zv-site .pp-q { grid-template-columns: 56px 1fr; column-gap: 14px; }
+html.flow .zv-site .pp-q .pp-icon { width: 56px; }
+html.flow .zv-site .pp-q h3 { padding-top: 4px; font-size: 19px; }
+html.flow .zv-site .pp-wins li { grid-template-columns: 64px 1fr; column-gap: 14px; align-items: start; }
+html.flow .zv-site:where([data-page="educators"]) .ed-steps li { grid-template-columns: 64px 1fr; column-gap: 14px; }
+html.flow .zv-site:where([data-page="educators"]) .ed-steps li .ed-ic { width: 64px; }
+html.flow .zv-site:where([data-page="educators"]) .ed-steps :is(h3, p) { max-width: none; }
+
+/* the closing with its picture: one column (picture above, smaller), not 38% / 62% with the headline in six lines */
+html.flow .zv-site .tail .closing.with-visual { grid-template-columns: 1fr; gap: 8px; }
+html.flow .zv-site .closing.with-visual .pp-steps { max-width: 220px; justify-self: start; }
+html.flow .zv-site .closing.with-visual h2 { font-size: clamp(30px, 9vw, 38px); max-width: none; }
+
+/* About: two value cards a row cut "Understanding" and "Accessibility" off mid-word on small phones */
+@media (max-width: 480px) {
+  html.flow .zv-site:where([data-page="about"]) .ab-values { grid-template-columns: 1fr; }
+  html.flow .zv-site:where([data-page="about"]) .ab-value { padding-top: 64px; }
+  html.flow .zv-site:where([data-page="about"]) .ab-value h4 { font-size: 24px; overflow-wrap: anywhere; }
+}
+
+/* =====================================================================================================================
+   The scroll stories on phones: the same animations as on desktop, with the renders and the copy beside them sized so
+   neither runs off the screen or sits on the other. (The 3D device is pulled back to fit the width in deskbot.js,
+   PHONE_FIT.) html.flow, never html.rm: these are the animated, pinned layouts.
+   ===================================================================================================================== */
+
+/* the floating "next" disc sat on the bottom-anchored copy of every beat; on a phone the story moves with a swipe */
+html.flow .zv-site .zv-stepper { display: none; }
+
+/* ---------- Home ---------- */
+/* the typed verbs ("Understand.") ran off the right edge at 64px */
+html.flow .zv-site:where([data-page="home"]) .verb .big { font-size: clamp(44px, 15vw, 64px); }
+html.flow .zv-site:where([data-page="home"]) .beat.left { bottom: max(4svh, 24px); }
+/* the parents' window: tablet, heading, four points and a button as one block centred in the lime screen, the tablet as
+   large as the height leaves room for (it sat at the top with a third of the screen empty under it) */
+html.flow .zv-site:where([data-page="home"]) .window { align-content: center; gap: 16px; padding: var(--nav-space) var(--gutter) 20px; }
+html.flow .zv-site:where([data-page="home"]) .window .tab { width: clamp(46%, calc((100svh - var(--nav-space) - 480px) * 1.43), 84%); justify-self: center; }
+html.flow .zv-site:where([data-page="home"]) .window h2 { font-size: clamp(24px, 7.4vw, 30px); }
+html.flow .zv-site:where([data-page="home"]) .window .lede { font-size: 15px; margin-top: 10px; }
+html.flow .zv-site:where([data-page="home"]) .points { margin-top: 14px; row-gap: 10px; }
+html.flow .zv-site:where([data-page="home"]) .points li { font-size: 15px; line-height: 1.35; grid-template-columns: 34px 1fr; column-gap: 12px; }
+html.flow .zv-site:where([data-page="home"]) .points .dot { width: 34px; height: 34px; font-size: 15px; }
+html.flow .zv-site:where([data-page="home"]) .window .ctas { margin-top: 20px; }
+@media (max-height: 700px) {
+  html.flow .zv-site:where([data-page="home"]) .window .lede { display: none; }
+  html.flow .zv-site:where([data-page="home"]) .points li { font-size: 14px; }
+}
+
+/* the two ways to learn: on phones a section of their own after the story (pages.js waysSection), so the story skips
+   that beat (engine/run-home.js WAYS) and is that much shorter */
+html.flow .zv-site:where([data-page="home"]) .stage :is([data-b="ways"], .twin, .cap) { display: none; }
+html.flow .zv-site:where([data-page="home"]) .story { height: 1465vh; }
+
+/* the approach pillars: six cards in a 2 × 3 grid, each icon above its heading and line (a list with the icon jammed
+   against a one-line heading read as a menu). The one in focus as the story scrolls turns green; on a short screen the
+   cards keep their icon and heading only. The device and the grid rise together (engine/run-home.js). */
+html.flow .zv-site:where([data-page="home"]) .ring.pillars { grid-template-columns: 1fr 1fr; gap: 10px; }
+html.flow .zv-site:where([data-page="home"]) .ring.pillars li {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 14px 16px; border-radius: 20px;
+  background: color-mix(in srgb, var(--lime) 12%, var(--paper)); color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--lime) 50%, transparent);
+  transition: background .35s var(--ease), color .35s var(--ease), box-shadow .35s var(--ease);
+}
+html.flow .zv-site:where([data-page="home"]) .ring.pillars li .pi { width: 20px; height: 20px; padding: 8px; margin: 0; }
+html.flow .zv-site:where([data-page="home"]) .ring.pillars li h3 { font-size: 16px; line-height: 1.15; margin: 0; }
+html.flow .zv-site:where([data-page="home"]) .ring.pillars li p { max-height: none; opacity: .82; margin: 0; font-size: 13px; line-height: 1.35; }
+html.flow .zv-site:where([data-page="home"]) .ring.pillars li.on {
+  background: var(--green); color: var(--paper);
+  box-shadow: 0 16px 28px -18px color-mix(in srgb, var(--ink) 70%, transparent);
+}
+html.flow .zv-site:where([data-page="home"]) .ring.pillars li.on .pi { background: color-mix(in srgb, var(--lime) 28%, var(--green)); color: var(--yellow); }
+@media (max-height: 760px) {
+  html.flow .zv-site:where([data-page="home"]) .ring.pillars li p { display: none; }
+}
+
+/* ---------- Parents ---------- */
+/* the report card → dashboard reveal: card and copy as one block centred in the screen (it sat at the top with the
+   lower third empty); the card a touch narrower than the column so the copy still fits once Read more opens */
+html.flow .zv-site:where([data-page="parents"]) .rv-layer { gap: 16px; align-content: center; padding-top: var(--nav-space); padding-bottom: 24px; }
+html.flow .zv-site:where([data-page="parents"]) .rv-card { width: 92%; justify-self: start; }
+html.flow .zv-site:where([data-page="parents"]) .rv-text h2 { font-size: clamp(24px, 7.6vw, 28px); }
+
+/* ---------- Educators ---------- */
+/* the philosophy folder, open, is 2.3 times as tall as it is wide: sized to the screen's height (less the nav and a
+   margin for its shadow and the sheet's turn), so its foot no longer runs off the bottom */
+html.flow .zv-site:where([data-page="educators"]) .fd-wrap { width: min(88vw, calc((100svh - var(--nav-space) - 96px) / 2.3)); }
+
+/* ---------- Buttons on phones: compact, and two in a section always share one row ----------
+   (50px pills at 16px, stacked one per line, took a third of the screen under every heading). A pair shares the row
+   by label length; a long label ("Register for the Educator's Programme") wraps to two lines inside its pill rather than
+   pushing its partner onto a line of its own. */
+html.flow .zv-site .pill { min-height: 44px; padding: 0 16px; gap: 8px; font-size: 14px; }
+html.flow .zv-site .pill .arrow { width: 15px; height: 15px; flex: none; }
+html.flow .zv-site .ctas { gap: 10px; }
+html.flow .zv-site .ctas:has(> .pill + .pill) { flex-wrap: nowrap; justify-content: stretch; }
+html.flow .zv-site .ctas:has(> .pill + .pill) > .pill {
+  flex: 1 1 auto; min-width: 0; justify-content: center; padding: 8px 12px;
+  white-space: normal; text-align: center; line-height: 1.2;
+}
+@media (max-width: 380px) {
+  html.flow .zv-site .ctas:has(> .pill + .pill) > .pill { font-size: 13px; padding-inline: 10px; }
+  html.flow .zv-site .ctas:has(> .pill + .pill) > .pill .arrow { display: none; }
+}
+
+/* ---------- Home: the two ways to learn, a calm section of its own on phones (hidden on wider screens, where it is a
+   beat of the story). It ships hidden; engine/run-home.js shows it on phones with the device picture drawn from the
+   live 3D device. ---------- */
+.zv-site .ways-m { display: none; }
+@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
+  .zv-site .ways-m:not([hidden]) { display: grid; gap: 40px; padding: 56px var(--gutter) 64px; }
+  .zv-site .ways-m h2 { font-size: clamp(28px, 8vw, 34px); line-height: 1.1; margin: 0; }
+  .zv-site .ways-m-item { display: grid; gap: 10px; }
+  .zv-site .ways-m-pic { display: grid; place-items: center; margin-bottom: 8px; }
+  .zv-site .ways-m-shot { min-height: 180px; }
+  .zv-site .ways-m-shot img { display: block; width: min(64%, 260px); height: auto; }
+  .zv-site .ways-m-web .ways-m-pic .tab { width: 100%; }
+  .zv-site .ways-m h3 { font-size: 24px; margin: 0; }
+  .zv-site .ways-m p { margin: 0; font-size: 16px; line-height: 1.5; color: color-mix(in srgb, var(--ink) 82%, var(--paper)); }
+}
+/* the folder, closed (before the philosophy opens it), was drawn at half size high in the screen with a band of paper
+   between it and the heading: engine/run-educators.js measures the room above the heading and sets --fd-s (its closed
+   size) and --fd-ty (its closed offset), so it fills that room; it opens to full size as before */
+html.flow .zv-site:where([data-page="educators"]) .fd {
+  transform: translateY(calc((1 - var(--o, 0)) * var(--fd-ty, 0px))) scale(calc(var(--fd-s, .5) + var(--o, 0) * (1 - var(--fd-s, .5))));
+}

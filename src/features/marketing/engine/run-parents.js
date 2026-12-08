@@ -1,8 +1,8 @@
 // For Parents (take A, "The Window"): the script of render_handoff_v72/prototypes/home/parents.html, run on the markup
 // that pages.js parentsHtml() rendered. Browser only. runParents() resolves to a cleanup for when the page unmounts.
-import { initMore, initHops } from './content-parents.js';
-import { createStage, shellAt } from './deskbot.js';
-import { initScroll, growOnScroll, activeSteps, revealOnScroll, reduced, mobile, bp, htmlState, killScroll } from './scroll.js';
+import { initHops } from './content-parents.js';
+import { initScroll, growOnScroll, activeSteps, revealOnScroll, snapToStops, still, flow, mobile, bp, htmlState, killScroll } from './scroll.js';
+import { fitAbove, topIn, bottomIn } from './phone-fit.js';
 import { registerStepper, sectionStops, timelineStops, topOf } from './stepper.js';
 
 export async function runParents() {
@@ -10,7 +10,6 @@ export async function runParents() {
   const cleanup = () => { life.dead = true; life.undo.reverse().forEach((f) => f()); killScroll(); };
   const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 
-  life.undo.push(initMore());
   const tail = document.getElementById('tail');
   const hops = { dead: false };
   initHops(tail, hops);
@@ -19,7 +18,7 @@ export async function runParents() {
   revealOnScroll(tail);
   activeSteps([...tail.querySelectorAll('.pf-points li')], (i) => {
     tail.querySelectorAll('.pf-panel, .pf-tab').forEach((el) => el.classList.toggle('on', +el.dataset.i === i));
-  }, { line: mobile ? '78%' : '55%' });
+  }, { line: flow ? '66%' : mobile ? '78%' : '55%' });   // phone flow: the middle of the room under the sticky tablet
 
   /* ---------- the highlighter reveal: the tablet shows through wherever the highlighter has passed ---------- */
   // The highlighter sweeps the section in broad left-to-right strokes, top-left to bottom-right. The revealed area is the union of the stroke so far (rectangles
@@ -84,17 +83,36 @@ export async function runParents() {
   const FACES = ['thinking', 'listening', 'surprised', 'encourage', 'happy', 'correct'];
 
   const canvas = document.getElementById('bot');
+  if (still()) {
+    // static layout (reduced motion): the questions are a plain list, read in turn, beside the device, still
+    life.undo.push(registerStepper({ stops: () => sectionStops(document.getElementById('main')) }));
+    const { createStage } = await import('./deskbot.js');
+    if (life.dead) return cleanup;
+    const quiet = await createStage(canvas, { pose: { ...P.concerns } });
+    life.undo.push(() => quiet.dispose());
+    if (life.dead) { quiet.dispose(); return cleanup; }
+    quiet.setFace('happy');
+    return cleanup;
+  }
+  // three.js and the model load only once the page is up, after the rest of the engine
+  const { createStage, shellAt } = await import('./deskbot.js');
+  if (life.dead) return cleanup;
   const stage = await createStage(canvas, { pose: { ...P.concerns } });
   life.undo.push(() => stage.dispose());
   if (life.dead) { stage.dispose(); return cleanup; }
   await document.fonts.ready;
   if (life.dead) return cleanup;
-
-  if (reduced) {
-    life.undo.push(registerStepper({ stops: () => sectionStops(document.getElementById('main')) }));
-    stage.setFace('happy');
-    return cleanup;
+  // Phones: the device fills the room between the title and the question under it (keeping space for an answer to
+  // unfold upward), then the room above the closing line (engine/phone-fit.js)
+  if (mobile) {
+    const navH = (document.querySelector('.nav')?.offsetHeight || 60) + 6;
+    const title = $('[data-b=ctitle]'), outro = $('[data-b=couter]');
+    const qTop = Math.min(...$$('.orbit li').map((li) => topIn(canvas, li)));
+    if (title) fitAbove(stage, P.concerns, { top: bottomIn(canvas, title), bottom: qTop - 64, gap: 14 });
+    if (outro) life.undo.push(fitAbove(stage, P.view, { top: navH, bottom: topIn(canvas, outro), lift: [outro] }));
+    Object.assign(stage.pose, P.concerns);
   }
+
   const { gsap, ScrollTrigger, lenis, destroy } = initScroll();
   life.undo.push(destroy);
   const tl = gsap.timeline({ defaults: { ease: 'none' }, paused: true });
@@ -109,10 +127,11 @@ export async function runParents() {
   qs.forEach((li, i) => {
     const at = C0 + i * STEP, col = i < 3 ? -1 : 1, row = (i % 3) - 1;
     if (mobile) {
-      tl.fromTo(li, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: .2, ease: 'power2.out' }, at);
-      if (i < qs.length - 1) tl.to(li, { opacity: 0, y: -20, duration: .15 }, at + STEP - .15);
+      // autoAlpha, not opacity: a card that is only transparent still takes the taps meant for the one on show
+      tl.fromTo(li, { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: .2, ease: 'power2.out' }, at);
+      if (i < qs.length - 1) tl.to(li, { autoAlpha: 0, y: -20, duration: .15 }, at + STEP - .15);
     } else {
-      tl.fromTo(li, { '--r': .2, '--k': .5, opacity: 0 }, { '--r': 1, '--k': 1, opacity: 1, duration: .45, ease: 'back.out(1.4)' }, at);
+      tl.fromTo(li, { '--r': .2, '--k': .5, autoAlpha: 0 }, { '--r': 1, '--k': 1, autoAlpha: 1, duration: .45, ease: 'back.out(1.4)' }, at);
       pose(at, look(col, row), .4);
     }
   });
@@ -121,8 +140,8 @@ export async function runParents() {
   hide('[data-b=ctitle]', IN);
   pose(IN, P.view, .7);
   qs.forEach((li, i) => {
-    if (mobile) tl.to(li, { opacity: 0, y: -20, duration: .2 }, IN);
-    else tl.to(li, { '--r': 0, '--k': .1, opacity: 0, duration: .55, ease: 'power2.in' }, IN + .05 + i * .04);
+    if (mobile) tl.to(li, { autoAlpha: 0, y: -20, duration: .2 }, IN);
+    else tl.to(li, { '--r': 0, '--k': .1, autoAlpha: 0, duration: .55, ease: 'power2.in' }, IN + .05 + i * .04);
   });
   show('[data-b=couter]', IN + .55);
   tl.set({}, {}, IN + 1.6);
@@ -152,6 +171,12 @@ export async function runParents() {
   // ↓ / the down button: the hero; the title, each question while it has the screen, the closing line; the report
   // card settled, then the Parent Dashboard fully revealed; then the sections below.
   const STORY_STEPS = [.6, ...qs.map((li, i) => C0 + i * STEP + .55), IN + 1.0];
+  // Phones: a swipe moves on one whole beat (a question fully in, the report card settled, the dashboard fully
+  // revealed), never leaving one half shown
+  if (mobile) {
+    life.undo.push(snapToStops(storyST, lenis, [0, ...STORY_STEPS, tl.duration()], { to: tl.duration() }));
+    life.undo.push(snapToStops(revealTl.scrollTrigger, lenis, [0, .16, .97, revealTl.duration()], { to: revealTl.duration() }));
+  }
   life.undo.push(registerStepper({
     lenis,
     stops: () => [

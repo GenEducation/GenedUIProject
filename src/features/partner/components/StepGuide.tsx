@@ -143,8 +143,11 @@ export function StepTodo({
   onAcceptCorrection,
   onWrite,
   onAsk,
+  showAsk = true,
 }: {
   step: StepActions;
+  /** False where the page has its own "Ask Zoovi" control and its own note while Zoovi writes: one of each, not two. */
+  showAsk?: boolean;
   /** Steps Zoovi is writing questions for right now (``*``: the whole chapter). */
   generating?: Set<string>;
   busy: string | null;
@@ -169,7 +172,7 @@ export function StepTodo({
         aria-label="What this step needs"
         className="flex flex-col divide-y divide-amber-200/70"
       >
-        {writingHere && (
+        {writingHere && showAsk && (
           <li role="status" className="pb-2 text-xs font-bold text-violet-700">
             Zoovi is writing questions for this step. They appear here for your
             decision when ready; you can write your own meanwhile.
@@ -236,7 +239,7 @@ export function StepTodo({
           </li>
         ))}
       </ul>
-      {canAsk && (
+      {canAsk && showAsk && (
         <div className="flex flex-wrap items-center gap-2 border-t border-amber-200/70 pt-3">
           <Button
             size="sm"
