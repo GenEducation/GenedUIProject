@@ -27,7 +27,11 @@ import { groupByKind, summarize } from "../utils/releaseSummary";
 import { buildLookup, type ReleaseLookup } from "../utils/releaseDetails";
 import { ReleaseProposalDetails } from "./ReleaseProposalDetails";
 import { RedrawTallyBar } from "./visuals/RedrawTallyBar";
-import { ReadyForStudents } from "./DeviceFit";
+import {
+  ReadyForStudents,
+  conceptNames,
+  type ConceptNames,
+} from "./DeviceFit";
 import { openRedrawsFrom, openRedrawsText } from "../utils/redrawTally";
 import type { VisualRedrawTally } from "../types/visuals";
 import type { Subject } from "../store/usePartnerStore";
@@ -176,6 +180,23 @@ function ReleaseBody({
     }
   };
 
+  // A step short on a surface names its concepts; the release only has their keys, the bank has their titles.
+  const [names, setNames] = useState<ConceptNames | undefined>(undefined);
+  const anyShort = !!data?.readiness?.some((r) => !r.ready);
+  useEffect(() => {
+    if (!anyShort || names) return;
+    let gone = false;
+    sourcesService
+      .bank(subject.source_id)
+      .then((pkg) => {
+        if (!gone) setNames(conceptNames(pkg.nodes));
+      })
+      .catch(() => {}); // the gaps still read without names
+    return () => {
+      gone = true;
+    };
+  }, [anyShort, names, subject.source_id]);
+
   const proposals = useMemo(() => data?.proposals ?? [], [data]);
   // Names for the ids parts point at (a question's concepts, a step's sections…), from the whole release.
   const lookup = useMemo(() => buildLookup(proposals), [proposals]);
@@ -296,7 +317,7 @@ function ReleaseBody({
               </div>
             )}
 
-            <ReadyForStudents readiness={data.readiness} />
+            <ReadyForStudents readiness={data.readiness} names={names} />
 
             <div className="grid grid-cols-3 gap-2.5">
               <Count

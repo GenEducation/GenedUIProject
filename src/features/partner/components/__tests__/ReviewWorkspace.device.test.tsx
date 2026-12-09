@@ -88,6 +88,128 @@ async function acceptLong() {
 }
 
 describe("Review questions — the Zoovi device", () => {
+  it("moves back and forth between fixes, and jumps to one from its dot", async () => {
+    const LONG2 = `${LONG} SYNTHETIC second.`;
+    bank = {
+      ...bank,
+      questions: [
+        { ...q("long", LONG, false), state: "accepted" },
+        { ...q("long2", LONG2, false), state: "accepted" },
+      ],
+    };
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /Fix them/ }));
+    const run = await screen.findByRole("region", { name: "Device fixes" });
+    const card = () => within(run).getByRole("article").getAttribute("aria-label");
+    expect(within(run).getByText("Fix 1 of 2")).toBeTruthy();
+    expect(card()).toBe(LONG);
+    expect((within(run).getByRole("button", { name: "Previous fix" }) as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(within(run).getByRole("button", { name: "Next fix" }));
+    expect(within(run).getByText("Fix 2 of 2")).toBeTruthy();
+    expect(card()).toBe(LONG2);
+    expect((within(run).getByRole("button", { name: "Next fix" }) as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(within(run).getByRole("button", { name: "Previous fix" }));
+    expect(card()).toBe(LONG);
+    fireEvent.click(within(run).getByRole("button", { name: "Go to fix 2" }));
+    expect(card()).toBe(LONG2);
+  });
+
+  it("never offers a second request while Zoovi is writing for the step, and a refused one reads as already asked", async () => {
+    const PICTURE = "SYNTHETIC: a question with a picture the device cannot show?";
+    const withFigure = (id: string, prompt: string) => ({
+      ...q(id, prompt, false),
+      state: "accepted" as const,
+      device: { [P]: { eligible: false, refusal: "figure_linked" } },
+    });
+    bank = { ...bank, questions: [withFigure("pic1", PICTURE), withFigure("pic2", `${PICTURE} SYNTHETIC two`)] };
+    let refills = 0;
+    server.use(
+      http.post("*/v1/sources/:id/bank/refill", () => {
+        refills += 1;
+        // The backend's answer when the step already has an open request.
+        if (refills > 1)
+          return HttpResponse.json(
+            { error_code: "conflict", message: "More questions are already being prepared for this part." },
+            { status: 409 },
+          );
+        bank = { ...bank, runs: [{ run_id: "r1", state: "queued", section_key: "s1", created_at: new Date().toISOString() }] } as unknown as BankPackage;
+        return HttpResponse.json(bank);
+      }),
+    ); // prettier-ignore
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /Fix them/ }));
+    const run = await screen.findByRole("region", { name: "Device fixes" });
+    fireEvent.click(await within(run).findByRole("button", { name: "Ask Zoovi for a device-ready one" }));
+    expect(await within(run).findByText(/Zoovi is writing a device-ready one/)).toBeTruthy();
+
+    // The other fix in the same step: no button to press again, just where things stand.
+    fireEvent.click(within(run).getByRole("button", { name: "Next fix" }));
+    expect(await within(run).findByText(/Zoovi is already writing new questions for this step/)).toBeTruthy();
+    expect(within(run).queryByRole("button", { name: "Ask Zoovi for a device-ready one" })).toBeNull();
+    expect(screen.queryByText("More questions are already being prepared for this part.")).toBeNull();
+    expect(refills).toBe(1);
+  });
+
+  it("a request refused because Zoovi is already writing (asked elsewhere) is not an error", async () => {
+    bank = {
+      ...bank,
+      questions: [{ ...q("pic1", "SYNTHETIC: a picture question?", false), state: "accepted",
+                    device: { [P]: { eligible: false, refusal: "figure_linked" } } }],
+    } as BankPackage; // prettier-ignore
+    server.use(
+      http.post("*/v1/sources/:id/bank/refill", () => {
+        // Another tab asked a moment ago: the backend has the open request this view hasn't seen yet.
+        bank = { ...bank, runs: [{ run_id: "r1", state: "queued", section_key: "s1", created_at: new Date().toISOString() }] } as unknown as BankPackage;
+        return HttpResponse.json(
+          { error_code: "conflict", message: "More questions are already being prepared for this part." },
+          { status: 409 },
+        );
+      }),
+    ); // prettier-ignore
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /Fix it/ }));
+    const run = await screen.findByRole("region", { name: "Device fixes" });
+    fireEvent.click(await within(run).findByRole("button", { name: "Ask Zoovi for a device-ready one" }));
+    expect(await within(run).findByText(/Zoovi is writing a device-ready one/)).toBeTruthy();
+    expect(screen.queryByText("More questions are already being prepared for this part.")).toBeNull();
+  });
+
+  it("moves between fixes with the arrow keys, never while typing, and keeps focus on the fix", async () => {
+    const LONG2 = `${LONG} SYNTHETIC second.`;
+    bank = {
+      ...bank,
+      questions: [
+        { ...q("long", LONG, false), state: "accepted" },
+        { ...q("long2", LONG2, false), state: "accepted" },
+      ],
+    };
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /Fix them/ }));
+    const run = await screen.findByRole("region", { name: "Device fixes" });
+    const card = () => within(run).getByRole("article");
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(card().getAttribute("aria-label")).toBe(LONG2);
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(card().getAttribute("aria-label")).toBe(LONG);
+
+    // A key typed in a field stays in the field.
+    const field = document.createElement("input");
+    document.body.appendChild(field);
+    fireEvent.keyDown(field, { key: "ArrowRight" });
+    expect(card().getAttribute("aria-label")).toBe(LONG);
+    field.remove();
+
+    // Next from the keyboard on the last move: the button goes disabled, so focus lands on the new fix, not the page.
+    const nextBtn = within(run).getByRole("button", { name: "Next fix" });
+    nextBtn.focus();
+    fireEvent.click(nextBtn);
+    await waitFor(() => expect(document.activeElement).toBe(card()));
+    expect(card().getAttribute("aria-label")).toBe(LONG2);
+  });
+
   it("offers the fix on the draft itself: one click shortens it and accepts it, and the chapter never needs warning", async () => {
     open();
     // The fitting question is the card in front, though the backend listed the too-long one first.

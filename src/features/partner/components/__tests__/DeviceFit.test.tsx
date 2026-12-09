@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type {
   BankConcept,
+  BankNode,
   BankQuestion,
   ConceptPoolSurface,
   DeviceLimits,
@@ -14,6 +15,8 @@ import {
   QuestionDeviceChips,
   ReadyForStudents,
   conceptName,
+  conceptNames,
+  deviceShortConcepts,
   devicesNeeded,
 } from "../DeviceFit";
 
@@ -228,6 +231,71 @@ describe("ready for students", () => {
     const { container } = render(<ReadyForStudents readiness={[]} />);
     expect(container).toBeEmptyDOMElement();
     expect(conceptName("s1:c1")).toBe("c1");
+  });
+});
+
+describe("device gaps named for the partner", () => {
+  const short = (concept_key: string) => ({
+    surface: DEVICE_PROFILE,
+    ready: false,
+    steps: [
+      {
+        section_key: "p2",
+        title: "SYNTHETIC step",
+        ready: false,
+        gaps: [
+          {
+            concept_key,
+            alternate: "needs_alternate" as const,
+            families: 2,
+            strong_families: 1,
+          },
+        ],
+      },
+    ],
+  });
+
+  it("names a short concept by its title from the bank", () => {
+    const node = {
+      section_key: "p2",
+      concepts: [concept(pool(), "SYNTHETIC grid fractions")].map((c) => ({
+        ...c,
+        concept_key: "a5923437f1d2",
+      })),
+    } as BankNode;
+    render(
+      <ReadyForStudents
+        readiness={[short("a5923437f1d2")]}
+        names={conceptNames([node])}
+      />,
+    );
+    expect(
+      screen.getByText(/SYNTHETIC grid fractions needs 1 more accepted question/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/a5923437f1d2/)).not.toBeInTheDocument();
+  });
+
+  it("never shows a bare internal id when the title is unknown", () => {
+    render(<ReadyForStudents readiness={[short("a5923437f1d2")]} />);
+    expect(
+      screen.getByText(/One concept needs 1 more accepted question/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/a5923437f1d2/)).not.toBeInTheDocument();
+  });
+
+  it("counts the concepts short on the device from accepted questions only", () => {
+    const ready = concept(pool(), "SYNTHETIC ready");
+    const shortOne = {
+      ...concept(pool(), "SYNTHETIC short"),
+      pool_accepted: {
+        web: pool(),
+        [DEVICE_PROFILE]: pool({ alternate: "needs_alternate", families: 2 }),
+      },
+    };
+    const held = { ...concept(pool({ alternate: "not_completable" }), "SYNTHETIC held"), status: "held" as const };
+    expect(deviceShortConcepts([ready, shortOne, held]).map((c) => c.title)).toEqual([
+      "SYNTHETIC short",
+    ]);
   });
 });
 

@@ -52,8 +52,9 @@ export function ReviewWorkspace({
 
   // Pin what is first shown, so a decision never swaps the step under the partner's cursor.
   useEffect(() => {
+    // Functional: a click that lands before this effect runs (Fix them, a step) must win over the first step shown.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- pin the first step shown, once the steps arrive
-    if (picked === null && model.loaded && fallback) setPicked(fallback);
+    if (picked === null && model.loaded && fallback) setPicked((p) => p ?? fallback);
   }, [picked, model.loaded, fallback]);
 
   // The open step just turned done: say so, then open the next step that needs the partner (or the finish screen).

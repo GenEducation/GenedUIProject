@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Monitor, Smartphone } from "lucide-react";
 import type {
   BankConcept,
+  BankNode,
   BankQuestion,
   ConceptGap,
   ConceptPoolSurface,
@@ -194,15 +195,11 @@ const STATUS: Record<
   },
 };
 
-/** Per concept: can a learner finish it on the device? Counted from accepted questions; drafts are shown as what accepting adds. */
-export function DeviceReadiness({
-  concepts,
-  limits,
-}: {
-  concepts: BankConcept[];
-  limits?: DeviceLimits;
-}) {
-  const rows = concepts
+const isReady = (p?: ConceptPoolSurface) => p?.alternate === "resilient";
+
+/** The planned concepts that have device pool data, with their device pool counting accepted questions, and with drafts. */
+function devicePools(concepts: BankConcept[]) {
+  return concepts
     .filter((c) => c.status === "planned" && c.pool)
     .map((c) => {
       const withDrafts = c.pool?.[DEVICE_PROFILE];
@@ -213,8 +210,28 @@ export function DeviceReadiness({
           : (c.pool_accepted?.[DEVICE_PROFILE] ?? undefined);
       return { c, accepted, withDrafts };
     });
+}
+
+/**
+ * The concepts a learner cannot yet finish on the device from the accepted questions: the same count the publish screen's
+ * "Ready for students" makes per step, so the review can say it before the partner gets there.
+ */
+export function deviceShortConcepts(concepts: BankConcept[]): BankConcept[] {
+  return devicePools(concepts)
+    .filter((r) => !isReady(r.accepted))
+    .map((r) => r.c);
+}
+
+/** Per concept: can a learner finish it on the device? Counted from accepted questions; drafts are shown as what accepting adds. */
+export function DeviceReadiness({
+  concepts,
+  limits,
+}: {
+  concepts: BankConcept[];
+  limits?: DeviceLimits;
+}) {
+  const rows = devicePools(concepts);
   if (rows.length === 0) return null;
-  const isReady = (p?: ConceptPoolSurface) => p?.alternate === "resilient";
   const ready = rows.filter((r) => isReady(r.accepted)).length;
   const afterDrafts = rows.filter((r) => isReady(r.withDrafts)).length;
   return (
@@ -291,7 +308,32 @@ export function conceptName(key: string): string {
   return name.replace(/[-_]+/g, " ").trim() || key;
 }
 
-function gapText(g: ConceptGap): string {
+/** Concept names by step and concept key, from the bank package, for the publish screen's gaps. */
+export type ConceptNames = Map<string, string>;
+const nameKey = (sectionKey: string, conceptKey: string) =>
+  `${sectionKey}\u0000${conceptKey}`;
+
+export function conceptNames(nodes: BankNode[]): ConceptNames {
+  const names: ConceptNames = new Map();
+  for (const n of nodes)
+    for (const c of n.concepts)
+      if (c.title) names.set(nameKey(n.section_key, c.concept_key), c.title);
+  return names;
+}
+
+/** A gap's concept for a partner: its title when known; never a bare internal id. */
+function gapName(
+  sectionKey: string,
+  conceptKey: string,
+  names?: ConceptNames,
+): string {
+  const title = names?.get(nameKey(sectionKey, conceptKey));
+  if (title) return title;
+  const name = conceptName(conceptKey);
+  return /^[0-9a-f]{8,}$/i.test(name.replace(/\s+/g, "")) ? "One concept" : name;
+}
+
+function gapText(g: ConceptGap, sectionKey: string, names?: ConceptNames): string {
   const need = devicesNeeded({
     units: 0,
     clean_path: false,
@@ -299,7 +341,7 @@ function gapText(g: ConceptGap): string {
     strong_families: g.strong_families,
     alternate: g.alternate,
   });
-  return `${conceptName(g.concept_key)} needs ${need} more accepted question${need === 1 ? "" : "s"}`;
+  return `${gapName(sectionKey, g.concept_key, names)} needs ${need} more accepted question${need === 1 ? "" : "s"}`;
 }
 
 /**
@@ -308,8 +350,11 @@ function gapText(g: ConceptGap): string {
  */
 export function ReadyForStudents({
   readiness,
+  names,
 }: {
   readiness: SurfaceReadiness[] | undefined;
+  /** Concept titles from the bank package; without them a gap still reads, just less specifically. */
+  names?: ConceptNames;
 }) {
   if (!readiness || readiness.length === 0) return null;
   return (
@@ -352,7 +397,11 @@ export function ReadyForStudents({
                       <span className="font-bold">
                         {st.section_key} {st.title}
                       </span>
-                      : {st.gaps.map(gapText).join("; ")}.
+                      :{" "}
+                      {st.gaps
+                        .map((g) => gapText(g, st.section_key, names))
+                        .join("; ")}
+                      .
                     </li>
                   ))}
                 </ul>

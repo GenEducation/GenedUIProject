@@ -28,7 +28,7 @@ import type {
 type ZooviItem = Extract<TodoItem, { kind: "zoovi" }>;
 
 /** True while the partner is typing somewhere: keys then belong to the field, not the deck. */
-function typing(target: EventTarget | null): boolean {
+export function typing(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 }

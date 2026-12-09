@@ -76,7 +76,10 @@ export function StepView({
         ? "textbook"
         : "accepted",
   );
-  const [panel, setPanel] = useState<"goals" | "details" | null>(null);
+  // A step that isn't ready on the device opens on its details, where the device check says which concept is short.
+  const [panel, setPanel] = useState<"goals" | "details" | null>(
+    step.deviceShort > 0 && hasDetails(step) ? "details" : null,
+  );
   /** A question being written or rewritten in this step, and what saving it does. */
   const [form, setForm] = useState<
     | { kind: "write"; target: WriteTarget }

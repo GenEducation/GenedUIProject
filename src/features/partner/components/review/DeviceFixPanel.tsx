@@ -229,10 +229,12 @@ export function DeviceFixPanel({
           </Button>
           {keep}
         </div>
-      ) : asked ? (
+      ) : asked || model.writingFor(q.section_key) ? (
         <div className="flex flex-wrap items-center gap-2">
           <p role="status" className="flex-1 text-[12.5px] font-bold text-violet-800">
-            Zoovi is writing a device-ready one. It arrives in this step marked New.
+            {asked
+              ? "Zoovi is writing a device-ready one. It arrives in this step marked New."
+              : "Zoovi is already writing new questions for this step. They arrive marked New; if none fits the device, ask again then."}
           </p>
           {keep}
         </div>

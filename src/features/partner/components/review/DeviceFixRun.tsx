@@ -5,10 +5,11 @@
  * Zoovi device (only the ones its concepts need, never the spares); "Fix them" walks through exactly those, one at a time, each
  * with its fix already made, and ends on "Chapter is device-ready". Spares are offered after that, never before.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, Check, Smartphone, SkipForward } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Smartphone, SkipForward } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { typing } from "./Deck";
 import { DeviceFixPanel } from "./DeviceFixPanel";
 import { ZooviCard, chip } from "./cards";
 import { deviceFixes, isLengthFix } from "./deviceFix";
@@ -56,24 +57,73 @@ export function DeviceFixRun({
   /** Put off for now: still counted, shown again on "Go through them again". */
   const [skipped, setSkipped] = useState<Set<string>>(() => new Set());
   const pool = model.fixes.filter((f) => (mode === "needed" ? f.needed : !f.needed));
-  const list = pool.filter((f) => !skipped.has(f.q.question_id));
-  // The run's size is what there was when it started, so "Fix 2 of 3" keeps counting as fixes land.
-  const [started, setStarted] = useState(() => list.length);
-  const total = Math.max(started, list.length);
-  const current = list[0];
-  const position = total - list.length + 1;
+  const byId = new Map(pool.map((f) => [f.q.question_id, f]));
+  // The run keeps the order it started with, so "Fix 2 of 3" keeps counting as fixes land and Previous/Next stay put.
+  // A fix that appears mid-run (a concept newly short) joins at the end.
+  const [started, setStarted] = useState<string[]>(() => pool.map((f) => f.q.question_id));
+  const order = [...started, ...pool.map((f) => f.q.question_id).filter((id) => !started.includes(id))];
+  /** Where the partner is in `order`; the fix shown is the first one still open from here. */
+  const [cursor, setCursor] = useState(0);
+
+  const isOpen = (id: string) => byId.has(id) && !skipped.has(id);
+  const openAt = order.map((id, i) => ({ id, i })).filter((x) => isOpen(x.id));
+  const here = openAt.find((x) => x.i >= cursor) ?? openAt[0];
+  const current = here ? byId.get(here.id) : undefined;
+  const prev = here ? [...openAt].reverse().find((x) => x.i < here.i) : undefined;
+  const next = here ? openAt.find((x) => x.i > here.i) : undefined;
+  const total = order.length;
+  const position = (here?.i ?? 0) + 1;
 
   // The fix after this one is made while the partner reads this one.
   const { prefetchSuggestion } = model;
-  const nextQ = list[1]?.q;
+  const nextQ = next ? byId.get(next.id)?.q : undefined;
   useEffect(() => {
     if (nextQ && isLengthFix(nextQ)) prefetchSuggestion(nextQ);
   }, [nextQ, prefetchSuggestion]);
 
+  /** Move to the fix at `i` in the run. */
+  const go = (i: number | undefined) => {
+    if (i !== undefined) setCursor(i);
+  };
+
+  // ← and → move between fixes, unless the keys belong to a field or a control that uses arrows itself.
+  useEffect(() => {
+    if (!here) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || typing(e.target)) return;
+      const el = e.target as HTMLElement | null;
+      if (el?.closest?.("[role=radiogroup],[role=listbox],[role=slider],[role=tablist],[role=menu],[role=dialog] [role=dialog]"))
+        return;
+      if (e.key === "ArrowRight" && next) go(next.i);
+      else if (e.key === "ArrowLeft" && prev) go(prev.i);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  // When a move leaves focus nowhere (on the page, or on a button that just became disabled), it lands on the new card,
+  // so the next Tab starts from the fix in front rather than the top of the page.
+  const card = useRef<HTMLElement>(null);
+  const shownId = current?.q.question_id;
+  useEffect(() => {
+    const active = document.activeElement as HTMLElement | null;
+    if (!shownId || !active) return;
+    const lost = active === document.body || (active as HTMLButtonElement).disabled;
+    const inNav = !!active.closest?.("nav[aria-label='Move between fixes']");
+    if (lost || (inNav && (active as HTMLButtonElement).disabled)) card.current?.focus({ preventScroll: true });
+  }, [shownId]);
+
   const switchTo = (m: "needed" | "spares") => {
     setMode(m);
     setSkipped(new Set());
-    setStarted(model.fixes.filter((f) => (m === "needed" ? f.needed : !f.needed)).length);
+    setStarted(model.fixes.filter((f) => (m === "needed" ? f.needed : !f.needed)).map((f) => f.q.question_id));
+    setCursor(0);
+  };
+  const again = () => {
+    setSkipped(new Set());
+    setCursor(0);
   };
 
   if (!current) {
@@ -108,7 +158,7 @@ export function DeviceFixRun({
         </p>
         <div className="flex flex-wrap justify-center gap-2">
           {!allDone && (
-            <Button variant="secondary" onClick={() => setSkipped(new Set())}>
+            <Button variant="secondary" onClick={again}>
               Go through them again
             </Button>
           )}
@@ -134,17 +184,74 @@ export function DeviceFixRun({
           {mode === "needed" ? "Make the chapter device-ready" : "Optional device fixes"}
         </h2>
         <span className="flex-1" />
-        <span className="text-[12.5px] font-black tabular-nums text-[#1D6315]/55">
-          Fix {position} of {total}
-        </span>
-        <span className="flex gap-1" aria-hidden>
-          {Array.from({ length: total }, (_, i) => (
-            <span
-              key={i}
-              className={`h-1.5 rounded-full ${i < position - 1 ? "w-3 bg-emerald-500" : i === position - 1 ? "w-5 bg-amber-500" : "w-3 bg-[#1D6315]/12"}`}
-            />
-          ))}
-        </span>
+        <nav aria-label="Move between fixes" className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="tertiary"
+            iconOnly
+            aria-label="Previous fix"
+            aria-keyshortcuts="ArrowLeft"
+            title="Previous fix (←)"
+            disabled={!prev}
+            onClick={() => go(prev?.i)}
+          >
+            <ChevronLeft size={16} aria-hidden />
+          </Button>
+          <span className="text-[12.5px] font-black tabular-nums text-[#1D6315]/55" aria-live="polite">
+            Fix {position} of {total}
+          </span>
+          <span className="flex items-center gap-1">
+            {order.map((id, i) => {
+              const done = !byId.has(id);
+              const on = i === here?.i;
+              const tone = on
+                ? "w-5 bg-amber-500"
+                : done
+                  ? "w-3 bg-emerald-500"
+                  : skipped.has(id)
+                    ? "w-3 bg-[#1D6315]/25"
+                    : "w-3 bg-[#1D6315]/12 hover:bg-[#1D6315]/30";
+              return done || on ? (
+                <span key={id} aria-hidden className={`h-1.5 rounded-full ${tone}`} />
+              ) : (
+                // eslint-disable-next-line no-restricted-syntax -- a 12px progress dot: Button's padding and sizes don't fit it
+                <button
+                  key={id}
+                  type="button"
+                  tabIndex={-1}
+                  aria-label={`Go to fix ${i + 1}${skipped.has(id) ? " (put off)" : ""}`}
+                  onClick={() => {
+                    if (skipped.has(id))
+                      setSkipped((s) => {
+                        const n = new Set(s);
+                        n.delete(id);
+                        return n;
+                      });
+                    setCursor(i);
+                  }}
+                  className="grid h-4 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                >
+                  <span className={`block h-1.5 rounded-full transition-colors ${tone}`} />
+                </button>
+              );
+            })}
+          </span>
+          <Button
+            size="sm"
+            variant="tertiary"
+            iconOnly
+            aria-label="Next fix"
+            aria-keyshortcuts="ArrowRight"
+            title="Next fix (→)"
+            disabled={!next}
+            onClick={() => go(next?.i)}
+          >
+            <ChevronRight size={16} aria-hidden />
+          </Button>
+          <span aria-hidden className="hidden text-[10.5px] font-bold text-[#1D6315]/35 md:inline">
+            ← → to move
+          </span>
+        </nav>
       </header>
 
       <motion.article
@@ -152,8 +259,10 @@ export function DeviceFixRun({
         initial={{ opacity: 0, x: 24 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.22, ease: [0.2, 0.7, 0.2, 1] }}
+        ref={card}
+        tabIndex={-1}
         aria-label={current.q.question.body.prompt}
-        className="flex flex-col gap-4 rounded-[22px] border border-[#1D6315]/8 bg-white p-5 shadow-[0_1px_2px_rgba(29,99,21,0.05),0_12px_32px_-18px_rgba(29,99,21,0.35)]"
+        className="flex flex-col gap-4 rounded-[22px] border border-[#1D6315]/8 bg-white p-5 outline-none focus-visible:ring-2 focus-visible:ring-amber-500 shadow-[0_1px_2px_rgba(29,99,21,0.05),0_12px_32px_-18px_rgba(29,99,21,0.35)]"
       >
         <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#1D6315]/55">
           <span className="font-bold">
@@ -178,7 +287,10 @@ export function DeviceFixRun({
             size="sm"
             variant="tertiary"
             leadingIcon={<SkipForward size={14} />}
-            onClick={() => setSkipped((prev) => new Set(prev).add(current.q.question_id))}
+            onClick={() => {
+              setSkipped((s) => new Set(s).add(current.q.question_id));
+              setCursor((here?.i ?? 0) + 1);
+            }}
           >
             Skip for now
           </Button>

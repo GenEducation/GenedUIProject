@@ -195,7 +195,7 @@ export default function PartnerIngestionHarness() {
           // The chapter in review: its questions wait on the partner.
           source(7, "Fractions (in review)", { state: "ready", partner_state: "needs_you", partner_actions: ["approve_questions"] }),
           // One chapter in each other state, so every row can be seen.
-          source(8, "Data Handling", { state: "ready", partner_state: "needs_you", partner_actions: ["outcome_check", "review_pictures", "fix_edition_label"] }),
+          source(8, "Data Handling", { lo_codes: ["CBSE-G6-MATH-DH-01", "CBSE-G6-MATH-DH-02"], state: "ready", partner_state: "needs_you", partner_actions: ["outcome_check", "review_pictures", "fix_edition_label"] }),
           source(9, "Patterns in Mathematics", { state: "stopped" as SourceView["state"], partner_state: "needs_you", partner_actions: ["resume"] }),
           source(10, "Lines and Angles", { state: "ready", partner_state: "gened_problem", partner_actions: [] }),
           source(11, "Prime Time", { state: "ready", partner_state: "live", partner_actions: [], release: { batch_id: "live-batch", state: "published", staged_at: "2026-10-01T08:00:00Z", published_at: "2026-10-02T08:00:00Z" } }),
@@ -212,6 +212,30 @@ export default function PartnerIngestionHarness() {
         ]).map((x) =>
         stopped.has(x.source_id) ? { ...x, state: "stopped" as SourceView["state"], partner_state: "needs_you", partner_actions: ["resume"] } : x,
       );
+      // Data Handling's outcome check: one outcome found, two topics outside the chosen outcomes, one section.
+      if (path.endsWith("/preview-8/outcome-check") && method === "GET")
+        return json({
+          pending: true,
+          found: [{ lo_code: "CBSE-G6-MATH-DH-01", name: "SYNTHETIC: Reads a pictograph", page: 3, quote: "SYNTHETIC: Each picture stands for 5 children.", concept: "Pictographs" }],
+          not_found: [{ lo_code: "CBSE-G6-MATH-DH-02", name: null, reason: "SYNTHETIC: no page of this chapter draws a bar graph.", kept_pages: [], still_not_found: false }],
+          also_taught: [
+            { key: "s1:tally", title: "SYNTHETIC: Tally marks", section_key: "s1", suggested_lo_code: "CBSE-G6-MATH-DH-04", supporting: false },
+            { key: "s2:family", title: "SYNTHETIC: Identify family relationships", section_key: "s2", suggested_lo_code: null, supporting: false },
+          ],
+          supporting_sections: [{ section_key: "s2", title: "SYNTHETIC: A family survey", concept_keys: ["s2:family"], choice: null }],
+        }); // prettier-ignore
+      // Confirming the outcome check: GenEd carries on (here: the chapter goes back to working).
+      if (path.endsWith("/preview-8/outcome-check") && method === "POST") {
+        const item = listed().find((x) => x.source_id === "preview-8")!;
+        return json({ ...item, state: "running", partner_state: "working", partner_actions: [] });
+      }
+      // The outcomes of the chapter's board, subject and grade, so the check shows names rather than codes.
+      if (path.endsWith("/v1/sources/learning-outcomes"))
+        return json([
+          ["CBSE-G6-MATH-DH-01", "SYNTHETIC: Reads a pictograph"],
+          ["CBSE-G6-MATH-DH-02", "SYNTHETIC: Draws and reads a bar graph"],
+          ["CBSE-G6-MATH-DH-04", "SYNTHETIC: Records data with tally marks"],
+        ].map(([code, name]) => ({ code, name, competency_code: "C", competency_name: "SYNTHETIC" })));
       const one = /\/v1\/sources\/(preview-\d+)(\/stop|\/ingestions)?$/.exec(path);
       if (one) {
         const [, id, act] = one;

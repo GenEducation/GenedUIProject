@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { asError } from "@/utils/errors";
+import { ApiRequestError } from "@/utils/authFetch";
 import { sourcesService } from "../../services/sourcesService";
 import { usePartnerStore } from "../../store/usePartnerStore";
 import { pendingSteps } from "../GenerationStatus";
@@ -208,7 +209,14 @@ export function useReviewModel({
   const [askedGoal, setAskedGoal] = useState<Record<string, string | null>>({});
   const ask = (sectionKey: string, hints: string[] = [], goal: string | null = null) => {
     setAskedGoal((m) => ({ ...m, [sectionKey]: goal }));
-    return act(`more:${sectionKey}`, () => sourcesService.refillPart(sourceId, sectionKey, hints));
+    return act(`more:${sectionKey}`, () =>
+      sourcesService.refillPart(sourceId, sectionKey, hints).catch((e) => {
+        // 409: Zoovi is already writing for this step (one request per step at a time). The ask has landed, so it isn't an
+        // error: reload, and the step shows Zoovi writing like any other request.
+        if (e instanceof ApiRequestError && e.status === 409) return sourcesService.bank(sourceId);
+        throw e;
+      }),
+    );
   };
   /** The goal Zoovi was asked to write for in this step, or null when it was asked for the whole step. */
   const askedFor = (sectionKey: string): string | null => askedGoal[sectionKey] ?? null;
@@ -378,6 +386,8 @@ export function useReviewModel({
 
   // ---- The chapter as steps. ----
   const generating = useMemo(() => pendingSteps(runs), [runs]);
+  /** Zoovi has an open question request for this step (or for the whole chapter): asking again would be refused. */
+  const writingFor = (sectionKey: string) => generating.has(sectionKey) || generating.has("*");
   const work = useMemo(
     () => ({ answers, added, removedKeys, pictureChoices }),
     [answers, added, removedKeys, pictureChoices],
@@ -471,6 +481,7 @@ export function useReviewModel({
     reload: loadBank,
     arrived,
     clearArrived,
+    writingFor,
     // the device
     fixes,
     neededFixes,

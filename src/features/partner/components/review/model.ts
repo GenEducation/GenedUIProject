@@ -4,6 +4,7 @@
  * authoring response and the partner's unsaved textbook work, so it can be tested without rendering anything.
  */
 import { needLabel, waitsOnPlan } from "../StepGuide";
+import { deviceShortConcepts } from "../DeviceFit";
 import { deviceFixes } from "./deviceFix";
 import { answerOf, draftOf, type AnswerDraft } from "./forms";
 import type {
@@ -83,6 +84,8 @@ export interface ReviewStep {
   node: BankNode | null;
   /** Questions here the device can't show and the chapter needs on it (not ones only adding a spare). */
   deviceFixes: number;
+  /** Concepts here a learner can't yet finish on the device from the accepted questions (what the publish screen flags). */
+  deviceShort: number;
 }
 
 /** The partner's textbook work, as typed (saved or not). */
@@ -250,10 +253,14 @@ export function buildSteps(input: {
                 ? (missing.length ? needLabel({ section_key: key, title, actions: missing }) : null) ??
                   "Needs questions"
                 : `${optionalLeft} to answer`;
+    // Only once Zoovi has written for the step: before that every concept is short and saying so is noise.
+    const short = node && !writing && group !== "gened" ? deviceShortConcepts(node.concepts).length : 0;
     const need =
       device && (group === "needs" || group === "done")
         ? `${baseNeed} · ${device} device ${device === 1 ? "fix" : "fixes"}`
-        : baseNeed;
+        : short && (group === "needs" || group === "done")
+          ? `${baseNeed} · ${short} not ready on the device`
+          : baseNeed;
 
     return {
       key,
@@ -273,6 +280,7 @@ export function buildSteps(input: {
       writing,
       node,
       deviceFixes: device,
+      deviceShort: short,
     };
   });
 }

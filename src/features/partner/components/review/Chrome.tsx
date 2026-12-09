@@ -468,13 +468,17 @@ function RailItem({ step, on, onPick }: { step: ReviewStep; on: boolean; onPick:
           {step.need}
         </span>
       </span>
-      {step.deviceFixes > 0 && (
+      {(step.deviceFixes > 0 || step.deviceShort > 0) && (
         <span
           className="flex shrink-0 items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-px text-[10px] font-black text-amber-900"
-          title={`${step.deviceFixes} ${step.deviceFixes === 1 ? "question needs" : "questions need"} a fix for the Zoovi device`}
+          title={
+            step.deviceFixes > 0
+              ? `${step.deviceFixes} ${step.deviceFixes === 1 ? "question needs" : "questions need"} a fix for the Zoovi device`
+              : `${step.deviceShort} ${step.deviceShort === 1 ? "concept needs" : "concepts need"} more accepted questions for the Zoovi device`
+          }
         >
           <Smartphone size={10} aria-hidden />
-          {step.deviceFixes}
+          {step.deviceFixes || step.deviceShort}
         </span>
       )}
       {fresh > 0 && (
