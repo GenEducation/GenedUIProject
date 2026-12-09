@@ -126,6 +126,21 @@ describe("FleetTable", () => {
     expect(onQuery).toHaveBeenCalledWith({ page: 3 });
   });
 
+  it("has no tab for a mode the fleet has no units in", () => {
+    render(
+      <FleetTable
+        page={fleetPage([pairedBot])}
+        loading={false}
+        query={{ page: 1, page_size: 25 }}
+        stats={{ ...fleetStats, total: 1, by_mode: { PERSONAL: 1 } }}
+        onQuery={onQuery}
+        onOpen={onOpen}
+      />,
+    );
+    const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
+    expect(tabs).toEqual(["All1", "Personal bots1"]);
+  });
+
   it("offers to clear when filters leave nothing", () => {
     renderTable({ page: 1, page_size: 25, connectivity: "OFFLINE", firmware: "NONE" }, []);
     expect(screen.getByText("No devices match.")).toBeInTheDocument();

@@ -52,7 +52,8 @@ export function DevicesView() {
     stats.error || (!stats.isLoading && stats.data === null ? "The server returned fleet counts in an unexpected format." : "");
 
   const staleAfter = duration(list.page?.diagnostic_stale_after_seconds);
-  const labGrace = duration(list.page?.lab_heartbeat_grace_seconds);
+  // The lab rule only matters while the fleet has a lab unit.
+  const labGrace = (stats.data?.by_mode.LAB ?? 0) > 0 ? duration(list.page?.lab_heartbeat_grace_seconds) : null;
 
   return (
     <div>

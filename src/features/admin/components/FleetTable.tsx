@@ -201,7 +201,10 @@ export function FleetTable({
   const counted = stats !== null && (active === 0 || (active === 1 && Boolean(query.mode)));
   const modeTabs = [
     { value: "", label: "All", count: counted ? stats.total : undefined },
-    ...(["PERSONAL", "LAB", "UNASSIGNED"] as FleetMode[]).map((m) => ({
+    // A mode with no units has no tab: a "Lab units 0" tab would suggest lab units are part of this fleet.
+    ...(["PERSONAL", "LAB", "UNASSIGNED"] as FleetMode[])
+      .filter((m) => stats === null || (stats.by_mode[m] ?? 0) > 0 || query.mode === m)
+      .map((m) => ({
       value: m,
       label: MODE_PLURAL[m],
       count: counted ? (stats.by_mode[m] ?? 0) : undefined,
