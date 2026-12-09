@@ -196,13 +196,15 @@ export function FleetTable({
   const pageCount = Math.max(1, Math.ceil(total / (query.page_size ?? PAGE_SIZE)));
   const firstShown = total === 0 ? 0 : (current - 1) * (query.page_size ?? PAGE_SIZE) + 1;
 
-  const byMode = stats?.by_mode ?? {};
+  // Fleet-wide counts fit the tabs only while no other filter narrows the list,
+  // and only when the server sent them: no stats is "unknown", never "0".
+  const counted = stats !== null && (active === 0 || (active === 1 && Boolean(query.mode)));
   const modeTabs = [
-    { value: "", label: "All", count: active === 0 || (active === 1 && query.mode) ? stats?.total : undefined },
+    { value: "", label: "All", count: counted ? stats.total : undefined },
     ...(["PERSONAL", "LAB", "UNASSIGNED"] as FleetMode[]).map((m) => ({
       value: m,
       label: MODE_PLURAL[m],
-      count: active === 0 || (active === 1 && query.mode) ? (byMode[m] ?? 0) : undefined,
+      count: counted ? (stats.by_mode[m] ?? 0) : undefined,
     })),
   ];
 
@@ -334,6 +336,14 @@ export function FleetTable({
             ))}
           </div>
         </div>
+      ) : !page ? (
+        // The list did not load. Saying "no devices" here would be a claim about the fleet.
+        <EmptyState
+          bare
+          icon={Search}
+          title="The device list did not load."
+          body="Nothing is shown rather than an empty fleet. Try Refresh; the error is above."
+        />
       ) : rows.length === 0 ? (
         <EmptyState
           bare

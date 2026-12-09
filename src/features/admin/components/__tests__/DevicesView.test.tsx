@@ -83,6 +83,9 @@ describe("DevicesView", () => {
     render(<DevicesView />);
     expect(await screen.findByText("Gateway timeout")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Devices" })).toBeInTheDocument();
+    // A failed load is never shown as an empty fleet.
+    expect(screen.queryByText("No devices yet.")).not.toBeInTheDocument();
+    expect(screen.getByText("The device list did not load.")).toBeInTheDocument();
   });
 
   it("keeps only the newest answer when filters change mid-request", async () => {
