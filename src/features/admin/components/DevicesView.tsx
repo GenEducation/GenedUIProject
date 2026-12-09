@@ -1,534 +1,173 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronRight, RefreshCw, TriangleAlert } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 
+import { Button } from "@/components/ui/Button";
+import { RelativeTime } from "@/components/shared/RelativeTime";
 import { usePolling } from "@/hooks/usePolling";
-import { getLabStats } from "../adminService";
-import { fetchAllDevices, FLEET_FETCH_CAP } from "../devices/fetchAllDevices";
-import type { AdminDeviceListItem, AdminLabStats } from "../devices/types";
-import { Column, DataTable } from "./DataTable";
-import { FleetTable } from "./FleetTable";
-import {
-  BySchoolChart,
-  ChartCard,
-  CHART_COLORS,
-  DonutChart,
-  FirmwareChart,
-  type FirmwareRow,
-  type StackedRow,
-} from "./DeviceCharts";
-import { LS_COLORS } from "../analytics/colors";
-import { Select } from "@/components/ui/Select";
-import {
-  ConnBadge,
-  connLabel,
-  deriveConn,
-  deriveService,
-  isHeartbeatStale,
-  relativeTime,
-  ServiceChip,
-  serviceLabel,
-  type ConnState,
-} from "./deviceHealth";
+import { getFleetStats, listFleet } from "../adminService";
+import { PageHeader } from "./ui/PageHeader";
+import { ErrorNote } from "./ui/EmptyState";
+import { FleetTable, PAGE_SIZE } from "./FleetTable";
+import { FleetOverview } from "../devices/fleet/FleetOverview";
+import { readPage, readStats } from "../devices/fleetShape";
+import { deviceHref } from "../devices/deviceRoute";
+import { duration } from "../devices/canonicalBadges";
+import type { FleetPage, FleetQuery, FleetRow } from "../devices/types";
 
-interface FleetData {
-  stats: AdminLabStats | null;
-  devices: AdminDeviceListItem[];
-  total: number;
-  truncated: boolean;
-}
+/** The fleet refreshes on its own this often while the tab is visible. A P4 reports every 10 min. */
+const REFRESH_MS = 60_000;
 
-/** Worst first — an admin opening this page is looking for problems. */
-const CONN_RANK: Record<ConnState, number> = {
-  NEEDS_ATTENTION: 0,
-  STALE: 1,
-  OFFLINE: 2,
-  ONLINE: 3,
-  REVOKED: 4,
-};
+const FIRST_QUERY: FleetQuery = { sort: "attention", page: 1, page_size: PAGE_SIZE };
 
-type SortKey = "severity" | "last_seen" | "label" | "school";
-
-const SORTS: { value: SortKey; label: string }[] = [
-  { value: "severity", label: "Sort: Problems first" },
-  { value: "last_seen", label: "Sort: Least recently seen" },
-  { value: "label", label: "Sort: Device name" },
-  { value: "school", label: "Sort: School" },
-];
-
-function StatCard({
-  label,
-  value,
-  sub,
-  accent = "neutral",
-  active,
-  onClick,
-}: {
-  label: string;
-  value: number | string;
-  sub?: string;
-  accent?: "neutral" | "good" | "warn" | "bad";
-  active?: boolean;
-  onClick?: () => void;
-}) {
-  const valueColor = {
-    neutral: "text-ink",
-    good: "text-emerald",
-    warn: "text-warning-ink",
-    bad: "text-danger-ink",
-  }[accent];
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={!onClick}
-      // KPI tiles and self-test chips can carry the same words ("Service
-      // required"), so tests need a way to address the tile specifically that
-      // does not depend on its styling classes.
-      data-kpi-tile={label}
-      className={`rounded-xl border p-4 text-left transition-colors ${
-        active
-          ? "border-emerald/60 bg-emerald/10"
-          : "border-border bg-paper enabled:hover:bg-canvas"
-      } ${onClick ? "cursor-pointer" : "cursor-default"}`}
-    >
-      <div className={`text-2xl font-bold ${valueColor}`}>{value}</div>
-      <div className="mt-1 text-[11px] font-medium uppercase tracking-wider text-muted">
-        {label}
-      </div>
-      {sub ? <div className="mt-0.5 text-[11px] text-muted-light">{sub}</div> : null}
-    </button>
-  );
-}
-
+/**
+ * Admin › Hardware › Devices: every unit the new backend knows, lab and
+ * personal alike, with the server's word on whether it is online, healthy and
+ * in need of someone.
+ */
 export function DevicesView() {
   const router = useRouter();
-  const [showRevoked, setShowRevoked] = useState(false);
-  const [sort, setSort] = useState<SortKey>("severity");
-  /** Set by clicking a KPI tile; filters the table to that cohort. */
-  const [tile, setTile] = useState<string>("");
+  const [query, setQuery] = useState<FleetQuery>(FIRST_QUERY);
 
-  const load = useCallback(async (): Promise<FleetData> => {
-    // Revoked units are fetched up front so the "Show revoked" toggle is instant
-    // and the revoked KPI reconciles against rows without a second round trip.
-    const [statsResult, fleet] = await Promise.all([
-      getLabStats().catch(() => null),
-      fetchAllDevices({ include_revoked: true }),
-    ]);
-    return {
-      stats: statsResult,
-      devices: fleet.devices,
-      total: fleet.total,
-      truncated: fleet.truncated,
-    };
+  const stats = usePolling(async () => readStats(await getFleetStats()), REFRESH_MS);
+  const list = useFleetPage(query);
+
+  const onQuery = useCallback((next: Partial<FleetQuery>) => {
+    setQuery((q) => ({ ...q, ...next, page: "page" in next ? next.page : 1 }));
   }, []);
 
-  const { data, error, isLoading, isRefreshing, lastUpdatedAt, refresh } = usePolling(load);
+  /** From the overview: one filter at a time, so a click shows exactly what was counted. */
+  const applyOnly = useCallback((next: Partial<FleetQuery>) => {
+    setQuery((q) => ({ sort: q.sort, page_size: q.page_size, page: 1, ...next }));
+  }, []);
 
-  const devices = useMemo(() => data?.devices ?? [], [data]);
-  const stats = data?.stats ?? null;
+  const refresh = () => {
+    stats.refresh();
+    list.refresh();
+  };
 
-  // Counts computed from the rows on screen. These must reconcile with the
-  // server's stats payload; where they can't (staleness), the tile wins.
-  const local = useMemo(() => {
-    const live = devices.filter((d) => !d.revoked_at);
-    return {
-      total: live.length,
-      online: live.filter((d) => deriveConn(d) === "ONLINE").length,
-      offline: live.filter((d) => d.health_status === "OFFLINE").length,
-      needsAttention: live.filter((d) => d.health_status === "NEEDS_ATTENTION").length,
-      stale: live.filter((d) => isHeartbeatStale(d)).length,
-      revoked: devices.length - live.length,
-      serviceRequired: live.filter((d) => deriveService(d) === "SERVICE_REQUIRED").length,
-      unknown: live.filter((d) => deriveService(d) === "UNKNOWN").length,
-      passing: live.filter((d) => deriveService(d) === "OK").length,
-    };
-  }, [devices]);
+  const statsError =
+    stats.error || (!stats.isLoading && stats.data === null ? "The server returned fleet counts in an unexpected format." : "");
 
-  const totalDevices = stats?.total_devices ?? local.total;
-  const onlineCount = stats?.by_health_status?.ONLINE ?? local.online;
-  const onlinePct = totalDevices > 0 ? Math.round((onlineCount / totalDevices) * 100) : 0;
-  const serviceRequiredCount = stats?.service_required ?? local.serviceRequired;
-  const unknownCount = stats?.self_test_unknown ?? local.unknown;
-  const passingCount = stats
-    ? Math.max(stats.total_devices - serviceRequiredCount - unknownCount, 0)
-    : local.passing;
-
-  const rows = useMemo(() => {
-    let out = devices.filter((d) => (showRevoked ? true : !d.revoked_at));
-
-    if (tile) {
-      out = out.filter((d) => {
-        switch (tile) {
-          case "online":
-            return deriveConn(d) === "ONLINE";
-          case "offline":
-            return !d.revoked_at && d.health_status === "OFFLINE";
-          case "needs_attention":
-            return !d.revoked_at && d.health_status === "NEEDS_ATTENTION";
-          case "stale":
-            return isHeartbeatStale(d);
-          case "revoked":
-            return !!d.revoked_at;
-          case "service_required":
-            return !d.revoked_at && deriveService(d) === "SERVICE_REQUIRED";
-          case "unknown":
-            return !d.revoked_at && deriveService(d) === "UNKNOWN";
-          case "passing":
-            return !d.revoked_at && deriveService(d) === "OK";
-          default:
-            return true;
-        }
-      });
-    }
-
-    const byLabel = (a: AdminDeviceListItem, b: AdminDeviceListItem) =>
-      a.device_label.localeCompare(b.device_label, undefined, { numeric: true });
-
-    return [...out].sort((a, b) => {
-      switch (sort) {
-        case "last_seen": {
-          const ta = a.last_heartbeat_at ? Date.parse(a.last_heartbeat_at) : 0;
-          const tb = b.last_heartbeat_at ? Date.parse(b.last_heartbeat_at) : 0;
-          return ta - tb;
-        }
-        case "label":
-          return byLabel(a, b);
-        case "school":
-          return (a.partner_organization ?? "").localeCompare(b.partner_organization ?? "") || byLabel(a, b);
-        case "severity":
-        default: {
-          const rank = CONN_RANK[deriveConn(a)] - CONN_RANK[deriveConn(b)];
-          if (rank !== 0) return rank;
-          const svc =
-            Number(deriveService(b) === "SERVICE_REQUIRED") -
-            Number(deriveService(a) === "SERVICE_REQUIRED");
-          if (svc !== 0) return svc;
-          return byLabel(a, b);
-        }
-      }
-    });
-  }, [devices, showRevoked, tile, sort]);
-
-  // ── Chart series (no server aggregate exists for these) ──────
-  const connSlices = useMemo(
-    () => [
-      { name: "Online", value: local.online, color: CHART_COLORS.good },
-      { name: "Stale", value: local.stale, color: CHART_COLORS.warn },
-      { name: "Needs attention", value: local.needsAttention, color: CHART_COLORS.bad },
-      { name: "Offline", value: local.offline, color: CHART_COLORS.muted },
-      { name: "Revoked", value: local.revoked, color: LS_COLORS.track },
-    ],
-    [local],
-  );
-
-  // Derived from the server totals when available, so the three slices always
-  // sum to the fleet size the KPI tiles show.
-  const serviceSlices = useMemo(
-    () => [
-      { name: "Passing", value: passingCount, color: CHART_COLORS.good },
-      { name: "Service required", value: serviceRequiredCount, color: CHART_COLORS.bad },
-      { name: "Unknown", value: unknownCount, color: CHART_COLORS.warn },
-    ],
-    [passingCount, serviceRequiredCount, unknownCount],
-  );
-
-  const bySchool: StackedRow[] = useMemo(() => {
-    const map = new Map<string, StackedRow>();
-    for (const d of devices) {
-      if (d.revoked_at) continue;
-      const label = d.partner_organization ?? "Unassigned";
-      const row = map.get(label) ?? { label, healthy: 0, unhealthy: 0 };
-      if (deriveConn(d) === "ONLINE") row.healthy += 1;
-      else row.unhealthy += 1;
-      map.set(label, row);
-    }
-    return [...map.values()]
-      .sort((a, b) => b.healthy + b.unhealthy - (a.healthy + a.unhealthy))
-      .slice(0, 10);
-  }, [devices]);
-
-  const firmware: FirmwareRow[] = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const d of devices) {
-      if (d.revoked_at) continue;
-      const key = d.firmware_version ?? "Unknown";
-      map.set(key, (map.get(key) ?? 0) + 1);
-    }
-    const entries = [...map.entries()].sort((a, b) => b[1] - a[1]);
-    const modal = entries.find(([label]) => label !== "Unknown")?.[0];
-    return entries
-      .slice(0, 8)
-      .map(([label, count]) => ({ label, count, isCurrent: label === modal }));
-  }, [devices]);
-
-  const columns: Column<AdminDeviceListItem>[] = useMemo(
-    () => [
-      {
-        key: "device_label",
-        header: "Device",
-        accessor: (d) => `${d.device_label} ${d.hardware_id}`,
-        render: (d) => (
-          <div>
-            <div className="font-medium text-ink">{d.device_label}</div>
-            <div className="font-mono text-[11px] text-muted-light">{d.hardware_id}</div>
-          </div>
-        ),
-      },
-      {
-        key: "partner_organization",
-        header: "School",
-        accessor: (d) => d.partner_organization ?? "—",
-        filterable: true,
-      },
-      { key: "lab_name", header: "Lab", accessor: (d) => d.lab_name ?? "—", filterable: true },
-      {
-        key: "status",
-        header: "Status",
-        accessor: (d) => connLabel(d),
-        filterable: true,
-        render: (d) => <ConnBadge device={d} />,
-      },
-      {
-        key: "self_test",
-        header: "Self-test",
-        accessor: (d) => serviceLabel(d),
-        filterable: true,
-        render: (d) => <ServiceChip device={d} />,
-      },
-      {
-        key: "last_heartbeat_at",
-        header: "Last seen",
-        accessor: (d) => relativeTime(d.last_heartbeat_at),
-        render: (d) => (
-          <span className={isHeartbeatStale(d) ? "text-warning-ink" : undefined}>
-            {relativeTime(d.last_heartbeat_at)}
-          </span>
-        ),
-      },
-      {
-        key: "firmware_version",
-        header: "Firmware",
-        accessor: (d) => d.firmware_version ?? "—",
-        filterable: true,
-      },
-      {
-        key: "last_ip",
-        header: "Last IP",
-        accessor: (d) => d.last_ip ?? "—",
-        render: (d) => <span className="font-mono text-xs">{d.last_ip ?? "—"}</span>,
-      },
-    ],
-    [],
-  );
-
-  const toggleTile = (key: string) => setTile((cur) => (cur === key ? "" : key));
+  const staleAfter = duration(list.page?.diagnostic_stale_after_seconds);
+  const labGrace = duration(list.page?.lab_heartbeat_grace_seconds);
 
   return (
     <div>
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Devices</h1>
-          <p className="text-sm text-muted">
-            {stats
-              ? `${stats.total_devices} devices · ${stats.total_labs} labs · ${stats.partners_with_labs} schools`
-              : `${local.total} devices`}
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-muted-light">
-            {lastUpdatedAt ? `Updated ${relativeTime(lastUpdatedAt.toISOString())}` : "Loading…"}
-          </span>
-          <button
-            onClick={refresh}
-            disabled={isRefreshing}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm text-ink/80 hover:bg-canvas disabled:opacity-50"
-          >
-            <RefreshCw size={14} className={isRefreshing ? "animate-spin" : undefined} />
-            Refresh
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Devices"
+        subtitle="Every bot and lab unit, as the server last heard from it."
+        actions={
+          <>
+            {list.updatedAt ? (
+              <span className="hidden text-[12.5px] text-muted sm:inline">
+                <>Updated{" "}<RelativeTime value={list.updatedAt} className="lowercase" /></>
+              </span>
+            ) : null}
+            <Button
+              variant="outline"
+              leadingIcon={<RefreshCw size={15} className={list.refreshing ? "animate-spin" : undefined} />}
+              onClick={refresh}
+            >
+              Refresh
+            </Button>
+          </>
+        }
+      />
 
-      {data?.truncated ? (
-        <div className="mb-4 flex items-start gap-2 rounded-lg border border-warning-border bg-warning-bg px-4 py-2.5 text-sm text-warning-ink">
-          <TriangleAlert size={16} className="mt-0.5 shrink-0" />
-          <span>
-            Showing {devices.length} of {data.total} devices — this fleet exceeds the{" "}
-            {FLEET_FETCH_CAP}-device client-side limit. Counts and charts below cover only the
-            devices loaded.
-          </span>
+      {statsError ? (
+        <div className="mb-4">
+          <ErrorNote>{statsError}</ErrorNote>
+        </div>
+      ) : null}
+      {stats.data ? <FleetOverview stats={stats.data} query={query} onApply={applyOnly} /> : null}
+
+      {list.error ? (
+        <div className="mb-4">
+          <ErrorNote>{list.error}</ErrorNote>
         </div>
       ) : null}
 
-      {/* Connectivity — can we reach it? */}
-      <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-light">
-        Connectivity
-      </p>
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-        <StatCard label="Fleet size" value={totalDevices} sub={`${local.revoked} revoked`} />
-        <StatCard
-          label="Online"
-          value={onlineCount}
-          sub={`${onlinePct}% of fleet`}
-          accent="good"
-          active={tile === "online"}
-          onClick={() => toggleTile("online")}
-        />
-        <StatCard
-          label="Offline"
-          value={stats?.by_health_status?.OFFLINE ?? local.offline}
-          active={tile === "offline"}
-          onClick={() => toggleTile("offline")}
-        />
-        <StatCard
-          label="Needs attention"
-          value={stats?.by_health_status?.NEEDS_ATTENTION ?? local.needsAttention}
-          accent="bad"
-          active={tile === "needs_attention"}
-          onClick={() => toggleTile("needs_attention")}
-        />
-        <StatCard
-          label="Stale heartbeat"
-          value={stats?.stale_heartbeat ?? local.stale}
-          sub="Reads online, not reporting"
-          accent="warn"
-          active={tile === "stale"}
-          onClick={() => toggleTile("stale")}
-        />
-        <StatCard
-          label="Revoked"
-          value={stats?.revoked_devices ?? local.revoked}
-          active={tile === "revoked"}
-          onClick={() => {
-            setShowRevoked(true);
-            toggleTile("revoked");
-          }}
-        />
-      </div>
-
-      {/* Serviceability — is the hardware sound? */}
-      <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-light">
-        Serviceability
-      </p>
-      {/* Same 6-column rhythm as the connectivity row, two columns per tile. */}
-      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6 [&>*]:lg:col-span-2">
-        <StatCard
-          label="Self-test passing"
-          value={passingCount}
-          accent="good"
-          active={tile === "passing"}
-          onClick={() => toggleTile("passing")}
-        />
-        <StatCard
-          label="Service required"
-          value={serviceRequiredCount}
-          sub="A component failed"
-          accent="bad"
-          active={tile === "service_required"}
-          onClick={() => toggleTile("service_required")}
-        />
-        <StatCard
-          label="Self-test unknown"
-          value={unknownCount}
-          sub="Never reported — not healthy"
-          accent="warn"
-          active={tile === "unknown"}
-          onClick={() => toggleTile("unknown")}
-        />
-      </div>
-
-      <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ChartCard
-          title="Connectivity"
-          subtitle="Can we reach the device?"
-          empty={devices.length === 0}
-        >
-          <DonutChart data={connSlices} />
-        </ChartCard>
-        <ChartCard
-          title="Serviceability"
-          subtitle="Latest self-test verdict"
-          empty={devices.length === 0}
-        >
-          <DonutChart data={serviceSlices} />
-        </ChartCard>
-        <ChartCard
-          title="Devices by school"
-          subtitle="Top 10 by fleet size"
-          empty={bySchool.length === 0}
-        >
-          <BySchoolChart data={bySchool} />
-        </ChartCard>
-        <ChartCard
-          title="Firmware spread"
-          subtitle="Green is the most common version"
-          empty={firmware.length === 0}
-        >
-          <FirmwareChart data={firmware} />
-        </ChartCard>
-      </div>
-
-      <DataTable
-        title="All devices"
-        noun="devices"
-        rows={rows}
-        columns={columns}
-        getRowKey={(d) => d.id}
-        loading={isLoading}
-        error={error}
-        headerRight={
-          <div className="flex items-center gap-3">
-            {tile ? (
-              <button
-                onClick={() => setTile("")}
-                className="rounded-lg border border-emerald/50 bg-emerald/10 px-3 py-2 text-xs text-emerald hover:bg-emerald/20"
-              >
-                Clear tile filter
-              </button>
-            ) : null}
-            <label className="flex items-center gap-2 text-xs text-muted">
-              <input
-                type="checkbox"
-                checked={showRevoked}
-                onChange={(e) => setShowRevoked(e.target.checked)}
-              />
-              Show revoked
-            </label>
-            <Select
-              aria-label="Sort devices"
-              className="min-w-[170px]"
-              value={sort}
-              onChange={(v) => setSort(v as SortKey)}
-              options={SORTS.map((s) => ({ value: s.value, label: s.label }))}
-            />
-          </div>
-        }
-        actions={(d) => (
-          <button
-            onClick={() => router.push(`/admin/devices/${encodeURIComponent(d.id)}`)}
-            className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-xs text-ink/80 hover:bg-canvas"
-          >
-            View <ChevronRight size={14} />
-          </button>
-        )}
+      <FleetTable
+        page={list.page}
+        loading={list.loading}
+        query={query}
+        stats={stats.data}
+        onQuery={onQuery}
+        onOpen={(row: FleetRow) => router.push(deviceHref(row.key))}
       />
 
-      {/*
-        The mode-independent fleet, below the Lab-scoped table rather than
-        instead of it. The two answer different questions and neither subsumes
-        the other: everything above is a Lab ENROLLMENT, with the school, lab,
-        spare and revoked state that only makes sense for a tenancy; this is the
-        HARDWARE, including personal units, devices still in their box, and
-        devices with no canonical registry row at all.
-
-        It is server-driven end to end — its own filters, sort and pagination are
-        queries, not array operations on the snapshot above.
-      */}
-      <FleetTable />
+      {staleAfter || labGrace ? (
+        <p className="mt-3 px-1 text-[12px] text-muted">
+          {staleAfter ? `A report counts as stale after ${staleAfter}.` : null}
+          {staleAfter && labGrace ? " " : null}
+          {labGrace ? `A lab unit counts as online for ${labGrace} after its last heartbeat.` : null}
+        </p>
+      ) : null}
     </div>
   );
+}
+
+/**
+ * One page of the fleet for `query`, refreshed every minute while visible.
+ *
+ * Not `usePolling`: that one skips a run while another is in flight, which is
+ * right for a fixed fetch and wrong here: change a filter mid-request and the
+ * new query would be dropped. Here every query is asked for, and only the
+ * newest answer is kept.
+ */
+function useFleetPage(query: FleetQuery) {
+  const [page, setPage] = useState<FleetPage | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const latest = useRef(0);
+  const queryRef = useRef(query);
+  queryRef.current = query;
+
+  const load = useCallback(async () => {
+    const ticket = ++latest.current;
+    setRefreshing(true);
+    try {
+      const body = readPage(await listFleet(queryRef.current));
+      if (ticket !== latest.current) return;
+      if (body === null) {
+        setError("The server returned the device list in an unexpected format.");
+        setPage(null);
+      } else {
+        setError("");
+        setPage(body);
+        setUpdatedAt(new Date());
+      }
+    } catch (e) {
+      if (ticket !== latest.current) return;
+      setError(e instanceof Error ? e.message : "Failed to load devices");
+    } finally {
+      if (ticket === latest.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [query, load]);
+
+  useEffect(() => {
+    const tick = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    const interval = setInterval(tick, REFRESH_MS);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [load]);
+
+  return { page, error, loading, refreshing, updatedAt, refresh: load };
 }

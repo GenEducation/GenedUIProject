@@ -23,7 +23,7 @@
  * - `NEXT_PUBLIC_ADMIN_AUTH_URL`                 where the admin signs in. Empty ⇒ the MVP, as before.
  */
 
-export type AdminGroup = "accounts" | "schools" | "analytics" | "ingestions";
+export type AdminGroup = "accounts" | "schools" | "analytics" | "ingestions" | "devices";
 
 export type AdminMethod = "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -32,6 +32,7 @@ const KNOWN_GROUPS: readonly AdminGroup[] = [
   "schools",
   "analytics",
   "ingestions",
+  "devices",
 ];
 
 /** Methods that only read. Everything else is treated as a write. */
@@ -51,10 +52,12 @@ interface Rule {
 /**
  * Ordered, most specific first; first match wins.
  *
- * Only paths listed here can ever leave the MVP. `/admin/devices*`,
- * `/admin/agents*`, `/admin/wakeword-models*`, `/admin/lab/*` and
- * `/lab/devices/:id/logs` are deliberately absent — those screens are under
- * maintenance and their routes stay where they are.
+ * Only paths listed here can ever leave the MVP. `/admin/agents*`,
+ * `/admin/wakeword-models*`, `/admin/lab/*` and `/lab/devices/:id/logs` are
+ * deliberately absent: those screens are under maintenance, and the new backend
+ * has no admin lab fleet. `/admin/devices*` is the fleet rebuilt on the new
+ * backend's contract; it has no MVP twin, so with the `devices` group off its
+ * screens stay under maintenance (`maintenance.ts`) rather than call the MVP.
  */
 export const ADMIN_ROUTE_RULES: readonly Rule[] = [
   { prefix: "/admin/analytics", group: "analytics" },
@@ -78,6 +81,8 @@ export const ADMIN_ROUTE_RULES: readonly Rule[] = [
   { prefix: "/admin/enrollments", group: "schools" },
 
   { prefix: "/admin/ingestions", group: "ingestions" },
+
+  { prefix: "/admin/devices", group: "devices" },
 ];
 
 function trimBase(value: string | undefined): string {

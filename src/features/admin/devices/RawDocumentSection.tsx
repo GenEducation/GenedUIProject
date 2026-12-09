@@ -47,20 +47,19 @@ export function RawDocumentSection({ deviceKey }: RawDocumentSectionProps) {
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted">
-        The full stored gened-health JSON document. Evidence (command stdout and file contents)
-        is excluded by default for bandwidth and performance.
+      <p className="text-[13px] text-muted">
+        Loaded on request. Raw evidence (command output and file contents) is left out unless you ask for it.
       </p>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex items-center gap-2 text-xs text-ink/80 cursor-pointer">
+        <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink/80">
           <input
             type="checkbox"
             checked={includeEvidence}
             onChange={(e) => handleToggleEvidence(e.target.checked)}
             className="rounded border-border bg-soft-surface text-emerald focus:ring-0"
           />
-          Include raw command evidence (?evidence=true)
+          Include raw evidence
         </label>
 
         <div className="flex items-center gap-2">

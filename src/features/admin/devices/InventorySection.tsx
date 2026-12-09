@@ -1,70 +1,60 @@
-import React from "react";
-import type { Inventory, InventoryCheck, SubsystemGroup } from "./reportTypes";
-import type { DiagnosticStatus } from "./types";
-import { DIAG_STYLES, DiagnosticBadge } from "./canonicalBadges";
-import { NestedFields } from "./MetricTree";
+import type { DiagnosticReport, ReportCheck, ReportSubsystem } from "./types";
+import { CheckPill, checkTone, sortedTally } from "./canonicalBadges";
+import { StatusPill } from "../components/ui/StatusPill";
+import { NestedFields, formatScalar } from "./MetricTree";
 
-interface InventorySectionProps {
-  inventory: Inventory;
-}
+/**
+ * Every check in the latest report, grouped by the subsystem the device named.
+ *
+ * Generic on purpose: no check id appears in this file. A check the firmware
+ * adds tomorrow shows up here with no change to the console.
+ */
 
-function CheckCard({ check, metricsIncluded }: { check: InventoryCheck; metricsIncluded: boolean }) {
-  const status = (check.status ?? "UNKNOWN") as DiagnosticStatus;
-  const isFail = status === "FAIL";
-  const isWarn = status === "WARN";
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+function CheckCard({ check, metricsIncluded }: { check: ReportCheck; metricsIncluded: boolean }) {
+  const tone = checkTone(check.status);
+  const frame =
+    tone === "danger"
+      ? "border-danger/25 bg-danger-bg/60"
+      : tone === "pending"
+        ? "border-warning-border bg-warning-bg/60"
+        : "border-border bg-paper";
+  const metrics = isObject(check.metrics) ? check.metrics : null;
+  const error = check.error == null || check.error === "" ? null : formatScalar(check.error);
 
   return (
-    <div
-      className={`rounded-lg border p-3 ${
-        isFail
-          ? "border-danger/30 bg-danger-bg"
-          : isWarn
-            ? "border-warning-border bg-warning-bg"
-            : "border-border bg-paper"
-      }`}
-    >
+    <div className={`rounded-xl border p-3.5 ${frame}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <span className="text-sm font-medium text-ink">{check.title || check.id}</span>
-          <span className="ml-2 font-mono text-[11px] text-muted-light">{check.id}</span>
+          <p className="text-[13.5px] font-bold text-ink">{check.title || check.id}</p>
+          {check.title ? <p className="font-mono text-[11px] text-muted-light">{check.id}</p> : null}
         </div>
         <div className="flex items-center gap-1.5">
           {check.permission_limited ? (
-            <span
-              className="rounded bg-soft-surface px-1.5 py-0.5 text-[10px] text-muted"
-              title="Ran without root privileges"
-            >
-              needs root
-            </span>
+            <StatusPill tone="neutral" title="Ran without the privileges to read everything">
+              Limited
+            </StatusPill>
           ) : null}
-          <DiagnosticBadge status={status} />
+          <CheckPill status={check.status} />
         </div>
       </div>
-
-      {check.detail ? <p className="mt-1.5 text-xs text-ink/80">{check.detail}</p> : null}
-
-      {check.error ? <p className="mt-1 text-xs text-danger-ink font-mono">{check.error}</p> : null}
-
+      {check.detail ? <p className="mt-1.5 text-[13px] text-ink/80">{check.detail}</p> : null}
+      {error ? <p className="mt-1 font-mono text-[12px] text-danger-ink">{error}</p> : null}
       {check.next_step ? (
-        <p className="mt-2 text-xs text-muted">
-          <span className="text-muted-light">Next step: </span>
+        <p className="mt-2 text-[12.5px] text-muted">
+          <span className="font-bold text-ink/70">Next step: </span>
           {check.next_step}
         </p>
       ) : null}
-
-      {!metricsIncluded && (
-        <p className="mt-2 text-[11px] italic text-muted-light">
-          Subsystem metrics withheld from report for security.
-        </p>
-      )}
-
-      {metricsIncluded && check.metrics && Object.keys(check.metrics).length > 0 ? (
-        <details className="mt-2.5 group">
-          <summary className="cursor-pointer list-none text-[11px] font-medium text-muted-light hover:text-muted">
-            Metrics ({Object.keys(check.metrics).length} keys) ▶
+      {metricsIncluded && metrics && Object.keys(metrics).length > 0 ? (
+        <details className="mt-2.5">
+          <summary className="cursor-pointer text-[12px] font-bold text-emerald hover:underline">
+            Readings ({Object.keys(metrics).length})
           </summary>
-          <div className="mt-2 rounded border border-border bg-canvas p-2.5">
-            <NestedFields obj={check.metrics} />
+          <div className="mt-2 rounded-lg border border-border bg-white p-3">
+            <NestedFields obj={metrics} />
           </div>
         </details>
       ) : null}
@@ -72,77 +62,72 @@ function CheckCard({ check, metricsIncluded }: { check: InventoryCheck; metricsI
   );
 }
 
-function SubsystemGroupView({ group }: { group: SubsystemGroup }) {
-  const worst = (group.worst_status ?? "PASS") as DiagnosticStatus;
-
+function Tally({ tally }: { tally: Record<string, number> }) {
   return (
-    <details className="group rounded-lg border border-border bg-paper p-3">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 select-none">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-ink">
-            {group.subsystem}
-          </span>
-          <span className="text-xs text-muted">({group.checks.length} checks)</span>
-        </div>
-        <div className="flex items-center gap-2">
-          {/* Tally chips */}
-          <div className="flex gap-1">
-            {Object.entries(group.tally).map(([st, count]) => {
-              const diagStyle = DIAG_STYLES[st as DiagnosticStatus] ?? "bg-soft-surface text-muted";
-              return (
-                <span
-                  key={st}
-                  className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${diagStyle}`}
-                >
-                  {count} {st}
-                </span>
-              );
-            })}
-          </div>
-          <DiagnosticBadge status={worst} />
-        </div>
-      </summary>
+    <span className="flex flex-wrap gap-1">
+      {sortedTally(tally).map(([status, n]) => (
+        <StatusPill key={status} tone={checkTone(status)}>
+          {n} {status}
+        </StatusPill>
+      ))}
+    </span>
+  );
+}
 
-      <div className="mt-3 space-y-2 border-t border-border pt-3">
-        {group.checks.map((chk) => (
-          <CheckCard key={chk.id} check={chk} metricsIncluded={group.metrics_included} />
+function SubsystemGroup({ group, open }: { group: ReportSubsystem; open: boolean }) {
+  const checks = Array.isArray(group.checks) ? group.checks : [];
+  return (
+    <details open={open} className="group rounded-xl border border-border bg-white">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-4 py-3 select-none hover:bg-paper">
+        <span className="flex items-center gap-2">
+          <span className="text-[12px] font-bold uppercase tracking-[0.1em] text-ink">{group.subsystem}</span>
+          <span className="text-[12px] text-muted">
+            {checks.length} {checks.length === 1 ? "check" : "checks"}
+          </span>
+        </span>
+        <span className="flex items-center gap-2">
+          <Tally tally={group.tally} />
+          <CheckPill status={group.worst_status} label={`Worst in ${group.subsystem}`} />
+        </span>
+      </summary>
+      <div className="space-y-2 border-t border-border p-3">
+        {!group.metrics_included ? (
+          <p className="text-[12px] italic text-muted">This report left out the readings for this subsystem.</p>
+        ) : null}
+        {checks.map((check) => (
+          <CheckCard key={check.id} check={check} metricsIncluded={group.metrics_included} />
         ))}
       </div>
     </details>
   );
 }
 
-export function InventorySection({ inventory }: InventorySectionProps) {
-  if (!inventory) {
-    return <p className="text-sm text-muted">No check inventory available.</p>;
+export function InventorySection({ report }: { report: DiagnosticReport }) {
+  const subsystems = Array.isArray(report.subsystems) ? report.subsystems : [];
+  const other = Array.isArray(report.other) ? report.other : [];
+  if (subsystems.length === 0 && other.length === 0) {
+    return <p className="text-[13px] text-muted">The latest report carried no checks.</p>;
   }
-
-  const subsystems = inventory.subsystems || [];
-  const otherChecks = inventory.other || [];
-
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-muted">
-        Every check declared and executed by gened-health on the device, grouped by subsystem.
-      </p>
-
+    <div className="space-y-2.5">
       {subsystems.map((group) => (
-        <SubsystemGroupView key={group.subsystem} group={group} />
+        <SubsystemGroup
+          key={group.subsystem}
+          group={group}
+          open={checkTone(group.worst_status) === "danger"}
+        />
       ))}
-
-      {otherChecks.length > 0 ? (
-        <details className="group rounded-lg border border-border bg-paper p-3">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 select-none">
-            <span className="text-xs font-semibold uppercase tracking-wider text-ink">
-              Other Subsystems ({otherChecks.length} checks)
-            </span>
-          </summary>
-          <div className="mt-3 space-y-2 border-t border-border pt-3">
-            {otherChecks.map((chk) => (
-              <CheckCard key={chk.id} check={chk} metricsIncluded={true} />
-            ))}
-          </div>
-        </details>
+      {other.length > 0 ? (
+        <SubsystemGroup
+          group={{
+            subsystem: "Other",
+            worst_status: "INFO",
+            tally: {},
+            metrics_included: true,
+            checks: other,
+          }}
+          open={false}
+        />
       ) : null}
     </div>
   );

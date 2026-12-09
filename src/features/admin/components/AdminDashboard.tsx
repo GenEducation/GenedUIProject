@@ -20,6 +20,7 @@ import { WakeWordModelsView } from "./WakeWordModelsView";
 import { DevicesView } from "./DevicesView";
 import { DeviceDetailView } from "./DeviceDetailView";
 import { isMaintenanceRoute } from "../maintenance";
+import { deviceKeyFromSegment } from "../devices/deviceRoute";
 import { MaintenanceModal, MaintenancePanel } from "./MaintenanceNotice";
 import { AdminSidebar } from "./shell/AdminSidebar";
 import { AdminTopBar } from "./shell/AdminTopBar";
@@ -89,7 +90,9 @@ export function AdminDashboard() {
     // Nested detail routes have to be matched before the exact-match switch,
     // which would otherwise drop them through to the default.
     if (pathname.startsWith("/admin/devices/")) {
-      return <DeviceDetailView deviceId={decodeURIComponent(pathname.split("/")[3] ?? "")} />;
+      const deviceKey = deviceKeyFromSegment(pathname.split("/")[3] ?? "");
+      // Keyed, so moving from one unit to another starts a fresh load.
+      return <DeviceDetailView key={deviceKey} deviceKey={deviceKey} />;
     }
 
     switch (pathname) {

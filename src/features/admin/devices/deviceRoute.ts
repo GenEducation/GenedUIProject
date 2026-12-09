@@ -1,49 +1,26 @@
-export type DeviceRouteKind = "canonical" | "lab";
-
-export interface ParsedDeviceRoute {
-  kind: DeviceRouteKind;
-  key: string;
-}
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
- * Parses the raw URL segment after `/admin/devices/` into a route kind and
- * query identifier.
+ * The device detail route, `/admin/devices/<key>`.
  *
- * Grammar contract:
- * - `serial:<serial>`   -> canonical registry lookup (e.g. standard fleet rows)
- * - `lab:<uuid>`        -> Lab fleet lookup (LEGACY_LAB with no canonical record)
- * - `health:<device_id>`-> canonical lookup (LEGACY_PERSONAL; null -> empty state)
- * - bare UUID           -> Lab fleet lookup (preserves old bookmarks / existing open tabs)
- * - anything else       -> canonical lookup (serials, DEV-XXXX-XXXX, hostnames pasted from tickets)
+ * The new backend has one fleet and one key per unit (`FleetRow.key`): a
+ * registry id, `lab:<id>` or `personal:<id>`. Its detail route also resolves a
+ * serial, a `DEV-` key, a reported id or a lab hardware id, so a key pasted
+ * from a ticket works as a URL too. Nothing here interprets the key.
  */
-const MOCK_LAB_ID_REGEX =
-  /^dev-(?:online|fault|stale|unknown|offline|attention|revoked)$/;
 
-export function parseDeviceRoute(rawSegment: string): ParsedDeviceRoute {
-  const segment = decodeURIComponent(rawSegment || "").trim();
-
-  if (segment.startsWith("serial:")) {
-    return { kind: "canonical", key: segment.slice("serial:".length) };
-  }
-  if (segment.startsWith("lab:")) {
-    return { kind: "lab", key: segment.slice("lab:".length) };
-  }
-  if (segment.startsWith("health:")) {
-    return { kind: "canonical", key: segment.slice("health:".length) };
-  }
-  if (UUID_REGEX.test(segment) || MOCK_LAB_ID_REGEX.test(segment)) {
-    return { kind: "lab", key: segment };
-  }
-  return { kind: "canonical", key: segment };
+/** The detail page for a fleet row. Keys can carry a colon, so they are encoded. */
+export function deviceHref(key: string): string {
+  return `/admin/devices/${encodeURIComponent(key)}`;
 }
 
 /**
- * Generates the detail page URL for a fleet table row.
- * Every row carries a server-minted `fleet_key`.
+ * The key in a detail path's segment. A typed URL can hold a malformed escape
+ * (`%E0`), which `decodeURIComponent` throws on: the raw segment is used then,
+ * and the server says whether it names a unit.
  */
-export function deviceHref(row: { fleet_key: string }): string {
-  return `/admin/devices/${encodeURIComponent(row.fleet_key)}`;
+export function deviceKeyFromSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment ?? "").trim();
+  } catch {
+    return (segment ?? "").trim();
+  }
 }

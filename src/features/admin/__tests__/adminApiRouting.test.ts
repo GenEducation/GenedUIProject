@@ -26,7 +26,7 @@ afterEach(() => {
   vi.resetModules();
 });
 
-const EVERY_GROUP = "accounts,schools,analytics,ingestions";
+const EVERY_GROUP = "accounts,schools,analytics,ingestions,devices";
 
 const ALL_PATHS = [
   "/admin/stats",
@@ -82,8 +82,6 @@ describe("the default is the MVP", () => {
     });
 
     for (const path of [
-      "/admin/devices",
-      "/admin/devices/stats",
       "/admin/agents",
       "/admin/wakeword-models",
       "/admin/lab/stats",
@@ -141,11 +139,30 @@ describe("groups", () => {
   it("drops unknown group tokens and tolerates stray commas", async () => {
     const r = await load({
       NEXT_PUBLIC_ADMIN_API_URL: NEW,
-      NEXT_PUBLIC_ADMIN_BACKEND_GROUPS: "accounts, wakeword ,,devices,",
+      NEXT_PUBLIC_ADMIN_BACKEND_GROUPS: "accounts, wakeword ,,schools,",
     });
-    expect([...r.ADMIN_ROUTING.readGroups]).toEqual(["accounts"]);
+    expect([...r.ADMIN_ROUTING.readGroups]).toEqual(["accounts", "schools"]);
     expect(r.adminApiBase("/admin/users", "GET")).toBe(NEW);
     expect(r.adminApiBase("/admin/devices", "GET")).toBe(MVP);
+  });
+});
+
+describe("the devices group", () => {
+  it("reads the fleet from the new backend and keeps pre-registration on the write list", async () => {
+    const r = await load({
+      NEXT_PUBLIC_ADMIN_API_URL: NEW,
+      NEXT_PUBLIC_ADMIN_BACKEND_GROUPS: "devices",
+    });
+    for (const path of [
+      "/admin/devices?mode=PERSONAL&page=1",
+      "/admin/devices/stats",
+      "/admin/devices/lab%3Aabc",
+      "/admin/devices/lab%3Aabc/report",
+      "/admin/devices/lab%3Aabc/diagnostic/raw?evidence=true",
+    ]) {
+      expect(r.adminApiBase(path, "GET")).toBe(NEW);
+    }
+    expect(r.adminApiBase("/admin/devices", "POST")).toBe(MVP);
   });
 });
 
@@ -160,9 +177,15 @@ describe("path matching", () => {
     expect(r.adminGroupForPath("/admin/teachers")).toBe("schools");
     expect(r.adminGroupForPath("/admin/teacher-students")).toBe("schools");
 
-    // /admin/stats is an accounts route; /admin/devices/stats is not routed.
+    // /admin/stats is an accounts route; /admin/devices/stats is the fleet's.
     expect(r.adminGroupForPath("/admin/stats")).toBe("accounts");
-    expect(r.adminGroupForPath("/admin/devices/stats")).toBeNull();
+    expect(r.adminGroupForPath("/admin/devices/stats")).toBe("devices");
+
+    // The fleet group stops at its own prefix: the MVP's lab fleet and the
+    // partner console's logs route never move with it.
+    expect(r.adminGroupForPath("/admin/devices-archive")).toBeNull();
+    expect(r.adminGroupForPath("/admin/lab/devices")).toBeNull();
+    expect(r.adminGroupForPath("/lab/devices/d1/logs")).toBeNull();
   });
 
   it("matches on segments, not bare prefixes", async () => {
@@ -257,7 +280,7 @@ describe("the rule table", () => {
   it("names only known groups", async () => {
     const r = await load();
     const groups = new Set(r.ADMIN_ROUTE_RULES.map((rule) => rule.group));
-    expect([...groups].sort()).toEqual(["accounts", "analytics", "ingestions", "schools"]);
+    expect([...groups].sort()).toEqual(["accounts", "analytics", "devices", "ingestions", "schools"]);
   });
 });
 

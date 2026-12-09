@@ -2,19 +2,14 @@ import { ApiRequestError, authFetch } from "@/utils/authFetch";
 import { adminUrl, type AdminMethod } from "./adminApiRouting";
 import type { EducationBoard } from "@/types/education";
 import type {
-  AdminDeviceDetail,
-  AdminDeviceListItem,
-  AdminLabListItem,
-  AdminLabStats,
-  CanonicalDevice,
-  DeviceDiagnostic,
-  DeviceQuery,
-  FleetDeviceQuery,
+  DeviceDetail,
+  DiagnosticReport,
+  FleetPage,
+  FleetQuery,
+  FleetRow,
   FleetStats,
-  Paginated,
-  PaginatedFleet,
+  RegisterDevicePayload,
 } from "./devices/types";
-import type { DeviceReport } from "./devices/reportTypes";
 
 // Where each call goes is adminApiRouting's decision, not this module's --
 // see that file for the group table and why the default is always the MVP.
@@ -437,71 +432,46 @@ export async function downloadWakewordModel(jobId: string, modelName: string): P
   URL.revokeObjectURL(url);
 }
 
-// ── Device fleet (ADMIN-ONLY cross-school views, spec §6.7) ────
+// ── Device fleet (the new backend's /admin/devices) ────────────
+//
+// One fleet, lab and personal alike. Filtering, sorting and paging happen on
+// the server; every verdict in these responses is the server's.
 
-export const getLabStats = () => getJson<AdminLabStats>("/admin/lab/stats");
+const devicePath = (key: string) => `/admin/devices/${encodeURIComponent(key)}`;
 
-export function listFleetDevices(
-  params: DeviceQuery = {},
-): Promise<Paginated<AdminDeviceListItem>> {
+/** One page of the fleet. Sends only the parameters the contract names. */
+export function listFleet(query: FleetQuery = {}): Promise<FleetPage> {
   const qs = new URLSearchParams();
-  if (params.partner_id) qs.set("partner_id", params.partner_id);
-  if (params.lab_id) qs.set("lab_id", params.lab_id);
-  if (params.health_status) qs.set("health_status", params.health_status);
-  if (params.q) qs.set("q", params.q);
-  // `has_fault` is meaningful as an explicit false, so test for undefined.
-  if (params.has_fault !== undefined) qs.set("has_fault", String(params.has_fault));
-  if (params.stale_minutes !== undefined) qs.set("stale_minutes", String(params.stale_minutes));
-  if (params.include_revoked !== undefined) {
-    qs.set("include_revoked", String(params.include_revoked));
-  }
-  qs.set("page", String(params.page ?? 1));
-  qs.set("page_size", String(params.page_size ?? 25));
-  return getJson<Paginated<AdminDeviceListItem>>(`/admin/lab/devices?${qs.toString()}`);
+  const put = (name: string, value: string | number | boolean | undefined) => {
+    if (value !== undefined && value !== "") qs.set(name, String(value));
+  };
+  put("q", query.q?.trim());
+  put("mode", query.mode);
+  put("connectivity", query.connectivity);
+  put("health", query.health);
+  put("freshness", query.freshness);
+  put("verdict", query.verdict);
+  put("firmware", query.firmware);
+  put("update_result", query.update_result);
+  put("needs_attention", query.needs_attention);
+  put("partner_id", query.partner_id);
+  if (query.include_revoked) put("include_revoked", true);
+  put("sort", query.sort ?? "attention");
+  put("page", query.page ?? 1);
+  put("page_size", query.page_size ?? 25);
+  return getJson<FleetPage>(`/admin/devices?${qs.toString()}`);
 }
 
-export const getFleetDevice = (id: string) =>
-  getJson<AdminDeviceDetail>(`/admin/lab/devices/${encodeURIComponent(id)}`);
+/** Counts for the whole fleet (no filters). */
+export const getFleetStats = () => getJson<FleetStats>("/admin/devices/stats");
 
-export function listFleetLabs(
-  params: { partner_id?: string; q?: string; page?: number; page_size?: number } = {},
-): Promise<Paginated<AdminLabListItem>> {
-  const qs = new URLSearchParams();
-  if (params.partner_id) qs.set("partner_id", params.partner_id);
-  if (params.q) qs.set("q", params.q);
-  qs.set("page", String(params.page ?? 1));
-  qs.set("page_size", String(params.page_size ?? 25));
-  return getJson<Paginated<AdminLabListItem>>(`/admin/lab/labs?${qs.toString()}`);
-}
+/** One unit. `key` is the row's `key`; a serial, `DEV-` key or reported id also resolves. */
+export const getDevice = (key: string) => getJson<DeviceDetail>(devicePath(key));
 
-/**
- * Device logs. Not a fleet route — `/lab/devices/{id}/logs` already admits ADMIN
- * and keys on the device id, so it needs no `/admin` variant (spec §6.7).
- * The response shape is undocumented; callers render it defensively.
- */
-export const getDeviceLogs = (id: string) =>
-  getJson<unknown>(`/lab/devices/${encodeURIComponent(id)}/logs`);
-
-/**
- * The latest gened-health system diagnostic for one device.
- *
- * Keyed on the DEVICE KEY, not the LabDevice UUID the rest of this file uses:
- * this record is mode-independent and exists for devices that have no Lab row
- * at all, so it cannot hang off the Lab primary key. `hardware_id` from the
- * device detail payload is the right thing to pass. The server also accepts the
- * raw SoC serial or the device's own reported id.
- *
- * Resolves to `null` when the device has never reported, because that is an
- * ordinary state for a unit that has not been updated yet — not a failure worth
- * showing an error for. Every other status still throws.
- */
-export async function getDeviceDiagnostic(
-  deviceKey: string,
-): Promise<DeviceDiagnostic | null> {
+/** Every check of the latest report, by subsystem. `null` when the unit has never reported. */
+export async function getDeviceReport(key: string): Promise<DiagnosticReport | null> {
   try {
-    return await getJson<DeviceDiagnostic>(
-      `/admin/devices/${encodeURIComponent(deviceKey)}/diagnostic`,
-    );
+    return await getJson<DiagnosticReport>(`${devicePath(key)}/report`);
   } catch (e) {
     if (e instanceof ApiRequestError && e.status === 404) return null;
     throw e;
@@ -509,127 +479,17 @@ export async function getDeviceDiagnostic(
 }
 
 /**
- * The canonical device: four independent dimensions plus the nested diagnostic.
- *
- * Prefer this over `getDeviceDiagnostic` for anything that needs to know whether
- * a device is REACHABLE. The diagnostic alone cannot answer that — it says when
- * the device last spoke, and a healthy unit on an hourly cadence is silent most
- * of the time.
- *
- * `deviceKey` accepts a serial, a reported device id, a Lab hardware id, or the
- * derived DEV-XXXX-XXXX. Resolves to `null` on 404, which here means "no device
- * is registered under this identifier" — a device that exists but has never
- * reported still returns a full record with `diagnostic: null`.
+ * The stored document, redacted by the server. `evidence` adds each check's raw
+ * evidence. The server logs every read.
  */
-export async function getCanonicalDevice(
-  deviceKey: string,
-): Promise<CanonicalDevice | null> {
-  try {
-    return await getJson<CanonicalDevice>(
-      `/admin/devices/${encodeURIComponent(deviceKey)}`,
-    );
-  } catch (e) {
-    if (e instanceof ApiRequestError && e.status === 404) return null;
-    throw e;
-  }
-}
-
-/**
- * Fetch the full, organised report (panels + check inventory) for one device.
- *
- * Resolves to `null` on 404 (the device exists but has never sent a gened-health
- * report).
- */
-export async function getDeviceReport(
-  deviceKey: string,
-): Promise<DeviceReport | null> {
-  try {
-    return await getJson<DeviceReport>(
-      `/admin/devices/${encodeURIComponent(deviceKey)}/report`,
-    );
-  } catch (e) {
-    if (e instanceof ApiRequestError && e.status === 404) return null;
-    throw e;
-  }
-}
-
-/**
- * Fetch the stored raw gened-health JSON document.
- * Evidence (raw stdout/files) is excluded unless `evidence=true`.
- */
-export async function getDeviceReportRaw(
-  deviceKey: string,
-  evidence: boolean = false,
-): Promise<Record<string, unknown>> {
-  const query = evidence ? "?evidence=true" : "";
-  return await getJson<Record<string, unknown>>(
-    `/admin/devices/${encodeURIComponent(deviceKey)}/report/raw${query}`,
+export const getDeviceReportRaw = (key: string, evidence = false) =>
+  getJson<Record<string, unknown>>(
+    `${devicePath(key)}/diagnostic/raw${evidence ? "?evidence=true" : ""}`,
   );
-}
 
-/**
- * Pre-register a physical device before it has ever reported.
- *
- * Throws on a malformed serial (400) and on an already-registered one (409).
- * The conflict is deliberate on the server side — "register" and "update" are
- * different intents, and a silent upsert would discard observed history the
- * operator cannot see on the form.
- */
-export const registerCanonicalDevice = (body: {
-  serial: string;
-  label?: string;
-  reported_device_id?: string;
-  device_model?: string;
-}) => send<CanonicalDevice>("/admin/devices", "POST", body);
-
-// ── The mode-independent fleet view (Phase 4) ──────────────────
-
-/**
- * One page of the whole fleet: every physical device, across every mode.
- *
- * Distinct from `listFleetDevices` above, which lists Lab ENROLLMENTS and so can
- * only ever show SCHOOL_LAB units. This one also covers PERSONAL devices,
- * pre-provisioned units that have never spoken, and legacy devices with no
- * canonical registry row.
- *
- * Everything is server-side: filtering, sorting and paging all happen in the
- * query, and `total` is the match count before paging. Do NOT fetch every page
- * and filter in the browser — the attention flag and connectivity are derived
- * server-side from transports, and a client-side copy of either would be a
- * second set of rules free to disagree with the first.
- */
-export function listFleetRegistryDevices(
-  params: FleetDeviceQuery = {},
-): Promise<PaginatedFleet> {
-  const qs = new URLSearchParams();
-  if (params.q) qs.set("q", params.q);
-  if (params.record) qs.set("record", params.record);
-  if (params.mode) qs.set("mode", params.mode);
-  if (params.provenance) qs.set("provenance", params.provenance);
-  if (params.connectivity) qs.set("connectivity", params.connectivity);
-  if (params.freshness) qs.set("freshness", params.freshness);
-  if (params.verdict) qs.set("verdict", params.verdict);
-  // Meaningful as an explicit false ("show me only the calm ones"), so this
-  // tests for undefined rather than falsiness.
-  if (params.needs_attention !== undefined) {
-    qs.set("needs_attention", String(params.needs_attention));
-  }
-  if (params.include_revoked !== undefined) {
-    qs.set("include_revoked", String(params.include_revoked));
-  }
-  if (params.sort) qs.set("sort", params.sort);
-  qs.set("page", String(params.page ?? 1));
-  qs.set("page_size", String(params.page_size ?? 25));
-  return getJson<PaginatedFleet>(`/admin/devices?${qs.toString()}`);
-}
-
-/**
- * Fleet-wide counts per dimension, independent of any list filter.
- *
- * Unfiltered on purpose — see `FleetStats`. The tiles' job is to let an operator
- * check that the filtered rows add up, which a self-recounting tile cannot do.
- */
-export const getFleetDeviceStats = () => getJson<FleetStats>("/admin/devices/stats");
+/** Pre-register a unit by its serial, before it first reports. */
+export const registerDevice = (body: RegisterDevicePayload) =>
+  send<FleetRow>("/admin/devices", "POST", body);
 
 // ── Bulk import ────────────────────────────────────────────────
 

@@ -1,8 +1,8 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, within, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 
 import { DevicesView } from "../DevicesView";
-import type { AdminDeviceListItem, AdminLabStats } from "../../devices/types";
+import { fleetPage, fleetStats, pairedBot, labUnit } from "@/test/fixtures/deviceFleet";
 
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
@@ -10,155 +10,90 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/admin/devices",
 }));
 
-const getLabStats = vi.hoisted(() => vi.fn());
-vi.mock("../../adminService", () => ({ getLabStats }));
+const listFleet = vi.hoisted(() => vi.fn());
+const getFleetStats = vi.hoisted(() => vi.fn());
+vi.mock("../../adminService", () => ({ listFleet, getFleetStats }));
 
-const fetchAllDevices = vi.hoisted(() => vi.fn());
-vi.mock("../../devices/fetchAllDevices", () => ({
-  fetchAllDevices,
-  FLEET_FETCH_CAP: 2000,
-}));
-
-/**
- * The mode-independent fleet table is stubbed, so this file stays about the
- * Lab-scoped surface it was written for.
- *
- * Not merely for isolation: both tables legitimately offer a "Show revoked"
- * control, so rendering the real one makes `getByLabelText(/show revoked/i)`
- * ambiguous and assertions here start failing for a reason unrelated to what
- * they test. FleetTable has its own suite.
- */
-vi.mock("../FleetTable", () => ({
-  FleetTable: () => <div data-testid="fleet-table" />,
-}));
-
-// recharts needs a real layout box, which jsdom doesn't provide.
-vi.mock("../DeviceCharts", () => ({
-  ChartCard: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  DonutChart: () => <div data-testid="donut" />,
-  BySchoolChart: () => <div data-testid="by-school" />,
-  FirmwareChart: () => <div data-testid="firmware" />,
-  CHART_COLORS: { good: "#287624", warn: "#E8A33D", bad: "#D9534F", muted: "#888", neutral: "#0af" },
-}));
-
-const NOW = new Date("2026-08-06T12:00:00Z");
-const minutesAgo = (n: number) => new Date(NOW.getTime() - n * 60_000).toISOString();
-
-function device(o: Partial<AdminDeviceListItem>): AdminDeviceListItem {
-  return {
-    id: "d1",
-    partner_id: "p1",
-    partner_organization: "Spring Dale",
-    lab_id: "l1",
-    lab_name: "Computer Lab 1",
-    device_label: "Desk 1",
-    hardware_id: "DEV-0001",
-    health_status: "ONLINE",
-    last_heartbeat_at: minutesAgo(1),
-    firmware_version: "1.4.2",
-    device_model: "Tab M10",
-    is_spare: false,
-    revoked_at: null,
-    last_ip: "10.0.0.1",
-    last_health_at: minutesAgo(1),
-    self_test_status: "ok",
-    self_test_failed: [],
-    ...o,
-  };
-}
-
-const DEVICES: AdminDeviceListItem[] = [
-  device({ id: "ok", device_label: "Desk 1" }),
-  device({ id: "off", device_label: "Desk 2", health_status: "OFFLINE", last_heartbeat_at: minutesAgo(90) }),
-  device({
-    id: "fault",
-    device_label: "Desk 3",
-    self_test_status: "service_required",
-    self_test_failed: ["speaker"],
-  }),
-  device({ id: "unknown", device_label: "Desk 4", self_test_status: null, self_test_failed: [] }),
-  device({ id: "stale", device_label: "Desk 5", health_status: "ONLINE", last_heartbeat_at: minutesAgo(120) }),
-  device({ id: "gone", device_label: "Desk 6", revoked_at: minutesAgo(500) }),
-];
-
-const STATS: AdminLabStats = {
-  total_devices: 5,
-  by_health_status: { ONLINE: 4, OFFLINE: 1, NEEDS_ATTENTION: 0 },
-  service_required: 1,
-  self_test_unknown: 1,
-  stale_heartbeat: 1,
-  revoked_devices: 1,
-  total_labs: 2,
-  partners_with_labs: 1,
-};
+vi.mock("../ui/useMediaQuery", () => ({ useMediaQuery: () => true }));
 
 beforeEach(() => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  vi.setSystemTime(NOW);
   push.mockReset();
-  getLabStats.mockResolvedValue(STATS);
-  fetchAllDevices.mockResolvedValue({ devices: DEVICES, total: 6, truncated: false });
+  listFleet.mockReset();
+  getFleetStats.mockReset();
+  listFleet.mockResolvedValue(fleetPage([pairedBot, labUnit]));
+  getFleetStats.mockResolvedValue(fleetStats);
 });
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.clearAllMocks();
-});
-
-/**
- * KPI tiles and self-test chips can carry the same words ("Service required"),
- * so address the tile by its `data-kpi-tile` hook rather than by styling
- * classes — the previous `className.includes("uppercase")` walk broke on any
- * unrelated style change, and threw outright on SVG nodes (whose `className`
- * is an SVGAnimatedString, not a string).
- */
-function tile(label: string) {
-  const el = document.querySelector<HTMLButtonElement>(
-    `[data-kpi-tile="${label}"]`
-  );
-  if (!el) throw new Error(`No KPI tile labelled "${label}"`);
-  return el;
-}
 
 describe("DevicesView", () => {
-  it("hides revoked devices from the table until the toggle is switched on", async () => {
+  it("shows the server's counts and the first page, problems first", async () => {
     render(<DevicesView />);
-    expect(await screen.findByText("5 of 5 devices")).toBeInTheDocument();
-    expect(screen.queryByText("Desk 6")).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByLabelText(/show revoked/i));
-    expect(await screen.findByText("6 of 6 devices")).toBeInTheDocument();
-    expect(screen.getByText("Desk 6")).toBeInTheDocument();
+    expect(await screen.findByText("P4-SYNTH00000A01")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Needs attention 3/i })).toBeInTheDocument();
+    expect(listFleet).toHaveBeenCalledWith({ sort: "attention", page: 1, page_size: 25 });
   });
 
-  it("flags a device that claims ONLINE but stopped heartbeating as Stale", async () => {
+  it("states the server's stale and grace windows rather than its own", async () => {
     render(<DevicesView />);
-    const row = (await screen.findByText("Desk 5")).closest<HTMLElement>("tr, li")!; // table row or mobile card
-    expect(within(row).getByText("Stale")).toBeInTheDocument();
+    expect(await screen.findByText(/stale after 25 min/)).toBeInTheDocument();
+    expect(screen.getByText(/online for 2 min after its last heartbeat/)).toBeInTheDocument();
   });
 
-  it("clicking a KPI tile filters the table to that cohort", async () => {
+  it("applies a filter from the overview, alone", async () => {
     render(<DevicesView />);
-    await screen.findByText("5 of 5 devices");
-
-    fireEvent.click(tile("Service required"));
-
-    expect(await screen.findByText("1 of 1 devices")).toBeInTheDocument();
-    expect(screen.getByText("Desk 3")).toBeInTheDocument();
-    expect(screen.queryByText("Desk 1")).not.toBeInTheDocument();
+    await screen.findByText("P4-SYNTH00000A01");
+    fireEvent.click(screen.getByRole("button", { name: /Offline 1/ }));
+    await waitFor(() =>
+      expect(listFleet).toHaveBeenLastCalledWith({ sort: "attention", page_size: 25, page: 1, connectivity: "OFFLINE" }),
+    );
   });
 
-  it("warns rather than silently truncating when the fleet exceeds the cap", async () => {
-    fetchAllDevices.mockResolvedValue({ devices: DEVICES, total: 2500, truncated: true });
+  it("filters by firmware from the firmware card", async () => {
     render(<DevicesView />);
-    expect(await screen.findByText(/exceeds the 2000-device/i)).toBeInTheDocument();
+    await screen.findByText("P4-SYNTH00000A01");
+    fireEvent.click(screen.getByRole("button", { name: /0\.6\.0\+synth01/ }));
+    await waitFor(() => expect(listFleet).toHaveBeenLastCalledWith(expect.objectContaining({ firmware: "0.6.0+synth01" })));
   });
 
-  it("still renders the fleet when the stats endpoint fails", async () => {
-    // Counts fall back to what we can compute from the rows.
-    getLabStats.mockRejectedValue(new Error("boom"));
+  /**
+   * On 4 Oct a stats body without `by_connectivity` threw during render and
+   * unmounted the whole route (fixed in 1914ade). The fleet must survive that.
+   */
+  it("survives a stats 200 with the wrong body", async () => {
+    getFleetStats.mockResolvedValue({ total: "many", by_connectivity: null, by_firmware: [1, 2] });
     render(<DevicesView />);
-    expect(await screen.findByText("5 devices")).toBeInTheDocument();
-    expect(screen.getByText("Desk 1")).toBeInTheDocument();
+    expect(await screen.findByText("P4-SYNTH00000A01")).toBeInTheDocument();
+    expect(screen.getByText("Units")).toBeInTheDocument();
+  });
+
+  it("says so when stats are not an object at all, and still lists the fleet", async () => {
+    getFleetStats.mockResolvedValue("<html>proxy error</html>");
+    render(<DevicesView />);
+    expect(await screen.findByText(/fleet counts in an unexpected format/)).toBeInTheDocument();
+    expect(screen.getByText("P4-SYNTH00000A01")).toBeInTheDocument();
+  });
+
+  it("says so when the list is not a list", async () => {
+    listFleet.mockResolvedValue({ items: "nope" });
+    render(<DevicesView />);
+    expect(await screen.findByText(/device list in an unexpected format/)).toBeInTheDocument();
+  });
+
+  it("shows a failed request without taking the page down", async () => {
+    listFleet.mockRejectedValue(new Error("Gateway timeout"));
+    render(<DevicesView />);
+    expect(await screen.findByText("Gateway timeout")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Devices" })).toBeInTheDocument();
+  });
+
+  it("keeps only the newest answer when filters change mid-request", async () => {
+    let slow!: (v: unknown) => void;
+    listFleet.mockReturnValueOnce(new Promise((r) => (slow = r)));
+    listFleet.mockResolvedValueOnce(fleetPage([labUnit]));
+    render(<DevicesView />);
+    fireEvent.click(await screen.findByRole("tab", { name: /Lab units/ }));
+    expect(await screen.findByText("Desk 4")).toBeInTheDocument();
+    slow(fleetPage([pairedBot]));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByText("P4-SYNTH00000A01")).not.toBeInTheDocument();
   });
 });

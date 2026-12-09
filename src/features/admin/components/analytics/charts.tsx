@@ -20,15 +20,7 @@ import { LS_COLORS } from "@/features/admin/analytics/colors";
 /** Recharts types a tooltip value as `ValueType | undefined`; every series here is numeric. */
 const num = (v: unknown): number => (typeof v === "number" ? v : Number(v ?? 0));
 
-/**
- * Light-theme recharts wrappers.
- *
- * The admin console's existing wrappers (`../DeviceCharts.tsx`) are hardcoded
- * against the old dark shell — white-alpha axes, a dark tooltip. Only the
- * recharts API carries over, so these are siblings rather than a shared
- * abstraction; making DeviceCharts theme-aware would ripple through DevicesView
- * and its tests for no benefit here.
- */
+/** Light-theme recharts wrappers. */
 
 const AXIS_TICK = { fill: LS_COLORS.axis, fontSize: 11 };
 

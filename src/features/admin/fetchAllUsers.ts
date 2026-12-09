@@ -25,9 +25,8 @@ export interface UsersSnapshot {
 /**
  * Page through `GET /admin/users` until every matching user is in hand.
  *
- * The single place that knows this list is paginated, mirroring
- * `devices/fetchAllDevices.ts`. Asking for one huge page instead worked only
- * because the MVP did not enforce its own cap.
+ * The single place that knows this list is paginated. Asking for one huge page
+ * instead worked only because the MVP did not enforce its own cap.
  */
 export async function fetchAllUsers(query: ListUsersQuery = {}): Promise<UsersSnapshot> {
   const users: AdminUser[] = [];
