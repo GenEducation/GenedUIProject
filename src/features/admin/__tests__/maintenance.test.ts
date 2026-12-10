@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   MAINTENANCE_COPY,
   MAINTENANCE_ROUTES,
@@ -37,5 +37,42 @@ describe("MAINTENANCE_COPY", () => {
   it("says what is wrong and that nothing was lost", () => {
     expect(MAINTENANCE_COPY.title).toMatch(/maintenance/i);
     expect(MAINTENANCE_COPY.body).toMatch(/new backend/i);
+  });
+});
+
+/**
+ * The fleet is rebuilt on the new backend only, so its gate follows the
+ * `devices` routing group: off, the screens stay under maintenance exactly as
+ * before; on, they open. Env is read at module load, hence the re-import.
+ */
+describe("the device fleet follows the devices routing group", () => {
+  async function load(groups: string) {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_ADMIN_API_URL", "https://new.example");
+    vi.stubEnv("NEXT_PUBLIC_ADMIN_BACKEND_GROUPS", groups);
+    return import("../maintenance");
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("stays gated while the group is off", async () => {
+    const m = await load("accounts,schools");
+    expect(m.isMaintenanceRoute("/admin/devices")).toBe(true);
+    expect(m.isMaintenanceRoute("/admin/devices/lab%3A123")).toBe(true);
+  });
+
+  it("opens the list and the detail route when the group is on", async () => {
+    const m = await load("accounts,devices");
+    expect(m.isMaintenanceRoute("/admin/devices")).toBe(false);
+    expect(m.isMaintenanceRoute("/admin/devices/lab%3A123")).toBe(false);
+  });
+
+  it("keeps the screens that are not moving gated whatever the groups", async () => {
+    const m = await load("accounts,schools,analytics,ingestions,devices");
+    expect(m.isMaintenanceRoute("/admin/agents")).toBe(true);
+    expect(m.isMaintenanceRoute("/admin/wakeword-models")).toBe(true);
   });
 });

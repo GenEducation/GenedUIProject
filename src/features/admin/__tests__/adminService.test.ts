@@ -8,12 +8,12 @@ import {
   updateAssignment,
   importUsers,
   downloadImportTemplate,
-  listFleetDevices,
-  getFleetDevice,
-  getLabStats,
-  getDeviceLogs,
+  listFleet,
+  getFleetStats,
+  getDevice,
   getDeviceReport,
   getDeviceReportRaw,
+  registerDevice,
 } from "../adminService";
 import { seedAuthLocalStorage } from "@/test/helpers/auth";
 
@@ -101,66 +101,6 @@ describe("adminService — send()-based mutations", () => {
   });
 });
 
-describe("adminService — device fleet routes (spec §6.7)", () => {
-  it("listFleetDevices defaults to page 1 / page_size 25 and omits unset filters", async () => {
-    const fetchMock = stubFetch({ items: [], total: 0, page: 1, page_size: 25 });
-    await listFleetDevices();
-    const { url } = firstCall(fetchMock);
-    expect(url).toContain("/admin/lab/devices?");
-    expect(url).toContain("page=1");
-    expect(url).toContain("page_size=25");
-    expect(url).not.toContain("partner_id=");
-    expect(url).not.toContain("health_status=");
-    expect(url).not.toContain("has_fault=");
-    expect(url).not.toContain("include_revoked=");
-  });
-
-  it("threads every filter through, including an explicit has_fault=false", async () => {
-    const fetchMock = stubFetch({ items: [], total: 0, page: 2, page_size: 200 });
-    await listFleetDevices({
-      partner_id: "p1",
-      lab_id: "l1",
-      health_status: "OFFLINE",
-      q: "desk",
-      has_fault: false,
-      stale_minutes: 15,
-      include_revoked: true,
-      page: 2,
-      page_size: 200,
-    });
-    const { url } = firstCall(fetchMock);
-    expect(url).toContain("partner_id=p1");
-    expect(url).toContain("lab_id=l1");
-    expect(url).toContain("health_status=OFFLINE");
-    expect(url).toContain("q=desk");
-    // `false` is meaningful here (self-test says ok), so it must survive.
-    expect(url).toContain("has_fault=false");
-    expect(url).toContain("stale_minutes=15");
-    expect(url).toContain("include_revoked=true");
-    expect(url).toContain("page=2");
-    expect(url).toContain("page_size=200");
-  });
-
-  it("getLabStats hits the fleet rollup route", async () => {
-    const fetchMock = stubFetch({ total_devices: 0 });
-    await getLabStats();
-    expect(firstCall(fetchMock).url).toMatch(/\/admin\/lab\/stats$/);
-  });
-
-  it("getFleetDevice hits /admin/lab/devices/:id with an encoded id", async () => {
-    const fetchMock = stubFetch({ id: "d 1" });
-    await getFleetDevice("d 1");
-    expect(firstCall(fetchMock).url).toMatch(/\/admin\/lab\/devices\/d%201$/);
-  });
-
-  it("getDeviceLogs uses the non-fleet route that already admits ADMIN", async () => {
-    const fetchMock = stubFetch({ lines: [] });
-    await getDeviceLogs("d1");
-    expect(firstCall(fetchMock).url).toMatch(/\/lab\/devices\/d1\/logs$/);
-    expect(firstCall(fetchMock).url).not.toContain("/admin/");
-  });
-});
-
 describe("adminService.importUsers — multipart + query flags", () => {
   it("POSTs the file as FormData with role, dry_run, and send_welcome=true default", async () => {
     const fetchMock = stubFetch({ dry_run: true, total: 0, rows: [] });
@@ -220,43 +160,90 @@ describe("adminService.downloadImportTemplate — blob save flow", () => {
   });
 });
 
-describe("adminService — device report routes", () => {
-  it("getDeviceReport fetches /admin/devices/:device_key/report with encoded key", async () => {
-    const mockReport = { serial: "DEV-1", meta: { overall: "PASS" } };
-    const fetchMock = stubFetch(mockReport);
-    const result = await getDeviceReport("serial:DEV 1");
-    const { url } = firstCall(fetchMock);
-    expect(url).toMatch(/\/admin\/devices\/serial%3ADEV%201\/report$/);
-    expect(result).toEqual(mockReport);
+describe("adminService — the device fleet", () => {
+  it("lists page 1 of 25, problems first, and sends no unset filter", async () => {
+    const fetchMock = stubFetch({ items: [], total: 0, page: 1, page_size: 25 });
+    await listFleet();
+    const url = new URL(firstCall(fetchMock).url);
+    expect(url.pathname).toMatch(/\/admin\/devices$/);
+    expect(Object.fromEntries(url.searchParams)).toEqual({ sort: "attention", page: "1", page_size: "25" });
   });
 
-  it("getDeviceReport returns null on 404", async () => {
-    stubFetch({ message: "No gened-health report has been received for this device." }, 404);
-    const result = await getDeviceReport("serial:DEV-MISSING");
-    expect(result).toBeNull();
+  it("sends every filter the contract names, by its contract name", async () => {
+    const fetchMock = stubFetch({ items: [], total: 0, page: 2, page_size: 50 });
+    await listFleet({
+      q: "  P4-E8F6 ",
+      mode: "PERSONAL",
+      connectivity: "OFFLINE",
+      health: "NEEDS_SERVICE",
+      freshness: "STALE",
+      verdict: "FAIL",
+      firmware: "NONE",
+      update_result: "rolled_back",
+      needs_attention: false,
+      include_revoked: true,
+      sort: "last_seen",
+      page: 2,
+      page_size: 50,
+    });
+    const params = Object.fromEntries(new URL(firstCall(fetchMock).url).searchParams);
+    expect(params).toEqual({
+      q: "P4-E8F6",
+      mode: "PERSONAL",
+      connectivity: "OFFLINE",
+      health: "NEEDS_SERVICE",
+      freshness: "STALE",
+      verdict: "FAIL",
+      firmware: "NONE",
+      update_result: "rolled_back",
+      needs_attention: "false",
+      include_revoked: "true",
+      sort: "last_seen",
+      page: "2",
+      page_size: "50",
+    });
   });
 
-  it("getDeviceReport re-throws non-404 errors", async () => {
-    stubFetch({ message: "Server error" }, 500);
-    await expect(getDeviceReport("serial:DEV-ERR")).rejects.toThrow();
+  it("reads the stats rollup", async () => {
+    const fetchMock = stubFetch({ total: 0 });
+    await getFleetStats();
+    expect(firstCall(fetchMock).url).toMatch(/\/admin\/devices\/stats$/);
   });
 
-  it("getDeviceReportRaw fetches /admin/devices/:device_key/report/raw without evidence by default", async () => {
-    const mockDoc = { serial: "DEV-1", checks: {} };
-    const fetchMock = stubFetch(mockDoc);
-    const result = await getDeviceReportRaw("serial:DEV-1");
-    const { url } = firstCall(fetchMock);
-    expect(url).toMatch(/\/admin\/devices\/serial%3ADEV-1\/report\/raw$/);
-    expect(url).not.toContain("evidence=");
-    expect(result).toEqual(mockDoc);
+  it("encodes a unit key, which can carry a colon", async () => {
+    const fetchMock = stubFetch({ key: "lab:1" });
+    await getDevice("lab:a b");
+    expect(firstCall(fetchMock).url).toMatch(/\/admin\/devices\/lab%3Aa%20b$/);
   });
 
-  it("getDeviceReportRaw appends ?evidence=true when requested", async () => {
-    const mockDoc = { serial: "DEV-1", checks: {}, evidence: {} };
-    const fetchMock = stubFetch(mockDoc);
-    const result = await getDeviceReportRaw("serial:DEV-1", true);
-    const { url } = firstCall(fetchMock);
-    expect(url).toMatch(/\/admin\/devices\/serial%3ADEV-1\/report\/raw\?evidence=true$/);
-    expect(result).toEqual(mockDoc);
+  it("reads the grouped report, and a never-reported unit is null rather than an error", async () => {
+    const fetchMock = stubFetch({ subsystems: [] });
+    await getDeviceReport("personal:P4-1");
+    expect(firstCall(fetchMock).url).toMatch(/\/admin\/devices\/personal%3AP4-1\/report$/);
+
+    stubFetch({ detail: "No report." }, 404);
+    await expect(getDeviceReport("x")).resolves.toBeNull();
+
+    stubFetch({ detail: "boom" }, 500);
+    await expect(getDeviceReport("x")).rejects.toThrow();
+  });
+
+  it("reads the raw document from /diagnostic/raw, with evidence only on request", async () => {
+    let fetchMock = stubFetch({});
+    await getDeviceReportRaw("k1");
+    expect(firstCall(fetchMock).url).toMatch(/\/admin\/devices\/k1\/diagnostic\/raw$/);
+
+    fetchMock = stubFetch({});
+    await getDeviceReportRaw("k1", true);
+    expect(firstCall(fetchMock).url).toMatch(/\/diagnostic\/raw\?evidence=true$/);
+  });
+
+  it("pre-registers a unit with a POST", async () => {
+    const fetchMock = stubFetch({ key: "s1" });
+    await registerDevice({ serial: "abc", label: "Bench 3" });
+    const { url, init } = firstCall(fetchMock);
+    expect(url).toMatch(/\/admin\/devices$/);
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual({ serial: "abc", label: "Bench 3" });
   });
 });

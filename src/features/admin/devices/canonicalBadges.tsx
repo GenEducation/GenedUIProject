@@ -1,222 +1,282 @@
 "use client";
 
 /**
- * Presentation for the canonical device registry's four dimensions.
+ * How the fleet's server-side states are named and coloured.
  *
- * Extracted from `DeviceDetailView` when the fleet view needed the same chips.
- * The alternative was a second copy, and a second copy of a colour table is how
- * `UNKNOWN` ends up amber on one screen and green on another — which is the one
- * thing this vocabulary is not allowed to do.
+ * The rule, in one line: NOTHING HERE DECIDES ANYTHING. Online, stale, needs
+ * attention and every threshold behind them arrive from the server; these
+ * helpers only name and colour what it sent. The Lab screens once shipped a
+ * hardcoded 10-minute constant against a 15-minute backend one and the two
+ * disagreed on screen. New code reads the server's number.
  *
- * The rule, in one line: NOTHING HERE DECIDES ANYTHING. Every threshold already
- * arrived from the server (`fresh_after_seconds`, `report_interval_seconds`,
- * `grace_seconds`), and these helpers only colour and name what it sent. The Lab
- * surface shipped a hardcoded 10-minute frontend constant against a 15-minute
- * backend one and they disagreed on screen; new code reads the server's number.
+ * Colours go through the console's `StatusPill` tones, so a state wears the
+ * same colour here as anywhere else in the admin. `UNKNOWN` is amber and never
+ * green: it means nobody could look, not that all is well.
  */
 
+import type { ReactNode } from "react";
+import { StatusPill, type PillTone } from "../components/ui/StatusPill";
 import type {
-  ConnectivityState,
-  DeviceProvenance,
-  DiagnosticFreshness,
-  DiagnosticStatus,
+  CheckStatus,
+  Connectivity,
+  FleetMode,
   FleetRecord,
+  Freshness,
+  Health,
+  Tenancy,
 } from "./types";
 
-/**
- * Status colours for the gened-health vocabulary.
- *
- * UNKNOWN is amber, never green. It means the tool could not look — for audio
- * and display specifically it means the app was unreachable, so the hardware
- * verdict is genuinely unknown rather than fine. EXPECTED is an operator having
- * declared a deviation on purpose, so it reads as neutral-good; SKIP and INFO
- * are not verdicts at all.
- */
-export const DIAG_STYLES: Record<DiagnosticStatus, string> = {
-  PASS: "bg-[#3A8A2E]/10 text-[#3A8A2E]",
-  WARN: "bg-warning-bg text-warning-ink",
-  FAIL: "bg-danger-bg text-danger-ink",
-  UNKNOWN: "bg-warning-bg text-warning-ink",
-  STALE: "bg-warning-bg text-warning-ink",
-  EXPECTED: "bg-info/10 text-info",
-  SKIP: "bg-soft-surface text-muted",
-  INFO: "bg-soft-surface text-muted",
-};
-
-/**
- * Presentation colours for the six Reading states.
- * NOT_REPORTED is grey and italic, NEVER amber.
- * UNKNOWN is amber, NEVER green.
- */
-export const READING_STYLES = {
-  OK: { text: "text-ink" },
-  NOT_REPORTED: { text: "text-muted italic" },
-  NOT_IN_METRICS: { text: "text-muted" },
-  UNKNOWN: { text: "text-warning-ink", badge: "bg-warning-bg text-warning-ink" },
-  SKIPPED: { text: "text-muted" },
-  PARTIAL: { text: "text-ink", badge: "bg-soft-surface text-muted" },
-} as const;
-
-/** Worst-first, so the counts that matter are not buried under PASS. */
-export const TALLY_ORDER: DiagnosticStatus[] = [
-  "FAIL",
-  "WARN",
-  "UNKNOWN",
-  "STALE",
-  "PASS",
-  "EXPECTED",
-  "SKIP",
-  "INFO",
-];
-
-export function DiagnosticBadge({
-  status,
-  label,
-}: {
-  status: DiagnosticStatus;
-  /** Accessible name. A bare "WARN" is ambiguous on its own, and the same
-   *  string also appears as a tally label, so the overall verdict names itself. */
-  label?: string;
-}) {
-  return (
-    <span
-      aria-label={label}
-      className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${
-        DIAG_STYLES[status] ?? "bg-soft-surface text-muted"
-      }`}
-    >
-      {status}
-    </span>
-  );
+function toneOf<T extends string>(map: Record<T, PillTone>, value: string | null | undefined): PillTone {
+  return (value != null && (map as Record<string, PillTone>)[value]) || "neutral";
 }
 
-/**
- * Connectivity colours. `UNKNOWN` is amber and never green: we do not know, and
- * the normal cause is that this device has no presence transport at all rather
- * than anything being wrong.
- */
-export const CONNECTIVITY_STYLES: Record<ConnectivityState, string> = {
-  ONLINE: "bg-emerald-50 text-emerald",
-  OFFLINE: "bg-danger-bg text-danger-ink",
-  UNKNOWN: "bg-warning-bg text-warning-ink",
+// ── Connectivity ───────────────────────────────────────────────
+
+const CONNECTIVITY_TONE: Record<Connectivity, PillTone> = {
+  ONLINE: "success",
+  OFFLINE: "danger",
+  UNKNOWN: "pending",
 };
 
-/**
- * The device's connectivity, as the server derived it from a transport.
- *
- * Distinct from `deviceHealth.ConnBadge`, which reads a `lab_devices` row and
- * recomputes staleness on the client. Both are correct about different things
- * and the difference matters: the Lab badge describes the Lab's record of a
- * desk, this one describes whether the physical unit is reachable now. A page
- * that shows the Lab badge as the device's status will contradict itself the
- * moment the enrollment stops being current.
- */
-export function CanonicalConnBadge({
-  connectivity,
-}: {
-  connectivity: { state: ConnectivityState };
-}) {
-  return (
-    <span
-      aria-label={`Connectivity: ${connectivity.state}`}
-      className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold ${
-        CONNECTIVITY_STYLES[connectivity.state] ?? "bg-soft-surface text-muted"
-      }`}
-    >
-      {connectivity.state}
-    </span>
-  );
-}
-
-/** Why connectivity could not be determined, in words an operator can act on. */
-export const CONNECTIVITY_REASONS: Record<string, string> = {
-  no_presence_channel:
-    "No live connection channel. This device reports diagnostics on a schedule " +
-    "but holds no socket open, so reachability cannot be confirmed either way.",
-  never_connected: "Enrolled, but has never connected.",
-  no_status_seen: "Has reported health, but no connection status has been seen.",
-  ambiguous_multi_unit:
-    "Two or more units share this student's status topic, so the online flag " +
-    "cannot name a single device. Reachability is genuinely ambiguous, not offline.",
-};
-
-export const FRESHNESS_STYLES: Record<DiagnosticFreshness, string> = {
-  FRESH: "bg-emerald-50 text-emerald",
-  STALE: "bg-warning-bg text-warning-ink",
-  NEVER_REPORTED: "bg-warning-bg text-warning-ink",
-};
-
-export const PROVENANCE_LABELS: Record<DeviceProvenance, string> = {
-  PRE_PROVISIONED: "Pre-registered — awaiting first contact",
-  SELF_REGISTERED: "Self-registered on first contact",
-  ENROLLED: "Enrolled in a lab",
-};
-
-/** Compact forms for a table cell, where the sentences above do not fit. */
-export const PROVENANCE_SHORT: Record<DeviceProvenance, string> = {
-  PRE_PROVISIONED: "Pre-registered",
-  SELF_REGISTERED: "Self-registered",
-  ENROLLED: "Enrolled",
-};
-
-export const FRESHNESS_SHORT: Record<DiagnosticFreshness, string> = {
-  FRESH: "Fresh",
-  STALE: "Stale",
-  NEVER_REPORTED: "Never reported",
-};
-
-export const CONNECTIVITY_SHORT: Record<ConnectivityState, string> = {
+export const CONNECTIVITY_LABEL: Record<Connectivity, string> = {
   ONLINE: "Online",
   OFFLINE: "Offline",
   UNKNOWN: "Unknown",
 };
 
+export function ConnectivityPill({ value }: { value: Connectivity }) {
+  return (
+    <StatusPill tone={toneOf(CONNECTIVITY_TONE, value)} dot title={`Connectivity: ${value}`}>
+      {CONNECTIVITY_LABEL[value] ?? value}
+    </StatusPill>
+  );
+}
+
+/** Where the server heard the unit from. */
+export const CONNECTIVITY_SOURCE_LABEL: Record<string, string> = {
+  HEALTH_REPORT: "its own reports",
+  LAB_HEARTBEAT: "lab heartbeat",
+  MQTT: "device status (MQTT)",
+  NONE: "no channel",
+};
+
+export const sourceLabel = (source: string | null | undefined) =>
+  source ? (CONNECTIVITY_SOURCE_LABEL[source] ?? source.toLowerCase().replaceAll("_", " ")) : null;
+
+/** Why connectivity is unknown, in words an operator can act on. */
+export const CONNECTIVITY_REASON: Record<string, string> = {
+  never_reported: "Has not sent a report yet.",
+  never_connected: "Enrolled in a lab, but has never connected.",
+  no_transport: "Holds no live connection the server can see, so it cannot say either way.",
+  shared_topic:
+    "Two or more units share this student's status topic, so the online flag cannot name one of them.",
+};
+
+// ── Health and the latest report ───────────────────────────────
+
+const HEALTH_TONE: Record<Health, PillTone> = { OK: "success", NEEDS_SERVICE: "danger", UNKNOWN: "pending" };
+export const HEALTH_LABEL: Record<Health, string> = { OK: "OK", NEEDS_SERVICE: "Needs service", UNKNOWN: "Unknown" };
+
+export function HealthPill({ value }: { value: Health }) {
+  return <StatusPill tone={toneOf(HEALTH_TONE, value)}>{HEALTH_LABEL[value] ?? value}</StatusPill>;
+}
+
+const CHECK_TONE: Record<string, PillTone> = {
+  PASS: "success",
+  WARN: "pending",
+  FAIL: "danger",
+  UNKNOWN: "pending",
+  STALE: "pending",
+  EXPECTED: "info",
+  SKIP: "neutral",
+  INFO: "neutral",
+};
+
+export const checkTone = (status: CheckStatus | null | undefined): PillTone => toneOf(CHECK_TONE, status);
+
+/** A check's or a report's status, exactly as the device wrote it. */
+export function CheckPill({ status, label }: { status: CheckStatus | null | undefined; label?: string }) {
+  const shown = status || "UNKNOWN";
+  return (
+    <StatusPill tone={checkTone(shown)} title={label}>
+      {shown}
+    </StatusPill>
+  );
+}
+
+/** Worst first, so the counts that matter are not buried under PASS. */
+export const TALLY_ORDER = ["FAIL", "WARN", "UNKNOWN", "STALE", "PASS", "EXPECTED", "SKIP", "INFO"];
+
+export function sortedTally(tally: Record<string, number> | null | undefined): [string, number][] {
+  const entries = Object.entries(tally ?? {}).filter(([, n]) => typeof n === "number" && n > 0);
+  const rank = (s: string) => (TALLY_ORDER.includes(s) ? TALLY_ORDER.indexOf(s) : TALLY_ORDER.length);
+  return entries.sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b));
+}
+
+const FRESHNESS_TONE: Record<Freshness, PillTone> = {
+  FRESH: "success",
+  STALE: "pending",
+  NEVER_REPORTED: "neutral",
+};
+
+export const FRESHNESS_LABEL: Record<Freshness, string> = {
+  FRESH: "Fresh",
+  STALE: "Stale",
+  NEVER_REPORTED: "Never reported",
+};
+
+export function FreshnessPill({ value }: { value: Freshness }) {
+  return <StatusPill tone={toneOf(FRESHNESS_TONE, value)}>{FRESHNESS_LABEL[value] ?? value}</StatusPill>;
+}
+
+// ── Mode, tenancy, record ──────────────────────────────────────
+
+export const MODE_LABEL: Record<FleetMode, string> = {
+  PERSONAL: "Personal bot",
+  LAB: "Lab",
+  UNASSIGNED: "Unassigned",
+};
+
+/** Tab labels, plural. */
+export const MODE_PLURAL: Record<FleetMode, string> = {
+  PERSONAL: "Personal bots",
+  LAB: "Lab units",
+  UNASSIGNED: "Unassigned",
+};
+
+export function ModePill({ value }: { value: FleetMode }) {
+  return (
+    <StatusPill tone={value === "LAB" ? "info" : "neutral"}>{MODE_LABEL[value] ?? value}</StatusPill>
+  );
+}
+
+const TENANCY_TONE: Record<Tenancy, PillTone> = {
+  ACTIVE: "success",
+  HISTORICAL: "neutral",
+  REVOKED: "danger",
+  NONE: "neutral",
+};
+
+export function TenancyPill({ value }: { value: Tenancy }) {
+  return <StatusPill tone={toneOf(TENANCY_TONE, value)}>{value === "NONE" ? "No lab" : value}</StatusPill>;
+}
+
+export const TENANCY_REASON: Record<string, string> = {
+  expired: "The lab enrollment has expired.",
+  revoked: "The lab enrollment was revoked.",
+};
+
 /**
- * What kind of record a fleet row came from, in the operator's terms.
- *
- * `LEGACY_*` is phrased as an action rather than a fault, because that is what
- * it is: the unit has not yet run firmware that reports a gened-health document,
- * so no canonical row could be created for it. Nothing is broken.
+ * What kind of record a unit came from, in the operator's terms. `LEGACY_*` is
+ * an action, not a fault: the unit has not yet sent a report that carries its
+ * chip serial, so the server holds no canonical record for it yet.
  */
-export const RECORD_LABELS: Record<FleetRecord, string> = {
+export const RECORD_LABEL: Record<FleetRecord, string> = {
   CANONICAL: "Registered",
-  LEGACY_LAB: "Lab only — no serial yet",
-  LEGACY_PERSONAL: "MQTT only — no serial yet",
+  LEGACY_LAB: "Lab only, no serial yet",
+  LEGACY_PERSONAL: "MQTT only, no serial yet",
 };
 
-export const RECORD_HINTS: Record<FleetRecord, string> = {
-  CANONICAL: "We hold this unit's SoC serial, so it has a canonical fleet record.",
-  LEGACY_LAB:
-    "Known only as a Lab enrollment. A lab_devices row carries no SoC serial, " +
-    "so a canonical record cannot exist until this device sends its first " +
-    "gened-health report. Lab presence and sessions are unaffected.",
-  LEGACY_PERSONAL:
-    "Known only from its MQTT self-test. The serial it reports is the " +
-    "firmware's DEVICE_SERIAL rather than the SoC value, so a canonical record " +
-    "cannot exist until this device sends its first gened-health report.",
-};
+// ── Attention ──────────────────────────────────────────────────
 
 /**
- * Human text for an attention reason. Deliberately says what to do about it —
- * the whole point of carrying reasons instead of one boolean is that the next
- * action differs between them.
+ * Each reason says what is wrong; the next step differs between them, which is
+ * why the server sends reasons rather than one boolean.
  */
-export const ATTENTION_LABELS: Record<string, string> = {
+export const ATTENTION_LABEL: Record<string, string> = {
+  needs_service: "Its self-test asks for service",
+  offline_lab: "A lab unit is offline",
   diagnostic_fail: "A check failed",
-  diagnostic_unknown: "The diagnostic could not run every check",
-  diagnostic_stale: "Diagnostic data has aged out",
+  diagnostic_unknown: "Some checks could not run",
+  diagnostic_stale: "Its report has gone stale",
+  unit_key_clash: "Two boards claimed this unit",
+};
+
+export const attentionLabel = (reason: string) => ATTENTION_LABEL[reason] ?? reason.replaceAll("_", " ");
+
+export function AttentionChips({ reasons }: { reasons: string[] | null | undefined }) {
+  const list = Array.isArray(reasons) ? reasons : [];
+  if (list.length === 0) return <span className="text-muted-light">—</span>;
+  return (
+    <span className="flex flex-wrap gap-1">
+      {list.map((r) => (
+        <Note key={r} tone="pending">
+          {attentionLabel(r)}
+        </Note>
+      ))}
+    </span>
+  );
+}
+
+// ── Numbers the server sent ────────────────────────────────────
+
+/** "10 min", "1 h", "90 s": a duration the server sent, never one made up here. */
+export function duration(seconds: number | null | undefined): string | null {
+  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return null;
+  if (seconds < 90) return `${Math.round(seconds)} s`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 90) return `${minutes} min`;
+  const hours = Math.round((minutes / 60) * 10) / 10;
+  if (hours < 48) return `${hours} h`;
+  return `${Math.round(hours / 24)} d`;
+}
+
+/** "Reports every 10 min · online if heard within 25 min", or null when the server sent neither. */
+export function cadence(row: {
+  report_interval_seconds: number | null;
+  online_within_seconds: number | null;
+}): string | null {
+  const every = duration(row.report_interval_seconds);
+  const within = duration(row.online_within_seconds);
+  if (!every && !within) return null;
+  return [every && `Reports every ${every}`, within && `online if heard within ${within}`]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** `ok:0.6.1` → "Updated to 0.6.1"; `rolled_back:0.6.1` → "0.6.1 rolled back". */
+export function updateResultText(value: string | null | undefined): { text: string; tone: PillTone } | null {
+  if (!value) return null;
+  const cut = value.indexOf(":");
+  const kind = cut === -1 ? value : value.slice(0, cut);
+  const version = cut === -1 ? "" : value.slice(cut + 1);
+  if (kind === "ok") return { text: `Updated to ${version}`, tone: "success" };
+  if (kind === "rolled_back") return { text: `${version} rolled back`, tone: "danger" };
+  return { text: value, tone: "neutral" };
+}
+
+const NOTE_TONE: Record<PillTone, string> = {
+  success: "bg-emerald-50 text-emerald-700",
+  brand: "bg-accent text-accent-ink",
+  pending: "bg-warning-bg text-warning-ink",
+  danger: "bg-danger-bg text-danger-ink",
+  info: "bg-info/10 text-info",
+  neutral: "bg-canvas text-muted",
 };
 
 /**
- * "Expected hourly" and friends, from the server's own cadence.
- *
- * Takes the number rather than defining one. If the backend retunes
- * REPORT_INTERVAL this follows automatically, which is the property the Lab
- * surface's hardcoded constant did not have.
+ * A short sentence in a pill's colours, for text that must keep its case: a
+ * version string is `0.6.1+a1b2c3d`, never `0.6.1+A1B2C3D`.
  */
-export function cadenceLabel(reportIntervalSeconds: number): string {
-  const minutes = Math.round(reportIntervalSeconds / 60);
-  if (minutes < 60) return `Expected every ${minutes} min`;
-  const hours = minutes / 60;
-  return hours === 1 ? "Expected hourly" : `Expected every ${hours} h`;
+export function Note({ tone = "neutral", title, children }: { tone?: PillTone; title?: string; children: ReactNode }) {
+  return (
+    <span
+      title={title}
+      className={`inline-flex max-w-full items-center rounded-md px-1.5 py-0.5 text-[11.5px] font-semibold ${NOTE_TONE[tone]}`}
+    >
+      <span className="truncate">{children}</span>
+    </span>
+  );
+}
+
+/** A label/value line, for cards that list facts. */
+export function Fact({ label, children, mono }: { label: string; children: ReactNode; mono?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-muted">{label}</dt>
+      <dd className={`mt-1 break-words text-[13.5px] text-ink ${mono ? "font-mono text-[12.5px]" : ""}`}>
+        {children ?? <span className="text-muted-light">—</span>}
+      </dd>
+    </div>
+  );
 }
