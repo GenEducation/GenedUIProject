@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/Button";
 
 import { AlertTriangle, CheckCircle2, Monitor, Smartphone } from "lucide-react";
 import type {
@@ -351,10 +352,13 @@ function gapText(g: ConceptGap, sectionKey: string, names?: ConceptNames): strin
 export function ReadyForStudents({
   readiness,
   names,
+  onOpenStep,
 }: {
   readiness: SurfaceReadiness[] | undefined;
   /** Concept titles from the bank package; without them a gap still reads, just less specifically. */
   names?: ConceptNames;
+  /** Open the question review at a step short on the device; no link without it. Never required to publish. */
+  onOpenStep?: (sectionKey: string) => void;
 }) {
   if (!readiness || readiness.length === 0) return null;
   return (
@@ -402,6 +406,16 @@ export function ReadyForStudents({
                         .map((g) => gapText(g, st.section_key, names))
                         .join("; ")}
                       .
+                      {onOpenStep && s.surface !== "web" && (
+                        <Button
+                          size="sm"
+                          variant="tertiary"
+                          className="ml-1 align-baseline"
+                          onClick={() => onOpenStep(st.section_key)}
+                        >
+                          Review device questions for {st.section_key}
+                        </Button>
+                      )}
                     </li>
                   ))}
                 </ul>

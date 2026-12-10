@@ -28,15 +28,18 @@ export function ReviewWorkspace({
   title,
   onClose,
   onSaved,
+  initialStep = null,
 }: {
   sourceId: string;
   title: string;
   onClose: () => void;
   onSaved: () => void;
+  /** Open on this step (a device gap named in Review & publish); an unknown key falls back as usual. */
+  initialStep?: string | null;
 }) {
   const model = useReviewModel({ sourceId, onSaved, onFinished: onClose });
   const { steps } = model;
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(initialStep);
   const [activity, setActivity] = useState(false);
   const [justDone, setJustDone] = useState<string | null>(null);
 

@@ -104,6 +104,7 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
   const [reportFor, setReportFor] = useState<Subject | null>(null);
   const [questionsFor, setQuestionsFor] = useState<Subject | null>(null);
   const [authoringFor, setAuthoringFor] = useState<Subject | null>(null);
+  const [authoringStep, setAuthoringStep] = useState<string | null>(null);
   const [correctionFor, setCorrectionFor] = useState<Subject | null>(null);
   const [outcomesFor, setOutcomesFor] = useState<Subject | null>(null);
   const [liveCorrectionFor, setLiveCorrectionFor] = useState<Subject | null>(
@@ -981,7 +982,11 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
       {/* Completing a chapter's questions (ADR 0036) */}
       <SourceAuthoringModal
         subject={authoringFor}
-        onClose={() => setAuthoringFor(null)}
+        initialStep={authoringStep}
+        onClose={() => {
+          setAuthoringFor(null);
+          setAuthoringStep(null);
+        }}
         onSaved={() => void fetchSubjects()}
       />
 
@@ -992,6 +997,11 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
         onReviewRedraws={(subject) => {
           setReleaseFor(null);
           openRedraws(subject);
+        }}
+        onOpenStep={(subject, sectionKey) => {
+          setReleaseFor(null);
+          setAuthoringStep(sectionKey);
+          setAuthoringFor(subject);
         }}
         onPublished={() => void fetchSubjects()}
       />

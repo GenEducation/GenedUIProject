@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type {
   BankConcept,
   BankNode,
@@ -225,6 +225,46 @@ describe("ready for students", () => {
       screen.getByText(/synthetic concept needs 1 more accepted question/),
     ).toBeInTheDocument();
     expect(screen.getByText(/You can still publish/)).toBeInTheDocument();
+  });
+
+  it("links a step short on the device to its question review, and only that step", () => {
+    const opened: string[] = [];
+    const gap = { concept_key: "1.2:synthetic-concept", alternate: "needs_alternate" as const, families: 2, strong_families: 0 };
+    render(
+      <ReadyForStudents
+        onOpenStep={(key) => opened.push(key)}
+        readiness={[
+          { surface: "web", ready: true, steps: [{ section_key: "1.2", title: "SYNTHETIC b", ready: true, gaps: [] }] },
+          {
+            surface: DEVICE_PROFILE,
+            ready: false,
+            steps: [
+              { section_key: "1.1", title: "SYNTHETIC a", ready: true, gaps: [] },
+              { section_key: "1.2", title: "SYNTHETIC b", ready: false, gaps: [gap] },
+            ],
+          },
+        ]}
+      />,
+    );
+    const links = screen.getAllByRole("button", { name: /Review device questions/ });
+    expect(links).toHaveLength(1);
+    fireEvent.click(links[0]);
+    expect(opened).toEqual(["1.2"]);
+  });
+
+  it("offers no link without a way to open the review", () => {
+    render(
+      <ReadyForStudents
+        readiness={[
+          {
+            surface: DEVICE_PROFILE,
+            ready: false,
+            steps: [{ section_key: "1.2", title: "SYNTHETIC b", ready: false, gaps: [] }],
+          },
+        ]}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /Review device questions/ })).toBeNull();
   });
 
   it("shows nothing for an older backend or a chapter with no bank", () => {

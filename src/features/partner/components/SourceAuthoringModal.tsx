@@ -12,10 +12,12 @@ interface SourceAuthoringModalProps {
   onClose: () => void;
   /** Something was saved or approved: the registry refreshes. */
   onSaved: () => void;
+  /** The step to open first (a device gap from Review & publish); otherwise the first that needs the partner. */
+  initialStep?: string | null;
 }
 
 /** Review questions: every decision a chapter needs before it can be built, step by step (see ``review/``). */
-export function SourceAuthoringModal({ subject, onClose, onSaved }: SourceAuthoringModalProps) {
+export function SourceAuthoringModal({ subject, onClose, onSaved, initialStep = null }: SourceAuthoringModalProps) {
   return (
     <Modal
       open={!!subject}
@@ -32,6 +34,7 @@ export function SourceAuthoringModal({ subject, onClose, onSaved }: SourceAuthor
           title={subject.title}
           onClose={onClose}
           onSaved={onSaved}
+          initialStep={initialStep}
         />
       )}
     </Modal>
