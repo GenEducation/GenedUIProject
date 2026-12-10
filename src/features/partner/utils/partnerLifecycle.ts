@@ -48,8 +48,8 @@ export const ACTION_COPY: Record<string, ActionCopy> = {
     button: "Review questions",
   },
   outcome_check: {
-    title: "Check the learning outcomes",
-    body: "See what the pages teach against the outcomes you chose.",
+    title: "Review outcome decisions",
+    body: "Review any outcomes, concepts or sections that still need a decision. GenEd will continue after they are resolved.",
     button: "Check outcomes",
   },
   review_pictures: {

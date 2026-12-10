@@ -1008,6 +1008,8 @@ export interface OutcomeCheckConcept {
   title: string;
   section_key: string;
   suggested_lo_code: string | null;
+  suggested_lo_name?: string | null;
+  suggestions?: { lo_code: string; name?: string | null; reason: string; page: number | null; quote: string }[];
   supporting: boolean;
 }
 

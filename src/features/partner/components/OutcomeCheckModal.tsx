@@ -14,7 +14,7 @@ interface OutcomeCheckModalProps {
   onClose: () => void;
 }
 
-type ConceptChoice = "add" | "supporting";
+type ConceptChoice = `add:${string}` | "supporting";
 type SectionChoice = "add_outcome" | "supporting_reading";
 
 /** Pages typed as "3, 5" (a comma or space between them) as page numbers; anything else is ignored. */
@@ -44,6 +44,8 @@ export function OutcomeCheckModal({
   const [sections, setSections] = useState<Record<string, SectionChoice>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [reviewing, setReviewing] = useState(false);
 
   useEffect(() => {
     if (!subject) return;
@@ -53,6 +55,8 @@ export function OutcomeCheckModal({
     setConcepts({});
     setSections({});
     setError(null);
+    setNotice(null);
+    setReviewing(false);
     let live = true;
     sourcesService
       .outcomeCheck(subject.id)
@@ -78,24 +82,23 @@ export function OutcomeCheckModal({
     });
   }
 
+  const sectionAdd = (key: string) =>
+      check?.also_taught
+        .filter((x) => x.section_key === key)
+        .map((x) => concepts[x.key]?.startsWith("add:") ? concepts[x.key].slice(4) : x.suggested_lo_code)
+        .find((code): code is string => !!code);
+
   function decisions(): OutcomeCheckDecisions {
-    const c = check;
     const keep = Object.entries(pages)
       .map(([lo_code, text]) => ({ lo_code, pages: parsePages(text) }))
       .filter((k) => k.pages.length > 0 && !remove.has(k.lo_code));
-    const addFor = (key: string) =>
-      c?.also_taught.find((x) => x.key === key)?.suggested_lo_code ?? null;
-    const sectionAdd = (key: string) =>
-      c?.also_taught.find((x) => x.section_key === key && x.suggested_lo_code)
-        ?.suggested_lo_code ?? undefined;
     return {
       remove: [...remove],
       add: [
         ...new Set(
           Object.entries(concepts)
-            .filter(([, v]) => v === "add")
-            .map(([k]) => addFor(k))
-            .filter((x): x is string => !!x),
+            .filter(([, v]) => v.startsWith("add:"))
+            .map(([, v]) => v.slice(4)),
         ),
       ],
       keep,
@@ -120,14 +123,49 @@ export function OutcomeCheckModal({
       d.keep.length > 0 ||
       d.supporting.length > 0 ||
       d.sections.length > 0);
+  const invalidPages = Object.entries(pages).some(([code, value]) => {
+    if (!value.trim() || remove.has(code)) return false;
+    return !/^\s*\d+(?:[\s,]+\d+)*\s*$/.test(value) ||
+      value.trim().split(/[\s,]+/).some((page) => !Number.isSafeInteger(Number(page)) || Number(page) < 1);
+  });
+  const wouldRemoveAll = !!d && subject.lo_codes.every((code) => remove.has(code)) && d.add.length === 0 &&
+    !d.sections.some((section) => section.choice === "add_outcome");
+  const unchangedPages = check?.not_found.some((n) => n.still_not_found &&
+    d?.keep.some((k) => k.lo_code === n.lo_code && k.pages.join(",") === [...n.kept_pages].sort((a, b) => a - b).join(",")));
+  const remaining = check && d ?
+    check.not_found.filter((n) => !remove.has(n.lo_code) && !d.keep.some((k) => k.lo_code === n.lo_code)).length +
+    check.also_taught.filter((c) => !c.supporting && !concepts[c.key]).length +
+    check.supporting_sections.filter((s) => !(sections[s.section_key] ?? s.choice)).length : 0;
+  const remainingOutcomes = check?.not_found.filter((n) => !remove.has(n.lo_code) && !d?.keep.some((k) => k.lo_code === n.lo_code)).length ?? 0;
+  const remainingConcepts = check?.also_taught.filter((c) => !c.supporting && !concepts[c.key]).length ?? 0;
+  const remainingSections = check?.supporting_sections.filter((s) => !(sections[s.section_key] ?? s.choice)).length ?? 0;
 
   async function save() {
-    if (!subject || !d || !answered) return;
+    if (!subject || !d || !answered || invalidPages || wouldRemoveAll || unchangedPages) return;
+    if (!reviewing) {
+      setReviewing(true);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       await confirm(subject.id, d);
-      onClose();
+      const saved = usePartnerStore.getState().subjects.find((s) => s.id === subject.id);
+      if (saved?.state === "queued" || saved?.state === "running") {
+        onClose();
+      } else {
+        const latest = await sourcesService.outcomeCheck(subject.id);
+        if (!latest.pending) onClose();
+        else {
+          setCheck(latest);
+          setRemove(new Set());
+          setPages({});
+          setConcepts({});
+          setSections({});
+          setReviewing(false);
+          setNotice("Decisions saved. Review the remaining items below.");
+        }
+      }
     } catch (err) {
       setError(
         asError(err).message ?? "Couldn't save your answers. Try again.",
@@ -161,17 +199,18 @@ export function OutcomeCheckModal({
         </div>
         <h3 className="text-xl font-bold text-[#1D6315] mb-2">Outcome check</h3>
         <p className="text-sm text-[#1D6315]/60 leading-relaxed mb-4">
-          Here is what these pages teach against the outcomes you chose. Decide
-          what to do about the rest and confirm: GenEd then continues by itself,
-          you do not need to run anything again.
+          Review each item that needs a decision. After you confirm, GenEd may
+          recheck the chapter before preparing questions for your review.
         </p>
         {!check && !error && (
           <p className="text-sm">Loading the outcome check...</p>
         )}
         {check && (
           <div className="flex flex-col gap-5 mb-5">
+            <p role="status" className="text-sm font-semibold">{notice && `${notice} `}{remaining} decision{remaining === 1 ? "" : "s"} remaining: {remainingOutcomes} outcomes, {remainingConcepts} concepts, {remainingSections} sections.</p>
             {check.found.length > 0 && (
-              <section aria-label="Found">
+              <details aria-label="Found">
+                <summary className="cursor-pointer text-sm">{check.found.length} outcomes found — no action needed</summary>
                 <h4 className="text-sm font-bold text-[#1D6315] mb-2">
                   Found in these pages
                 </h4>
@@ -193,7 +232,7 @@ export function OutcomeCheckModal({
                     </li>
                   ))}
                 </ul>
-              </section>
+              </details>
             )}
 
             {check.not_found.length > 0 && (
@@ -209,7 +248,7 @@ export function OutcomeCheckModal({
                       setRemove(new Set(check.not_found.map((n) => n.lo_code)))
                     }
                   >
-                    Select all suggested
+                    Select all not-found outcomes for removal
                   </Button>
                 </div>
                 <ul className="flex flex-col gap-2">
@@ -224,9 +263,10 @@ export function OutcomeCheckModal({
                           className="mt-1"
                           aria-label={`Remove ${n.lo_code}`}
                           checked={remove.has(n.lo_code)}
-                          onChange={() => toggleRemove(n.lo_code)}
+                          onChange={() => { toggleRemove(n.lo_code); setPages((cur) => ({ ...cur, [n.lo_code]: "" })); }}
                         />
                         <span className="flex-1 min-w-0">
+                          <span className="block text-xs font-semibold">Remove from this chapter</span>
                           <span className="font-semibold">{n.lo_code}</span>
                           {n.name && (
                             <span className="block text-[#1D6315]/60">
@@ -254,6 +294,7 @@ export function OutcomeCheckModal({
                           placeholder="3, 5"
                           className="ml-2 w-28 border border-[#1D6315]/20 rounded px-2 py-1"
                           value={pages[n.lo_code] ?? ""}
+                          disabled={remove.has(n.lo_code)}
                           onChange={(e) =>
                             setPages((cur) => ({
                               ...cur,
@@ -283,29 +324,33 @@ export function OutcomeCheckModal({
                       <span className="block text-xs text-[#1D6315]/60">
                         Matches none of your chosen outcomes.
                       </span>
-                      <div className="flex flex-wrap gap-4 mt-1 text-xs">
-                        {c.suggested_lo_code && (
-                          <label className="flex items-center gap-1">
+                      <div className="flex flex-col gap-2 mt-1 text-xs">
+                        {(c.suggestions?.length ? c.suggestions : c.suggested_lo_code ? [{
+                          lo_code: c.suggested_lo_code, name: c.suggested_lo_name, reason: "", page: null, quote: "",
+                        }] : []).map((suggestion) => (
+                          <label key={suggestion.lo_code} className="flex items-start gap-1">
                             <input
                               type="radio"
                               name={`concept-${c.key}`}
-                              checked={concepts[c.key] === "add"}
+                              checked={concepts[c.key] === `add:${suggestion.lo_code}`}
                               onChange={() =>
                                 setConcepts((cur) => ({
                                   ...cur,
-                                  [c.key]: "add",
+                                  [c.key]: `add:${suggestion.lo_code}`,
                                 }))
                               }
                             />
-                            Add suggested outcome {c.suggested_lo_code}
+                            <span>Add suggested outcome {suggestion.lo_code}{suggestion.name ? ` — ${suggestion.name}` : ""}
+                              {suggestion.reason && <span className="block">{suggestion.reason}{suggestion.page ? ` — PDF page ${suggestion.page}` : ""}{suggestion.quote ? `: “${suggestion.quote}”` : ""}</span>}
+                            </span>
                           </label>
-                        )}
+                        ))}
                         <label className="flex items-center gap-1">
                           <input
                             type="radio"
                             name={`concept-${c.key}`}
                             checked={
-                              concepts[c.key] === "supporting" || c.supporting
+                              (concepts[c.key] ?? (c.supporting ? "supporting" : undefined)) === "supporting"
                             }
                             onChange={() =>
                               setConcepts((cur) => ({
@@ -314,7 +359,7 @@ export function OutcomeCheckModal({
                               }))
                             }
                           />
-                          Keep as supporting
+                          Keep as supporting (not assessed as an outcome)
                         </label>
                       </div>
                     </li>
@@ -326,7 +371,7 @@ export function OutcomeCheckModal({
             {check.supporting_sections.length > 0 && (
               <section aria-label="Sections with no outcome">
                 <h4 className="text-sm font-bold text-[#1D6315] mb-2">
-                  Sections that teach only supporting ideas
+                  Sections that teach only supporting ideas — each also needs a decision
                 </h4>
                 <ul className="flex flex-col gap-2">
                   {check.supporting_sections.map((s) => {
@@ -357,7 +402,7 @@ export function OutcomeCheckModal({
                                   }))
                                 }
                               />
-                              Add the suggested outcome
+                              Add outcome {sectionAdd(s.section_key)}
                             </label>
                           )}
                           <label className="flex items-center gap-1">
@@ -394,24 +439,36 @@ export function OutcomeCheckModal({
             {error}
           </p>
         )}
+        {invalidPages && <p role="alert" className="text-sm text-red-600">Enter positive PDF page numbers separated by commas or spaces.</p>}
+        {unchangedPages && <p role="alert" className="text-sm text-red-600">Those pages were already checked. Choose different pages or remove that outcome.</p>}
+        {wouldRemoveAll && <p role="alert" className="text-sm text-red-600">A chapter must keep at least one outcome. Keep one with its pages, or add an outcome.</p>}
+        {reviewing && d && (
+          <div role="status" className="mb-4 text-sm text-[#1D6315]">
+            <p className="font-semibold">Review your decisions</p>
+            <p>Remove: {d.remove.join(", ") || "none"}</p>
+            <p>Add: {[...new Set([...d.add, ...d.sections.flatMap((s) => s.lo_code ? [s.lo_code] : [])])].join(", ") || "none"}</p>
+            <p>Keep with pages: {d.keep.map((k) => `${k.lo_code} (${k.pages.join(", ")})`).join("; ") || "none"}</p>
+            <p>{d.supporting.length} supporting concepts; {d.sections.length} section decisions.</p>
+          </div>
+        )}
         <div className="flex gap-3">
           <Button
             variant="outline"
             size="lg"
             className="flex-1"
-            onClick={onClose}
+            onClick={reviewing ? () => setReviewing(false) : onClose}
             disabled={busy}
           >
-            Cancel
+            {reviewing ? "Back to decisions" : "Cancel"}
           </Button>
           <Button
             size="lg"
             className="flex-1"
             onClick={() => void save()}
             loading={busy}
-            disabled={!answered || busy}
+            disabled={!answered || busy || invalidPages || wouldRemoveAll || !!unchangedPages}
           >
-            Remove selected and continue
+            {reviewing ? (remaining ? "Save decisions" : "Confirm decisions and continue") : "Review decisions"}
           </Button>
         </div>
       </motion.div>

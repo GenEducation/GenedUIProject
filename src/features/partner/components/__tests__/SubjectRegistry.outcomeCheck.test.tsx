@@ -126,7 +126,7 @@ describe("SubjectRegistry: the outcome check", () => {
     ).toBe(false);
     expect(
       within(dialog).getByRole("button", {
-        name: "Remove selected and continue",
+        name: "Review decisions",
       }),
     ).toBeDisabled();
   });
@@ -134,7 +134,7 @@ describe("SubjectRegistry: the outcome check", () => {
   it("select all suggested, add the suggested outcome, then confirm continues by itself", async () => {
     const dialog = await open();
     fireEvent.click(
-      within(dialog).getByRole("button", { name: "Select all suggested" }),
+      within(dialog).getByRole("button", { name: "Select all not-found outcomes for removal" }),
     );
     expect(
       (within(dialog).getByLabelText(`Remove ${MISSING}`) as HTMLInputElement)
@@ -145,9 +145,11 @@ describe("SubjectRegistry: the outcome check", () => {
     );
     fireEvent.click(
       within(dialog).getByRole("button", {
-        name: "Remove selected and continue",
+        name: "Review decisions",
       }),
     );
+    expect(within(dialog).getByText(/Review your decisions/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Confirm decisions and continue" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(posted).toMatchObject({
       remove: [MISSING],
@@ -172,9 +174,10 @@ describe("SubjectRegistry: the outcome check", () => {
     );
     fireEvent.click(
       within(dialog).getByRole("button", {
-        name: "Remove selected and continue",
+        name: "Review decisions",
       }),
     );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save decisions" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(posted).toMatchObject({
       remove: [],
@@ -184,5 +187,24 @@ describe("SubjectRegistry: the outcome check", () => {
 
   it("reads page lists", () => {
     expect(parsePages("5, 3 3,x,0")).toEqual([3, 5]);
+  });
+
+  it("rejects malformed pages instead of silently discarding input", async () => {
+    const dialog = await open();
+    fireEvent.change(within(dialog).getByLabelText(`Keep ${MISSING} on pages`), {
+      target: { value: "3, five" },
+    });
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("positive PDF page numbers");
+    expect(within(dialog).getByRole("button", { name: "Review decisions" })).toBeDisabled();
+  });
+
+  it("keeps the dialog open after a partial save and explains what remains", async () => {
+    server.use(http.post("*/v1/sources/:id/outcome-check", () => HttpResponse.json(waiting)));
+    const dialog = await open();
+    fireEvent.click(within(dialog).getByLabelText("Keep as supporting (not assessed as an outcome)"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Review decisions" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save decisions" }));
+    await waitFor(() => expect(within(dialog).getByRole("status")).toHaveTextContent("Decisions saved"));
+    expect(screen.getByRole("dialog", { name: "Outcome check" })).toBeInTheDocument();
   });
 });
