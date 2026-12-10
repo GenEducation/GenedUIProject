@@ -47,6 +47,8 @@ interface SourceReleaseModalProps {
   /** Queue the chapter's next run (used when there is nothing to review yet). */
   /** Open the chapter's visuals on its redraws (from the redraw warning); no link without it. */
   onReviewRedraws?: (subject: Subject) => void;
+  /** Open the question review at a step short on the device (accept a draft there, then Approve & build). */
+  onOpenStep?: (subject: Subject, sectionKey: string) => void;
 }
 
 /**
@@ -78,6 +80,7 @@ function ReleaseBody({
   onClose,
   onPublished,
   onReviewRedraws,
+  onOpenStep,
 }: SourceReleaseModalProps & { subject: Subject }) {
   const [data, setData] = useState<SourceRelease | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -317,7 +320,11 @@ function ReleaseBody({
               </div>
             )}
 
-            <ReadyForStudents readiness={data.readiness} names={names} />
+            <ReadyForStudents
+              readiness={data.readiness}
+              names={names}
+              onOpenStep={!published && onOpenStep ? (key) => onOpenStep(subject, key) : undefined}
+            />
 
             <div className="grid grid-cols-3 gap-2.5">
               <Count
