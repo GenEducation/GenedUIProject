@@ -116,6 +116,38 @@ describe("the assigned portion, shown in the book", () => {
     await waitFor(() => expect(shown).toHaveLength(1));
   });
 
+  it("a heard receipt the server refused is sent again at the current revision until it lands", async () => {
+    let refusals = 1;
+    server.use(
+      http.post(`${BASE}/v1/instances/:id/content/portions/:portion/shown`, async ({ params, request }) => {
+        shown.push({ portion: String(params.portion), body: (await request.json()) as Record<string, unknown> });
+        if (refusals-- > 0) return HttpResponse.json({ error_code: "CORE_3103" }, { status: 409 });
+        lessonFixture.setInstance({ ...contentInstance({ portion_id: PORTION, channel: "voice", shown: true }), revision: 9 });
+        return HttpResponse.json({ revision: 9, lesson: lesson({ portion_id: PORTION, channel: "voice", shown: true }), source: [] });
+      }),
+    );
+    lessonFixture.setInstance(contentInstance({ portion_id: PORTION, channel: "voice" }));
+    await store().load(LESSON_ID);
+    await store().confirmContentShown(PORTION, "voice");
+    expect(shown).toHaveLength(2);
+    expect(shown.map((s) => s.body.channel)).toEqual(["voice", "voice"]);
+    expect(store().instance?.content_lesson?.shown).toBe(true);
+  });
+
+  it("a heard receipt is not sent again once the lesson moved past its portion", async () => {
+    server.use(
+      http.post(`${BASE}/v1/instances/:id/content/portions/:portion/shown`, async ({ params, request }) => {
+        shown.push({ portion: String(params.portion), body: (await request.json()) as Record<string, unknown> });
+        lessonFixture.setInstance({ ...contentInstance({ portion_id: "77777777-0000-4000-8000-000000000002", channel: "voice" }), revision: 9 });
+        return HttpResponse.json({ error_code: "CORE_3106" }, { status: 409 });
+      }),
+    );
+    lessonFixture.setInstance(contentInstance({ portion_id: PORTION, channel: "voice" }));
+    await store().load(LESSON_ID);
+    await store().confirmContentShown(PORTION, "voice");
+    expect(shown).toHaveLength(1);
+  });
+
   it("shows how many parts are to come back to", async () => {
     lessonFixture.setInstance(contentInstance({ portion_id: PORTION }, { unit_position: 5, unit_count: 13, taught: 3, to_revisit: 1 }));
     await store().load(LESSON_ID);

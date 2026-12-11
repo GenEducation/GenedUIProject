@@ -36,6 +36,8 @@ const STEP_CONFLICT = "CORE_3106";
 /** A failed manifest read is tried this many more times within the step, the wait growing by this much each time. */
 const MANIFEST_RETRIES = 2;
 const MANIFEST_RETRY_MS = 300;
+/** Waits before each retry of a portion's shown (heard) receipt; a refused or lost receipt is tried again at the current revision. */
+export const SHOWN_RETRY_MS = [250, 1000, 3000];
 /**
  * The longest a presented figure holds its turn's words. Readiness is the picture's own load (or its failure, refreshed
  * once); this only bounds a request that never answers, after which the words show with a retry for the picture.
@@ -761,24 +763,42 @@ export const useLessonStore = create<LessonState>((set, get) => {
     }
     if (get().instanceId === instanceId) applyInstance(await lessonService.instance(instanceId));
   };
+  /**
+   * The portion's lines reached the learner (shown in chat, played to their end in voice). The receipt is retried at the lesson's
+   * current revision until the server takes it or the lesson has moved past this portion: a lost receipt once left the tutor
+   * believing a heard part was never heard. Rejects only when every try failed, so the caller can report it.
+   */
   const sendShown = async (portionId: string, channel: "chat" | "voice") => {
     const { instanceId } = get();
-    const lesson = get().instance?.content_lesson;
-    if (!instanceId || !lesson || lesson.portion_id !== portionId || lesson.shown) return;
-    const shown = (revision: number) =>
-      lessonService.contentShown(instanceId, portionId, { request_id: uuid(), expected_revision: revision, channel });
-    try {
-      await shown(get().instance?.revision ?? 0);
-    } catch {
-      // Another receipt landed first: read the lesson again and confirm once more if this portion is still the one shown.
-      const current = await lessonService.instance(instanceId);
-      if (get().instanceId !== instanceId) return;
-      applyInstance(current);
-      if (current.content_lesson?.portion_id === portionId && !current.content_lesson.shown) {
-        await shown(current.revision ?? 0).catch(() => {});
+    if (!instanceId) return;
+    const pending = () => {
+      const lesson = get().instance?.content_lesson;
+      return get().instanceId === instanceId && !!lesson && lesson.portion_id === portionId && !lesson.shown;
+    };
+    let failed: unknown = null;
+    for (let attempt = 0; attempt <= SHOWN_RETRY_MS.length && pending(); attempt++) {
+      if (attempt > 0) {
+        await new Promise((resolve) => setTimeout(resolve, SHOWN_RETRY_MS[attempt - 1]));
+        // Another receipt may have landed first: read the lesson again, and confirm only if this portion is still owed.
+        const current = await lessonService.instance(instanceId).catch(() => null);
+        if (current && get().instanceId === instanceId) applyInstance(current);
+        if (!pending()) break;
+      }
+      try {
+        await lessonService.contentShown(instanceId, portionId, {
+          request_id: uuid(), expected_revision: get().instance?.revision ?? 0, channel,
+        });
+        failed = null;
+        break;
+      } catch (error) {
+        failed = error;
       }
     }
-    if (get().instanceId === instanceId) applyInstance(await lessonService.instance(instanceId));
+    if (get().instanceId === instanceId) {
+      const current = await lessonService.instance(instanceId).catch(() => null);
+      if (current && get().instanceId === instanceId) applyInstance(current);
+    }
+    if (failed !== null && pending()) throw failed;
   };
 
   const acknowledgeContent = (turnId: string, channel: "chat" | "voice") => {

@@ -72,6 +72,8 @@ export interface VoiceLink {
   ) => void;
   /** An activity needs the microphone (or is playing a passage): hold the conversation's microphone until released. */
   hold: (on: boolean) => void;
+  /** A client diagnostic for the server's logs: a plain event name and numbers or flags only, never words or ids. */
+  report?: (event: string, detail?: Record<string, number | boolean>) => void;
 }
 
 export type FailureReason =

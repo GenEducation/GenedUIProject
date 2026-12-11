@@ -12,6 +12,7 @@ vi.mock("../../reading/passageAudio", async (original) => ({
 let play: ReturnType<typeof vi.fn>;
 let pause: ReturnType<typeof vi.fn>;
 let confirmContentShown: ReturnType<typeof vi.fn>;
+let report: ReturnType<typeof vi.fn>;
 const initial = useLessonStore.getState();
 
 beforeEach(() => {
@@ -32,7 +33,9 @@ beforeEach(() => {
   URL.createObjectURL = vi.fn(() => "blob:synthetic");
   URL.revokeObjectURL = vi.fn();
   confirmContentShown = vi.fn(async () => {});
+  report = vi.fn();
   useLessonStore.setState({
+    voiceLink: { act: vi.fn(), hold: vi.fn(), report: report as never },
     instanceId: "inst-1",
     instance: { content_lesson: { portion_id: "portion-1", channel: "voice", shown: false } } as never,
     confirmContentShown: confirmContentShown as never,
@@ -89,5 +92,42 @@ describe("the book's lines in voice", () => {
     expect(confirmContentShown).not.toHaveBeenCalled();
     fireEvent.ended(audio);
     expect(confirmContentShown).toHaveBeenCalledWith("portion-1", "voice");
+  });
+
+  it("a start the browser refuses is tried again at the next quiet moment, and reported", async () => {
+    play.mockImplementationOnce(() => Promise.reject(Object.assign(new Error("SYNTHETIC"), { name: "NotAllowedError" })));
+    render(<PortionAudio />);
+    await lines();
+    await act(async () => {});
+    expect(report).toHaveBeenCalledWith("book_play_failed", expect.objectContaining({ not_allowed: true }));
+
+    act(() => useLessonStore.setState({ tutorVoiceBusy: true }));
+    act(() => useLessonStore.setState({ tutorVoiceBusy: false }));
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports each start, the tutor's pause and the end, with numbers only", async () => {
+    render(<PortionAudio />);
+    const audio = await lines();
+    act(() => {
+      useLessonStore.setState({ tutorVoiceBusy: true });
+      tutorStartsSpeaking();
+    });
+    act(() => useLessonStore.setState({ tutorVoiceBusy: false }));
+    fireEvent.ended(audio);
+    expect(report.mock.calls.map(([event]) => event)).toEqual(["book_started", "book_paused", "book_started", "book_ended"]);
+    expect(report.mock.calls[1][1]).toMatchObject({ by_tutor: true });
+    for (const [, detail] of report.mock.calls) {
+      expect(Object.values(detail ?? {}).every((v) => typeof v === "number" || typeof v === "boolean")).toBe(true);
+    }
+  });
+
+  it("a heard receipt that could not be sent is reported", async () => {
+    confirmContentShown.mockRejectedValueOnce(new Error("SYNTHETIC"));
+    useLessonStore.setState({ refreshContent: vi.fn(async () => {}) as never });
+    render(<PortionAudio />);
+    fireEvent.ended(await lines());
+    await act(async () => {});
+    expect(report).toHaveBeenCalledWith("book_heard_failed", {});
   });
 });

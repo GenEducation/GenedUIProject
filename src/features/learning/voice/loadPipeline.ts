@@ -36,6 +36,8 @@ export interface VoicePipelineInstance {
   setMode(mode: "auto" | "hold"): void;
   press(): void;
   release(): void;
+  /** A client diagnostic, sent to the server's logs (numbers and flags only). */
+  diag?(event: string, detail?: Record<string, number | boolean>): void;
   /** The session worker that owns the socket; `{t: "send", msg}` sends a protocol frame. Set by `start()`. */
   worker?: Worker | null;
   /** The microphone track; set by `start()` (absent when a test stream stands in). */

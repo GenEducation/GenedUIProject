@@ -276,6 +276,9 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
                 holds.current = Math.max(0, holds.current + (on ? 1 : -1));
                 if (!closed && pipeline) applyMic(pipeline, live.current.muted);
               },
+              report: (event, detail) => {
+                if (!closed) pipeline?.diag?.(event, detail ?? {});
+              },
             });
             update({ phase: "listening", error: null });
           }
