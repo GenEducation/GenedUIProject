@@ -164,4 +164,41 @@ describe("unitName / unitOwner", () => {
   it("says a personal bot's student is unnamed rather than guessing", () => {
     expect(unitOwner({ ...pairedBot, student_name: null })).toMatch(/name not on file/);
   });
+
+  it("marks a revoked unit in words, at full contrast", () => {
+    renderTable({ page: 1, page_size: 25, include_revoked: true }, [{ ...pairedBot, tenancy: "REVOKED" }]);
+    const tr = rowOf("P4-SYNTH00000A01");
+    expect(within(tr).getByText("Revoked")).toBeInTheDocument();
+    expect(tr.className).not.toMatch(/opacity/);
+  });
+
+  it("opens a row in a new tab on a modifier or middle click, here on a plain click", () => {
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    renderTable();
+    const tr = rowOf("P4-SYNTH00000A01");
+    fireEvent.click(tr, { metaKey: true });
+    fireEvent(tr, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(open.mock.calls[0][0]).toMatch(/^\/admin\/devices\//);
+    expect(onOpen).not.toHaveBeenCalled();
+    fireEvent.click(tr);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    open.mockRestore();
+  });
+
+  it("shows that a changed filter is loading while the old rows stay up", () => {
+    render(
+      <FleetTable
+        page={fleetPage([pairedBot])}
+        loading={false}
+        pending
+        query={{ page: 1, page_size: 25 }}
+        stats={fleetStats}
+        onQuery={onQuery}
+        onOpen={onOpen}
+      />,
+    );
+    expect(screen.getByRole("progressbar", { name: /Loading the filtered list/ })).toBeInTheDocument();
+    expect(screen.getByText("P4-SYNTH00000A01")).toBeInTheDocument();
+  });
 });

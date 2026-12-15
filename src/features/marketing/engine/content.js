@@ -13,6 +13,7 @@ const PARENTS = '/for-parents';
 const EDUCATORS = '/for-educators';
 const ABOUT = '/about';
 const FAQ = '/faq';
+const WHITE_PAPER = '/white-paper'; // ROUTES.whitePaper in ../routes.ts
 
 export const content = {
   hero: {
@@ -115,6 +116,7 @@ export const content = {
       { title: 'Company', links: [
         { label: 'About', href: ABOUT },
         { label: 'FAQs', href: FAQ },
+        { label: 'White Paper', href: WHITE_PAPER },
         { label: 'Contact', href: MAIL },
       ] },
     ],

@@ -12,11 +12,23 @@ vi.mock("next/navigation", () => ({
 
 const listFleet = vi.hoisted(() => vi.fn());
 const getFleetStats = vi.hoisted(() => vi.fn());
-vi.mock("../../adminService", () => ({ listFleet, getFleetStats }));
+const registerDevice = vi.hoisted(() => vi.fn());
+vi.mock("../../adminService", () => ({ listFleet, getFleetStats, registerDevice }));
+
+const writes = vi.hoisted(() => ({ on: false }));
+vi.mock("../../adminApiRouting", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../adminApiRouting")>()),
+  writesNewBackend: () => writes.on,
+}));
 
 vi.mock("../ui/useMediaQuery", () => ({ useMediaQuery: () => true }));
 
 beforeEach(() => {
+  // The list writes its query into the address bar; each test starts from the bare list.
+  window.history.replaceState(null, "", "/admin/devices");
+  sessionStorage.clear();
+  writes.on = false;
+  registerDevice.mockReset();
   push.mockReset();
   listFleet.mockReset();
   getFleetStats.mockReset();
@@ -98,5 +110,77 @@ describe("DevicesView", () => {
     slow(fleetPage([pairedBot]));
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByText("P4-SYNTH00000A01")).not.toBeInTheDocument();
+  });
+
+  it("starts from the filters in the address bar, so back from a unit keeps them", async () => {
+    window.history.replaceState(null, "", "/admin/devices?connectivity=OFFLINE&page=2");
+    render(<DevicesView />);
+    await screen.findByText("P4-SYNTH00000A01");
+    expect(listFleet).toHaveBeenCalledWith({ connectivity: "OFFLINE", sort: "attention", page: 2, page_size: 25 });
+  });
+
+  it("writes a filter into the address bar and remembers it for the detail page", async () => {
+    render(<DevicesView />);
+    await screen.findByText("P4-SYNTH00000A01");
+    fireEvent.click(screen.getByRole("button", { name: /Offline 1/ }));
+    await waitFor(() => expect(window.location.search).toBe("?connectivity=OFFLINE"));
+    expect(sessionStorage.getItem("gened_admin_fleet_search")).toBe("?connectivity=OFFLINE");
+  });
+
+  it("an overview filter clears the search box too, and stays alone", async () => {
+    render(<DevicesView />);
+    await screen.findByText("P4-SYNTH00000A01");
+    fireEvent.change(screen.getByLabelText("Search devices"), { target: { value: "bench" } });
+    await waitFor(() => expect(listFleet).toHaveBeenLastCalledWith(expect.objectContaining({ q: "bench" })));
+    fireEvent.click(screen.getByRole("button", { name: /Offline 1/ }));
+    await waitFor(() =>
+      expect(listFleet).toHaveBeenLastCalledWith({ sort: "attention", page_size: 25, page: 1, connectivity: "OFFLINE" }),
+    );
+    expect(screen.getByLabelText("Search devices")).toHaveValue("");
+    // Past the search debounce: the old words never come back.
+    await new Promise((r) => setTimeout(r, 450));
+    expect(listFleet).toHaveBeenLastCalledWith({ sort: "attention", page_size: 25, page: 1, connectivity: "OFFLINE" });
+  });
+
+  it("moves to the last page when the list shrinks under the page being read", async () => {
+    window.history.replaceState(null, "", "/admin/devices?page=3");
+    listFleet.mockResolvedValueOnce(fleetPage([], { total: 30, page: 3 }));
+    listFleet.mockResolvedValue(fleetPage([pairedBot, labUnit], { total: 30, page: 2 }));
+    render(<DevicesView />);
+    await waitFor(() => expect(listFleet).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 })));
+    expect(await screen.findByText("P4-SYNTH00000A01")).toBeInTheDocument();
+    expect(screen.queryByText("No devices yet.")).not.toBeInTheDocument();
+  });
+
+  it("offers pre-registering only while the fleet's writes go to the new backend", async () => {
+    render(<DevicesView />);
+    await screen.findByText("P4-SYNTH00000A01");
+    expect(screen.queryByRole("button", { name: "Pre-register unit" })).not.toBeInTheDocument();
+  });
+
+  it("pre-registers a unit by its serial and shows it", async () => {
+    writes.on = true;
+    registerDevice.mockResolvedValue({ ...pairedBot, serial: "synthetic0000new1" });
+    render(<DevicesView />);
+    await screen.findByText("P4-SYNTH00000A01");
+    fireEvent.click(screen.getByRole("button", { name: "Pre-register unit" }));
+    fireEvent.change(screen.getByLabelText(/Serial/), { target: { value: " synthetic0000new1 " } });
+    fireEvent.click(screen.getByRole("button", { name: "Pre-register" }));
+    await waitFor(() => expect(registerDevice).toHaveBeenCalledWith({ serial: "synthetic0000new1" }));
+    await waitFor(() =>
+      expect(listFleet).toHaveBeenLastCalledWith(expect.objectContaining({ q: "synthetic0000new1", page: 1 })),
+    );
+    expect(screen.queryByRole("button", { name: "Pre-register" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the dialog open with the server's reason when pre-registering fails", async () => {
+    writes.on = true;
+    registerDevice.mockRejectedValue(new Error("A unit with this serial already exists."));
+    render(<DevicesView />);
+    await screen.findByText("P4-SYNTH00000A01");
+    fireEvent.click(screen.getByRole("button", { name: "Pre-register unit" }));
+    fireEvent.change(screen.getByLabelText(/Serial/), { target: { value: "dup" } });
+    fireEvent.click(screen.getByRole("button", { name: "Pre-register" }));
+    expect(await screen.findByText("A unit with this serial already exists.")).toBeInTheDocument();
   });
 });

@@ -20,6 +20,7 @@ import { ComponentRow } from "../devices/ComponentRow";
 import { InventorySection } from "../devices/InventorySection";
 import { RawDocumentSection } from "../devices/RawDocumentSection";
 import { MODE_LABEL } from "../devices/canonicalBadges";
+import { lastFleetHref } from "../devices/fleetQueryUrl";
 import type { DeviceDetail, DiagnosticReport } from "../devices/types";
 
 interface Loaded {
@@ -54,7 +55,8 @@ export function DeviceDetailView({ deviceKey }: { deviceKey: string }) {
 
   const back = (
     <Link
-      href="/admin/devices"
+      // Back to the list as it was left: its filters and page live in its URL.
+      href={lastFleetHref()}
       className="mb-4 inline-flex items-center gap-1.5 text-[13px] font-bold text-emerald hover:underline"
     >
       <ArrowLeft size={15} /> All devices

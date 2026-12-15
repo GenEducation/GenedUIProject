@@ -72,7 +72,7 @@ describe("DeviceDetailView", () => {
     getDevice.mockResolvedValue(detail({ ...unpairedBot, diagnostic: null }));
     render(<DeviceDetailView deviceKey="k" />);
     expect(await screen.findByText("Two boards claimed this unit")).toBeInTheDocument();
-    expect(screen.getByText(/Ask Aditya or Vedant/)).toBeInTheDocument();
+    expect(screen.getByText(/Check with the device team before clearing its key/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /clear/i })).not.toBeInTheDocument();
   });
 

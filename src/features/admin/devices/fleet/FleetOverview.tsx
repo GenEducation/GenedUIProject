@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentType, ReactNode } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { AlertTriangle, Cpu, MonitorSmartphone, Wifi, Wrench } from "lucide-react";
 
 import { CARD_SHADOW } from "../../components/ui/fields";
@@ -24,9 +24,11 @@ const CARD = `rounded-2xl border border-border bg-white ${CARD_SHADOW}`;
 const fmt = (n: number) => n.toLocaleString();
 
 function Rise({ i, className, children }: { i: number; className?: string; children: ReactNode }) {
+  // The system's "reduce motion" setting: the cards are simply there.
+  const still = useReducedMotion();
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={still ? false : { opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: "easeOut", delay: i * 0.05 }}
       className={className}

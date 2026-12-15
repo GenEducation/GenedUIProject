@@ -14,6 +14,7 @@ const ENGINES: Record<SitePage, () => Promise<Cleanup>> = {
   educators: () => import("../engine/run-educators.js").then((m) => m.runEducators()),
   about: () => import("../engine/run-about.js").then((m) => m.runAbout()),
   faq: () => import("../engine/run-faq.js").then((m) => m.runFaq()),
+  whitePaper: () => import("../engine/run-white-paper.js").then((m) => m.runWhitePaper()),
 };
 
 // Engines take over the whole document (scroll triggers, the page's canvas), so only one runs at a time: a new one

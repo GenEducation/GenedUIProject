@@ -92,13 +92,20 @@ function UnitCell({ row }: { row: FleetRow }) {
   const { primary, id } = unitName(row);
   return (
     <div className="min-w-0">
-      <Link
-        href={deviceHref(row.key)}
-        className="block truncate font-bold text-ink hover:text-emerald hover:underline"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {primary}
-      </Link>
+      <span className="flex min-w-0 items-center gap-2">
+        <Link
+          href={deviceHref(row.key)}
+          className="block truncate font-bold text-ink hover:text-emerald hover:underline"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {primary}
+        </Link>
+        {row.tenancy === "REVOKED" ? (
+          <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-muted">
+            Revoked
+          </span>
+        ) : null}
+      </span>
       <p className="truncate text-[12.5px] font-normal text-muted">{unitOwner(row)}</p>
       {id ? <p className="truncate font-mono text-[11px] font-normal text-muted-light">{id}</p> : null}
     </div>
@@ -162,9 +169,27 @@ const COLUMNS: { key: string; header: string; cell: (r: FleetRow) => React.React
   { key: "attention", header: "Attention", cell: (r) => <AttentionChips reasons={r.attention_reasons} /> },
 ];
 
+/**
+ * Open a row as a link would: ⌘/Ctrl-click or a middle click opens the unit in
+ * a new tab, a plain click opens it here.
+ */
+function rowOpenHandlers(row: FleetRow, onOpen: (row: FleetRow) => void) {
+  const inNewTab = () => window.open(deviceHref(row.key), "_blank", "noopener");
+  return {
+    onClick: (e: React.MouseEvent) => {
+      if (e.metaKey || e.ctrlKey) inNewTab();
+      else onOpen(row);
+    },
+    onAuxClick: (e: React.MouseEvent) => {
+      if (e.button === 1) inNewTab();
+    },
+  };
+}
+
 export function FleetTable({
   page,
   loading,
+  pending = false,
   query,
   stats,
   onQuery,
@@ -172,6 +197,8 @@ export function FleetTable({
 }: {
   page: FleetPage | null;
   loading: boolean;
+  /** A changed query's page is on its way: the rows shown answer the previous one. */
+  pending?: boolean;
   query: FleetQuery;
   stats: FleetStats | null;
   /** Change the query. Any change but paging goes back to page 1. */
@@ -180,6 +207,13 @@ export function FleetTable({
 }) {
   const isTable = useMediaQuery("(min-width: 768px)", true);
   const [search, setSearch] = useState(query.q ?? "");
+  // The search box follows a query changed from outside it (the overview applies one filter alone, a
+  // pre-registered serial, Clear), or its debounce below would put the old words back.
+  const [seenQ, setSeenQ] = useState(query.q);
+  if (query.q !== seenQ) {
+    setSeenQ(query.q);
+    if ((query.q ?? "") !== search.trim()) setSearch(query.q ?? "");
+  }
 
   // The server matches a label, a serial or an id, so ask once typing stops.
   useEffect(() => {
@@ -261,7 +295,15 @@ export function FleetTable({
   );
 
   return (
-    <section className={`rounded-2xl border border-border bg-white ${CARD_SHADOW}`}>
+    <section
+      className={`relative overflow-hidden rounded-2xl border border-border bg-white ${CARD_SHADOW}`}
+      aria-busy={pending || undefined}
+    >
+      {pending ? (
+        <div role="progressbar" aria-label="Loading the filtered list" className="absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-emerald/10">
+          <div className="h-full w-1/3 animate-pulse bg-emerald" />
+        </div>
+      ) : null}
       {/* Toolbar */}
       <div className="flex flex-col gap-3 border-b border-border p-3 sm:p-4">
         <SegmentedTabs
@@ -366,7 +408,7 @@ export function FleetTable({
           }
         />
       ) : isTable ? (
-        <div className="overflow-x-auto">
+        <div className={`overflow-x-auto transition-opacity ${pending ? "opacity-60" : ""}`}>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border">
@@ -385,9 +427,9 @@ export function FleetTable({
               {rows.map((row) => (
                 <tr
                   key={row.key}
-                  onClick={() => onOpen(row)}
+                  {...rowOpenHandlers(row, onOpen)}
                   className={`cursor-pointer transition-colors hover:bg-paper ${
-                    row.tenancy === "REVOKED" ? "opacity-60" : ""
+                    row.tenancy === "REVOKED" ? "bg-canvas/60" : ""
                   }`}
                 >
                   {COLUMNS.map((c) => (
@@ -401,9 +443,13 @@ export function FleetTable({
           </table>
         </div>
       ) : (
-        <ul className="divide-y divide-border/70">
+        <ul className={`divide-y divide-border/70 transition-opacity ${pending ? "opacity-60" : ""}`}>
           {rows.map((row) => (
-            <li key={row.key} className="px-4 py-4" onClick={() => onOpen(row)}>
+            <li
+              key={row.key}
+              className={`px-4 py-4 ${row.tenancy === "REVOKED" ? "bg-canvas/60" : ""}`}
+              {...rowOpenHandlers(row, onOpen)}
+            >
               <UnitCell row={row} />
               <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5">
                 {COLUMNS.slice(1).map((c) => (

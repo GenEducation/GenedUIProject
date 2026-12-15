@@ -6,8 +6,10 @@ import { ParentsPage } from "../ParentsPage";
 import { EducatorsPage } from "../EducatorsPage";
 import { AboutPage } from "../AboutPage";
 import { FaqPage } from "../FaqPage";
+import { WhitePaperPage } from "../WhitePaperPage";
+import { paper } from "../engine/content-white-paper.js";
 import { faqEntries } from "../engine/content-faq.js";
-import { EDUCATOR_INVITE_HREF, INVITE_HREF, ROUTES, SKIP_INTRO_KEY } from "../routes";
+import { EDUCATOR_INVITE_HREF, INVITE_HREF, ROUTES, SKIP_INTRO_KEY, WHITE_PAPER_PDF_HREF } from "../routes";
 
 const MAILTO = "mailto:info@gened.ai";
 
@@ -231,5 +233,37 @@ describe("FAQs", () => {
     expect(screen.getByRole("link", { name: "Contact Us" })).toHaveAttribute("href", MAILTO);
     expect(screen.getByRole("button", { name: "Copy address" })).toBeInTheDocument();
     expect(within(screen.getByRole("navigation", { name: "Company" })).getByRole("link", { name: "FAQs" })).toHaveAttribute("href", ROUTES.faq);
+  });
+});
+
+describe("White paper", () => {
+  it("tells the paper's argument once: the question, three shifts, five principles", () => {
+    render(<WhitePaperPage />);
+    const plain = (x: string) => x.replace(/[*~^]/g, "");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("How AI Should Enter the Classroom");
+    // "Read the summary" lands on the question
+    expect(screen.getByRole("link", { name: /Read the summary/ })).toHaveAttribute("href", "#problem");
+    expect(document.getElementById("problem")).not.toBeNull();
+    expect(screen.getByRole("heading", { level: 2, name: plain(paper.problem.question) })).toBeInTheDocument();
+    for (const s of paper.shifts) expect(screen.getByRole("heading", { level: 2, name: s.title })).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem").filter((li) => paper.principles.items.some(([x]) => li.textContent?.includes(x)))).toHaveLength(5);
+    // no repeated summaries, chapter list or per-page PDF links
+    expect(document.querySelector(".wp-ideas, .wp-abstract, .wp-inside, .wp-case, .wp-page, .wp-proof")).toBeNull();
+    // the PDF's "Al" (a lower-case L) is not carried into the page
+    expect(screen.getByRole("main").textContent).not.toMatch(/\bAl\b/);
+  });
+
+  it("offers the PDF as a download from the top and the end", () => {
+    render(<WhitePaperPage />);
+    const downloads = screen.getAllByRole("link").filter((a) => a.getAttribute("href") === WHITE_PAPER_PDF_HREF);
+    expect(downloads).toHaveLength(2);
+    for (const a of downloads) expect(a).toHaveAttribute("download");
+    expect(screen.getByRole("heading", { level: 2, name: "Read the full paper" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Talk to Us" })).toHaveAttribute("href", MAILTO);
+  });
+
+  it("is linked from the footer", () => {
+    render(<WhitePaperPage />);
+    expect(within(screen.getByRole("navigation", { name: "Company" })).getByRole("link", { name: "White Paper" })).toHaveAttribute("href", ROUTES.whitePaper);
   });
 });

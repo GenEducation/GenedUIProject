@@ -106,7 +106,7 @@ export function StatusCards({ device }: { device: DeviceDetail }) {
                   {attentionLabel(r)}
                   {r === "unit_key_clash" ? (
                     <span className="block text-[12px] text-muted">
-                      A second board registered under this unit&apos;s id. Ask Aditya or Vedant before clearing its key.
+                      A second board registered under this unit&apos;s id. Check with the device team before clearing its key.
                     </span>
                   ) : null}
                 </span>

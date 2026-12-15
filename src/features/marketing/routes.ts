@@ -1,5 +1,5 @@
 /** The Zoovi marketing pages. */
-export type SitePage = "home" | "parents" | "educators" | "about" | "faq";
+export type SitePage = "home" | "parents" | "educators" | "about" | "faq" | "whitePaper";
 
 export const ROUTES: Record<SitePage, string> = {
   home: "/",
@@ -7,7 +7,11 @@ export const ROUTES: Record<SitePage, string> = {
   educators: "/for-educators",
   about: "/about",
   faq: "/faq",
+  whitePaper: "/white-paper",
 };
+
+/** The white paper's full PDF (public/zoovi/white-paper), offered as a download on /white-paper. */
+export const WHITE_PAPER_PDF_HREF = "/zoovi/white-paper/how-ai-should-enter-the-classroom.pdf";
 
 /** Where every "Get an Invite" goes: the invite form (src/app/get-an-invite). */
 export const INVITE_HREF = "/get-an-invite";

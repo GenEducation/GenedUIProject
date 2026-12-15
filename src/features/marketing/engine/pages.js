@@ -7,6 +7,7 @@ import { portalTablet, basicReportCard } from './portal.js';
 import { educators as E, philoLede, eduTailHtml } from './content-educators.js';
 import { aboutHeroHtml, aboutTailHtml } from './content-about.js';
 import { faqHtml } from './content-faq.js';
+import { whitePaperHtml as wpHtml } from './content-white-paper.js';
 
 /* ------------------------------------------------------------------ Home (B, "One Question") ------------------------------------------------------------------ */
 const typed = (s) => `<p class="typed" aria-label="${esc(s)}">${[...s].map((ch) => `<span aria-hidden="true">${esc(ch)}</span>`).join('')}</p>`;
@@ -206,3 +207,6 @@ export const aboutHtml = () => `
 
 /* ------------------------------------------------------------------ FAQ ------------------------------------------------------------------ */
 export const faqPageHtml = () => faqHtml();
+
+/* ------------------------------------------------------------------ White paper ------------------------------------------------------------------ */
+export const whitePaperHtml = () => wpHtml();

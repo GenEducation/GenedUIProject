@@ -15,6 +15,7 @@ import "../styles/page-educators.css";
 // hand-written, no prototype behind it
 import "../styles/page-about.css";
 import "../styles/page-faq.css";
+import "../styles/page-white-paper.css";
 // hand-written changes on top of the generated styles
 import "../styles/site.css";
 // the phone flow (html.flow): one plain column on phones, no pinned stories

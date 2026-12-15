@@ -237,6 +237,15 @@ export function readsNewBackend(group: AdminGroup): boolean {
   return Boolean(NEW_BASE) && READ_GROUPS.has(group);
 }
 
+/**
+ * Whether this group's writes go to the new backend. A screen whose write has
+ * no MVP twin (pre-registering a fleet unit) offers the action only then, so
+ * it can never be sent to a backend that does not have it.
+ */
+export function writesNewBackend(group: AdminGroup): boolean {
+  return Boolean(NEW_BASE) && WRITE_GROUPS.has(group);
+}
+
 /** The group a path belongs to, or null when nothing claims it (⇒ MVP). */
 export function adminGroupForPath(pathWithQuery: string): AdminGroup | null {
   return ruleFor(pathWithQuery)?.group ?? null;
