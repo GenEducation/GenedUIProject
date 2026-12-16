@@ -89,6 +89,7 @@ describe("Learning preferences — tutor voice catalogue (the backend's app voic
     render(<LearningPreferencesCard index={0} />);
     expect(await screen.findByText("Voice A")).toBeInTheDocument();
     expect(screen.getByText("Default")).toBeInTheDocument();
+    expect(screen.getByText("Recommended")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Play a sample of Voice A" }));
     expect(played).toEqual([expect.stringContaining("/voices/sample/voice_a")]);
     expect(patches).toEqual([]);
@@ -98,11 +99,12 @@ describe("Learning preferences — tutor voice catalogue (the backend's app voic
     render(<LearningPreferencesCard index={0} />);
     const list = await openCatalogue();
     expect(within(list).getAllByRole("radio").map((r) => r.getAttribute("aria-label"))).toEqual([
-      "Voice A (Default)",
+      "Voice A (Default, recommended)",
       "Voice B",
       "Voice C",
     ]); // alphabetical, as the catalogue service sorts it
-    expect(within(list).getByRole("radio", { name: "Voice A (Default)" })).toHaveAttribute("aria-checked", "true");
+    expect(within(list).getByRole("radio", { name: "Voice A (Default, recommended)" })).toHaveAttribute("aria-checked", "true");
+    expect(within(list).getAllByText("Recommended")).toHaveLength(1); // only the default voice is recommended
     fireEvent.click(within(list).getByRole("button", { name: "Play a sample of Voice C" }));
     fireEvent.click(within(list).getByRole("button", { name: "Play a sample of Voice B" }));
     expect(played).toEqual([expect.stringContaining("voice_c"), expect.stringContaining("voice_b")]);
@@ -153,6 +155,6 @@ describe("Learning preferences — tutor voice catalogue (the backend's app voic
     const list = await openCatalogue();
     fireEvent.click(within(list).getByRole("radio", { name: "Voice B" }));
     expect(await screen.findByText(/Unsupported tutor voice|Profile update failed/)).toBeInTheDocument();
-    expect(within(list).getByRole("radio", { name: "Voice A (Default)" })).toHaveAttribute("aria-checked", "true");
+    expect(within(list).getByRole("radio", { name: "Voice A (Default, recommended)" })).toHaveAttribute("aria-checked", "true");
   });
 });

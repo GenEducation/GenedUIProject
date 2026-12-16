@@ -5,7 +5,7 @@ import { Loader2, MicOff } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { updateProfile } from "@/features/auth/authService";
-import { genderOf, PlayButton, useVoiceCatalogue, useVoicePreview, VoiceGrid } from "../voice/VoicePicker";
+import { genderOf, PlayButton, RecommendedPill, useVoiceCatalogue, useVoicePreview, VoiceGrid } from "../voice/VoicePicker";
 import { useStudentStore, type StudentProfile } from "../../store/useStudentStore";
 
 /**
@@ -86,6 +86,11 @@ export function TutorVoiceControl({
                 {genderOf(currentVoice)}
                 {genderOf(currentVoice) && currentVoice.is_default && <span aria-hidden>·</span>}
                 {currentVoice.is_default && <span className="font-semibold text-[var(--primary)]">Default</span>}
+                {currentVoice.is_default && (
+                  <span className="ml-1 normal-case">
+                    <RecommendedPill />
+                  </span>
+                )}
               </span>
             )}
           </span>

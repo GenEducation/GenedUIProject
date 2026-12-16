@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Loader2, Pause, Play } from "lucide-react";
+import { Check, Loader2, Pause, Play, ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import type { TutorVoice } from "@/constants/tutorVoices";
 import { fetchVoices } from "@/features/student/services/voiceCatalogService";
@@ -104,7 +104,20 @@ export function VoiceGrid({
 }
 
 export function nameOf(voice: TutorVoice) {
-  return voice.is_default ? `${voice.label} (Default)` : voice.label;
+  return voice.is_default ? `${voice.label} (Default, recommended)` : voice.label;
+}
+
+/**
+ * The voice we recommend: the catalogue's default (Ritu, the edtech speaker in English and Hindi, ADR 0036 amendment
+ * 2026-12-16). Shown beside its "Default" tag wherever the voice is.
+ */
+export function RecommendedPill() {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--primary)] ring-1 ring-[var(--primary)]/20">
+      <ThumbsUp aria-hidden size={10} strokeWidth={2.5} />
+      Recommended
+    </span>
+  );
 }
 
 export type VoiceFilter = "all" | "female" | "male";
@@ -195,7 +208,10 @@ export function VoiceCard({
               </span>
             )}
             {voice.is_default && (
-              <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--accent-ink)]">Default</span>
+              <>
+                <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--accent-ink)]">Default</span>
+                <RecommendedPill />
+              </>
             )}
           </span>
           {extra && <span className="mt-1 block text-[11.5px] leading-snug text-[var(--text-mid)]">{extra}</span>}
