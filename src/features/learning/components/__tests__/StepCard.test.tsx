@@ -39,7 +39,7 @@ describe("StepCard: a check", () => {
 
   it("falls back to English for a language with no words of its own", () => {
     asStudent(8);
-    localStorage.setItem("gened_voice_language", "fr"); // not one of the eight: ignored
+    localStorage.setItem("gened_voice_language", "fr"); // not one of the nine: ignored
     render(<StepCard />);
     expect(screen.getByRole("button", { name: /hint/i })).toBeInTheDocument();
   });

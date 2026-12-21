@@ -998,12 +998,12 @@ label:has(input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabl
   .lesson-nudge { animation: none; }
 }
 
-/* Voice lessons run in eight languages. Latin and Devanagari come from the body fonts; the other scripts fall to the
-   platform's own faces, named per script so a missing glyph never shows as a box (Gurmukhi, Tamil, Telugu, Kannada). */
+/* Voice lessons run in nine languages. Latin and Devanagari come from the body fonts; the other scripts fall to the
+   platform's own faces, named per script so a missing glyph never shows as a box (Gurmukhi, Tamil, Telugu, Kannada, Gujarati). */
 .font-indic {
   font-family: var(--font-body), "Noto Sans Devanagari", "Noto Sans Gurmukhi", "Noto Sans Tamil", "Noto Sans Telugu",
-    "Noto Sans Kannada", "Kohinoor Devanagari", "Gurmukhi MN", "Tamil Sangam MN", "Kohinoor Telugu", "Kannada Sangam MN",
-    "Nirmala UI", "Mangal", "Raavi", "Latha", "Gautami", "Tunga", ui-sans-serif, system-ui, sans-serif;
+    "Noto Sans Kannada", "Noto Sans Gujarati", "Kohinoor Devanagari", "Gurmukhi MN", "Tamil Sangam MN", "Kohinoor Telugu", "Kannada Sangam MN",
+    "Gujarati Sangam MN", "Shruti", "Nirmala UI", "Mangal", "Raavi", "Latha", "Gautami", "Tunga", ui-sans-serif, system-ui, sans-serif;
 }
 
 /* The lesson's maths field (MathLive `<math-field>`): it takes the look of the box around it, so a maths answer or a

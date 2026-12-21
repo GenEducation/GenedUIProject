@@ -34,6 +34,7 @@ const NATIVE_LABELS: Record<string, string> = {
   ta: "தமிழ்",
   te: "తెలుగు",
   kn: "ಕನ್ನಡ",
+  gu: "ગુજરાતી",
 };
 
 export const languageLabel = (tag: string): string => NATIVE_LABELS[tag] ?? tag;
@@ -49,8 +50,8 @@ export async function fetchVoiceCapabilities(signal?: AbortSignal): Promise<Voic
   return (await res.json()) as VoiceCapabilities;
 }
 
-/** The eight session languages (backend `gened_language`): the only tags a turn or a session may carry. */
-export const SESSION_LANGUAGES = ["en", "hi", "hi-Latn", "mr", "pa", "ta", "te", "kn"] as const;
+/** The nine session languages (backend `gened_language`): the only tags a turn or a session may carry. */
+export const SESSION_LANGUAGES = ["en", "hi", "hi-Latn", "mr", "pa", "ta", "te", "kn", "gu"] as const;
 export type SessionLanguage = (typeof SESSION_LANGUAGES)[number];
 
 export const isSessionLanguage = (tag: unknown): tag is SessionLanguage =>
@@ -72,7 +73,7 @@ function forgetSharedChoice(): void {
   }
 }
 
-/** This learner's own last choice on this browser, if it is one of the eight session languages. */
+/** This learner's own last choice on this browser, if it is one of the nine session languages. */
 export function readLanguageChoice(learnerId: string | null | undefined): SessionLanguage | null {
   forgetSharedChoice();
   if (!learnerId) return null;

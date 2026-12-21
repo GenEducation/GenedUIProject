@@ -530,7 +530,7 @@ describe("voice language", () => {
   it("renders the transcript with a font stack that covers the Indic scripts", () => {
     const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
     const stack = css.match(/\.font-indic\s*\{([^}]*)\}/)?.[1] ?? "";
-    for (const script of ["Devanagari", "Gurmukhi", "Tamil", "Telugu", "Kannada"]) expect(stack).toContain(`Noto Sans ${script}`);
+    for (const script of ["Devanagari", "Gurmukhi", "Tamil", "Telugu", "Kannada", "Gujarati"]) expect(stack).toContain(`Noto Sans ${script}`);
   });
 
   it("component code holds no language list: it comes from the capabilities response", () => {

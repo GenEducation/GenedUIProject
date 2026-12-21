@@ -226,7 +226,7 @@ describe("useLessonStore — typed turns carry the session language", () => {
     expect(localStorage.getItem("gened_voice_language")).toBeNull();
   });
 
-  it("never sends a tag outside the eight", async () => {
+  it("never sends a tag outside the nine", async () => {
     asLearner("learner-e", "fr");
     localStorage.setItem("gened_lesson_language:learner-e", "fr");
     await store().send("SYNTHETIC question");

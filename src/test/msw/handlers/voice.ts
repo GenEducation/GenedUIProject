@@ -29,6 +29,7 @@ const defaults = () =>
     lang("ta", "tamil"),
     lang("te", "telugu"),
     lang("kn", "kannada"),
+    lang("gu", "gujarati"),
   ]);
 
 let current: VoiceCapabilities | number = defaults();

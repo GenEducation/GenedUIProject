@@ -13,14 +13,14 @@ beforeEach(() => {
 });
 
 describe("LessonLanguageSelect: the lesson's one language selector", () => {
-  it("is on screen before anything is said, showing the learner's profile language, and offers the eight session languages", () => {
+  it("is on screen before anything is said, showing the learner's profile language, and offers the nine session languages", () => {
     asLearner("learner-a", "mr");
     render(<LessonLanguageSelect />);
     const select = screen.getByRole("combobox", { name: "पाठाची भाषा" });
     expect(select).toHaveTextContent("मराठी");
     fireEvent.click(select);
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
-      "English", "हिन्दी", "Hinglish", "मराठी", "ਪੰਜਾਬੀ", "தமிழ்", "తెలుగు", "ಕನ್ನಡ",
+      "English", "हिन्दी", "Hinglish", "मराठी", "ਪੰਜਾਬੀ", "தமிழ்", "తెలుగు", "ಕನ್ನಡ", "ગુજરાતી",
     ]);
   });
 

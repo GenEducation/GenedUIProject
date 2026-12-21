@@ -1,5 +1,5 @@
 /**
- * The lesson screen's own words (card buttons, step and voice labels) in the eight session languages.
+ * The lesson screen's own words (card buttons, step and voice labels) in the nine session languages.
  *
  * These are interface labels, not lesson content: what the tutor says and what a check asks come from the backend in the
  * session language. The table is DRAFTED (written by a model, not reviewed by a native speaker); the owner waived the review
@@ -466,7 +466,49 @@ const KN: Table = {
   revisiting: "ಕೌಶಲಗಳನ್ನು ಮತ್ತೆ ನೋಡುತ್ತಿದ್ದೇವೆ",
 };
 
-const TABLES: Record<SessionLanguage, Table> = { en: EN, hi: HI, "hi-Latn": HI_LATN, mr: MR, pa: PA, ta: TA, te: TE, kn: KN };
+const GU: Table = {
+  checkpoint: "ચેકપોઇન્ટ",
+  quickCheck: "ઝડપી ચકાસણી",
+  yourAnswer: "તમારો જવાબ",
+  checkAnswer: "જવાબ ચકાસો",
+  hint: "સંકેત",
+  calculator: "કેલ્ક્યુલેટર",
+  typeInChat: "આનો જવાબ ચેટમાં લખો.",
+  gettingReady: "તમારા ટ્યૂટર આ પ્રશ્ન હજી તૈયાર કરી રહ્યા છે. થોડી વાર પછી ફરી પ્રયત્ન કરો.",
+  correct: "બિલકુલ સાચું!",
+  notQuite: "હજી નહીં. તમારા ટ્યૂટર મદદ કરશે.",
+  unreadable: "તમારા ટ્યૂટર આ જવાબ વાંચી શક્યા નહીં. બીજી રીતે લખીને જુઓ.",
+  lookingAtIt: "તમારા ટ્યૂટર આ જોશે.",
+  moveOn: "સમજાયું? તૈયાર હો ત્યારે આગળ વધો.",
+  nextStep: "આગલું પગલું",
+  roundTricky: "આ રાઉન્ડ થોડો અઘરો હતો. હવે શું કરીએ?",
+  tryNew: "નવો પ્રશ્ન અજમાવો",
+  keepGoing: "આગળ ચાલુ રાખો",
+  listening: "સાંભળી રહ્યા છીએ…",
+  muteMic: "માઇક મ્યૂટ કરો",
+  unmuteMic: "માઇક અનમ્યૂટ કરો",
+  muted: "મ્યૂટ",
+  hearing: "તમને સાંભળી રહ્યા છીએ",
+  connecting: "જોડાઈ રહ્યું છે…",
+  reconnecting: "ફરી જોડાઈ રહ્યું છે…",
+  speaking: "{name} બોલી રહ્યા છે",
+  thinking: "{name} વિચારી રહ્યા છે…",
+  voiceOff: "અવાજ બંધ છે",
+  modePush: "દબાવીને બોલો",
+  tapOrHold: "બોલવા માટે દબાવો અથવા પકડી રાખો",
+  unmuteToSpeak: "બોલવા માટે અનમ્યૂટ કરો",
+  listeningRelease: "સાંભળી રહ્યા છીએ… મોકલવા માટે છોડો",
+  listeningTap: "સાંભળી રહ્યા છીએ… મોકલવા માટે દબાવો",
+  end: "સમાપ્ત કરો",
+  backToTyping: "લખવા પર પાછા",
+  sessionTime: "સત્રનો સમય",
+  chapterTime: "પ્રકરણનો સમય",
+  stepsDone: "પૂર્ણ થયેલાં પગલાં",
+  lessonLanguage: "પાઠની ભાષા",
+  revisiting: "કૌશલ્યો ફરી જોઈ રહ્યા છીએ",
+};
+
+const TABLES: Record<SessionLanguage, Table> = { en: EN, hi: HI, "hi-Latn": HI_LATN, mr: MR, pa: PA, ta: TA, te: TE, kn: KN, gu: GU };
 
 /** The words for `key` in `language`, English where that language has none; `{name}`, `{n}` and `{m}` are filled from `vars`. */
 export function uiText(language: string | null | undefined, key: UiKey, vars: Record<string, string | number> = {}): string {

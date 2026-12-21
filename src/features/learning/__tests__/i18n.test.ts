@@ -10,7 +10,7 @@ const KEYS: UiKey[] = [
 ];
 
 describe("the lesson screen's own words", () => {
-  it("has every key in every one of the eight languages (a missing one would fall back to English unnoticed)", () => {
+  it("has every key in every one of the nine languages (a missing one would fall back to English unnoticed)", () => {
     const english = new Map(KEYS.map((k) => [k, uiText("en", k, { name: "N", n: 1, m: 2 })]));
     for (const language of SESSION_LANGUAGES.filter((l) => l !== "en")) {
       for (const key of KEYS) {

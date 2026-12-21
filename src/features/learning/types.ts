@@ -13,7 +13,7 @@ export type { ActiveNode, InstanceState, InstanceNextAction } from "@/features/s
 // ── Teacher turns ──────────────────────────────────────────────────────────
 
 export type TurnKind = "opening" | "learner_message" | "result_reaction" | "hint" | "regenerate";
-export type VoiceLanguage = "en" | "hi" | "hi-Latn" | "mr" | "pa" | "ta" | "te" | "kn";
+export type VoiceLanguage = "en" | "hi" | "hi-Latn" | "mr" | "pa" | "ta" | "te" | "kn" | "gu";
 
 /**
  * `POST /v1/instances/{id}/teacher-turns`. The server enforces which fields go with which kind:
