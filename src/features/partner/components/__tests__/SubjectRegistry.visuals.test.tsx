@@ -131,7 +131,7 @@ describe("SubjectRegistry — chapter sources", () => {
 
     // A run that failed on GenEd's side: the plain message, never the raw state, and nothing to press.
     const failed = rowFor("SYNTHETIC failed");
-    expect(within(failed).getByText("GenEd problem")).toBeInTheDocument();
+    expect(within(failed).getByText("Taking longer than expected")).toBeInTheDocument();
     expect(within(failed).getByText(GENED_PROBLEM_COPY)).toBeInTheDocument();
     expect(within(failed).queryByText(/^(failed|invalid)$/i)).toBeNull();
     expect(
@@ -432,18 +432,13 @@ describe("SubjectRegistry — ingestion report", () => {
         /isn't taught by any concept in this chapter: G6-MATH-LO1\.2\.1/,
       ),
     ).toBeInTheDocument();
-    expect(
-      within(dialog).getByText(/3 textbook figures need to be linked/),
-    ).toBeInTheDocument();
+    // Zoovi's own fixes stay internal: only what the partner can fix is shown.
+    expect(within(dialog).queryByText(/3 textbook figures need to be linked/)).toBeNull();
     expect(within(dialog).getByText(/You can fix this/)).toBeInTheDocument();
     expect(
       within(dialog).getAllByText("Concepts")[0].nextSibling,
     ).toHaveTextContent("8");
-    expect(
-      within(dialog).getByRole("button", {
-        name: /Technical details for GenEd/,
-      }),
-    ).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: /Technical details/ })).toBeNull();
     expect(openIngestedPdf).not.toHaveBeenCalled();
   });
 });

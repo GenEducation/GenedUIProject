@@ -180,7 +180,7 @@ const ISSUE_TEXT = (i: SystemIssue): { title: string; body: string } => {
     case "failed":
       return {
         title: i.run.state === "stopped" ? "Zoovi stopped writing questions" : "Zoovi couldn't write questions",
-        body: `${i.run.detail ? `${i.run.detail}. ` : ""}Once GenEd fixes it, ask Zoovi again from a step.`,
+        body: `${i.run.detail ? `${i.run.detail}. ` : ""}Once it's fixed, ask Zoovi again from a step.`,
       };
     case "no_plan":
       return {
@@ -204,7 +204,7 @@ export function SystemLine({ issues, onDetails }: { issues: SystemIssue[]; onDet
       <AlertTriangle size={14} className="shrink-0" aria-hidden />
       <span className="min-w-0 flex-1 truncate">
         <span className="font-black">{title}</span>
-        <span className="text-amber-900/70"> · on GenEd&rsquo;s side, not yours</span>
+        <span className="text-amber-900/70"> · on Zoovi&rsquo;s side, not yours</span>
         {issues.length > 1 && <span className="text-amber-900/70"> · {issues.length - 1} more</span>}
       </span>
       <Button size="sm" variant="tertiary" onClick={onDetails}>
@@ -259,7 +259,7 @@ export function ActivityDrawer({
             </div>
             <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-5 py-4 text-[13px]">
               {issues.length > 0 && (
-                <Section title="On GenEd's side">
+                <Section title="On Zoovi's side">
                   {issues.map((i, n) => {
                     const t = ISSUE_TEXT(i);
                     return (
@@ -515,7 +515,7 @@ export function ReadyToApprove({ model, steps }: { model: ReviewModel; steps: Re
         ]
           .filter(Boolean)
           .join(" · ")}
-        {!model.hasBank && " · GenEd carries on by itself."}
+        {!model.hasBank && " · Zoovi carries on by itself."}
       </p>
       {model.hasBank && (
         <ul aria-label="Steps" className="my-1 flex w-full flex-col divide-y divide-[#1D6315]/6 rounded-2xl bg-white text-left">

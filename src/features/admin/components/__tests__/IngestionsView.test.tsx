@@ -109,8 +109,8 @@ describe("IngestionsView", () => {
     expect(await screen.findByText("2. Fractions")).toBeInTheDocument();
     expect(screen.getByText("Book One")).toBeInTheDocument();
     expect(screen.getByText("Alpha School")).toBeInTheDocument();
-    expect(screen.getByText("running")).toBeInTheDocument();
-    expect(screen.getByText(/23% · read pages \(2\/9\)/)).toBeInTheDocument();
+    expect(screen.getByText("Preparing")).toBeInTheDocument();
+    expect(screen.getByText(/23% · Reading pages \(2\/9\)/)).toBeInTheDocument();
     // The decisions waiting on a human: the one actionable number here.
     expect(screen.getByText("4")).toBeInTheDocument();
   });

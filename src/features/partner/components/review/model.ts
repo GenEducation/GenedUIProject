@@ -25,7 +25,7 @@ export const GROUP_ORDER: StepGroup[] = ["needs", "writing", "gened", "done"];
 export const GROUP_LABEL: Record<StepGroup, string> = {
   needs: "Needs you",
   writing: "Zoovi is writing",
-  gened: "Waiting on GenEd",
+  gened: "Waiting on Zoovi",
   done: "Done",
 };
 
@@ -246,7 +246,7 @@ export function buildSteps(input: {
             ? "Waiting to start"
             : "Zoovi is writing"
           : group === "gened"
-            ? "Waiting on GenEd"
+            ? "Waiting on Zoovi"
             : drafts.length
               ? `${drafts.length} to decide`
               : node

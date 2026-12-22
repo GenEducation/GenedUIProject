@@ -287,7 +287,7 @@ function StepLog({
   const groups = [
     {
       key: "before",
-      label: "Before the run",
+      label: "Before Zoovi starts",
       rows: before.map((m) => (
         <LogRow
           key={m.key}
@@ -329,7 +329,7 @@ function StepLog({
   return (
     <div
       role="group"
-      aria-label="Ingestion steps"
+      aria-label="Preparation steps"
       className="gap-x-8 rounded-xl border border-[#1D6315]/5 bg-white p-3 md:p-4 lg:columns-2"
     >
       {groups.map((g) => (
@@ -343,7 +343,7 @@ function StepLog({
           </h5>
           <ol
             aria-label={
-              g.key === "before" ? "Before the run" : `${g.label} steps`
+              g.key === "before" ? "Before Zoovi starts" : `${g.label} steps`
             }
           >
             {g.rows}
@@ -532,7 +532,6 @@ export function IngestionPathPanel({
       ? subject.excluded_pages
       : null;
   const counts = subject.progress?.counts;
-  const aiCalls = counts?.model_calls;
   const took = elapsed(
     subject.started_at,
     running ? (subject.progress?.updated_at ?? null) : subject.finished_at,
@@ -546,7 +545,7 @@ export function IngestionPathPanel({
 
   return (
     <section
-      aria-label={`${subject.title}: ingestion path`}
+      aria-label={`${subject.title}: progress`}
       onClick={(e) => e.stopPropagation()}
       className="mx-1 mb-1 -mt-1 flex flex-col gap-4 rounded-b-2xl border border-t-0 border-[#1D6315]/5 bg-[#F7F4EA]/70 p-4"
     >
@@ -558,10 +557,10 @@ export function IngestionPathPanel({
         {/* THE RUN */}
         <div className="min-w-0">
           <h4 className={sectionTitle}>
-            The run
+            Preparing the lesson
             {ranBefore && (
               <span className="ml-2 normal-case tracking-normal font-semibold text-[#1D6315]/40">
-                last run
+                previous attempt
               </span>
             )}
           </h4>
@@ -574,7 +573,6 @@ export function IngestionPathPanel({
             <Sparkles size={9} aria-hidden className="text-violet-600" />
             AI steps only propose content; nothing reaches students until you
             review and publish it.
-            {typeof aiCalls === "number" && ` ${aiCalls} AI requests so far.`}
             {took && (
               <span className="inline-flex items-center gap-1">
                 <Clock size={9} aria-hidden />
@@ -647,7 +645,7 @@ export function IngestionPathPanel({
                 leadingIcon={<FileText size={14} aria-hidden />}
                 onClick={onOpenReport}
               >
-                Full report of this run
+                Full report
               </Button>
             )}
           </div>
@@ -674,8 +672,7 @@ export function IngestionPathPanel({
               </span>
             </p>
             <p className="mt-1 text-[10px] text-[#1D6315]/45">
-              Stored privately on GenEd&apos;s servers; only you and GenEd
-              admins can open it.
+              Stored privately by Zoovi; only your school can open it.
             </p>
           </div>
         </div>

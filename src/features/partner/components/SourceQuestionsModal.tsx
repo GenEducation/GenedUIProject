@@ -161,7 +161,7 @@ function QuestionsBody({
             {subject.title}
           </h2>
           <p className="text-xs text-[#1D6315]/60 mt-1 max-w-xl">
-            The run found concepts that look like others. It never decides on
+            Zoovi found concepts that look like others. It never decides on
             its own whether two concepts are the same, so tell it: is each one
             new, or the same as another concept in this chapter?
           </p>
@@ -228,7 +228,7 @@ function QuestionsBody({
                   className="text-emerald-600"
                   aria-hidden
                 />
-                Answers saved. GenEd carries on by itself.
+                Answers saved. Zoovi carries on by itself.
               </p>
               <Button onClick={onClose}>Done</Button>
             </div>

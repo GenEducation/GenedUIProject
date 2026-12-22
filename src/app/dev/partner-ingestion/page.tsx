@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { SubjectRegistry } from "@/features/partner/components/SubjectRegistry";
 import type { BankPackage, IngestionCount, IngestionStage, SourceView } from "@/features/partner/types/sources";
+import { lessonServer } from "./lessonFixture";
 import { REVIEW_AUTHORING, REVIEW_ID, addedFor, deviceReview, finishStepThree, numberPlayVisuals, releasedBank, reviewBank, settle, shorten } from "./reviewFixture";
 
 // Stage shares as the backend weighs them (gened_ingestion.progress.STAGES).
@@ -88,6 +89,8 @@ export default function PartnerIngestionHarness() {
     const released: BankPackage = settle(releasedBank());
     const visuals = numberPlayVisuals();
     const stopped = new Set<string>();
+    // Chapters reviewed as one lesson: one ready, one live, one being prepared. Changes come back after 8 s.
+    const lessons = { "preview-20": lessonServer("preview-20", "ready", 8_000), "preview-21": lessonServer("preview-21", "live", 8_000) };
     let bankOpenedAt = 0;
     let stepThreeDone = false;
     let authoring = REVIEW_AUTHORING;
@@ -101,6 +104,11 @@ export default function PartnerIngestionHarness() {
       const method = (init?.method ?? "GET").toUpperCase();
       if (path.endsWith("/device-review"))
         return json(path.includes(`/${REVIEW_ID}/`) ? deviceReview(settle(bank)) : deviceReview(released, visuals.pictures()));
+      for (const [id, lesson] of Object.entries(lessons)) {
+        if (!path.includes(`/${id}/`)) continue;
+        const got = lesson.answer(path, method, new Headers(init?.headers), init?.body ? JSON.parse(String(init.body)) : null);
+        if (got) return new Response(JSON.stringify(got[1]), { status: got[0], headers: { "Content-Type": "application/json" } });
+      }
       // The visual review of Number Play.
       if (path.endsWith("/v1/visuals/redraws")) return json([]);
       if (path.endsWith("/v1/visuals/candidates") || path.endsWith("/v1/visuals/library")) {
@@ -188,7 +196,16 @@ export default function PartnerIngestionHarness() {
       // The redraw summary is a list, one entry per chapter with redraws: none here.
       if (path.endsWith("/summary")) return json([]);
       // The chapter list, with Stop and Continue played: a stopped chapter waits on the partner to continue it.
+      const lessonRow = (n: 20 | 21, title: string): SourceView => {
+        const status = lessons[`preview-${n}`].status();
+        const state = status === "ready_for_review" ? "ready_to_publish" : status === "preparing" ? "working" : "live";
+        return source(n, title, { partner_status: status, partner_state: state, partner_actions: state === "ready_to_publish" ? ["publish"] : [] });
+      };
       const listed = (): SourceView[] => ([
+          lessonRow(20, "Rhythms of Nature"),
+          lessonRow(21, "Our Changing Sky"),
+          source(22, "The World of Plants", { state: "running", partner_status: "preparing", partner_state: "working", partner_actions: [], progress: progressAt(startedAt) }),
+          source(23, "Water Around Us", { state: "ready", partner_status: "taking_longer", partner_state: "working", partner_actions: [] }),
           source(4, "Fractions", { state: "running", partner_state: "working", partner_actions: [], progress: progressAt(startedAt), created_at: new Date(startedAt - 90_000).toISOString(), queued_at: new Date(startedAt - 30_000).toISOString(), started_at: new Date(startedAt).toISOString() }),
           source(5, "Playing with Constructions", { state: "running", partner_state: "working", partner_actions: [] }),
           source(6, "Symmetry", { state: "queued", partner_state: "working", partner_actions: [], queued_at: new Date().toISOString() }),

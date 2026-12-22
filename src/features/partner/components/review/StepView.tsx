@@ -310,7 +310,7 @@ export function StepView({
 
           {step.group === "gened" && (
             <Quiet icon={<Info size={16} />}>
-              Nothing for you to do here. Zoovi has no plan for what this step should check yet; GenEd is the one to fix
+              Nothing for you to do here. Zoovi has no plan for what this step should check yet; Zoovi is the one to fix
               that.
             </Quiet>
           )}

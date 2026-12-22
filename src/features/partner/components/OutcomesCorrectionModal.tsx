@@ -135,7 +135,7 @@ export function OutcomesCorrectionModal({
         </h3>
         <p className="text-sm text-[#1D6315]/60 leading-relaxed mb-4">
           Keep the outcomes this chapter teaches, or choose others of this
-          subject and grade. GenEd continues automatically once you save: it
+          subject and grade. Zoovi continues automatically once you save: it
           reuses the pages already read and matches the chapter&apos;s concepts
           to the outcomes you choose. You do not run anything again. A reviewer
           checks each match before anything is published.

@@ -50,6 +50,21 @@ export const visualsService = {
     return response.json();
   },
 
+  /** Accept the pictures of one chapter the partner has just seen, each at the version shown. Accepted ones are skipped. */
+  acceptAll: async (
+    sourceId: string,
+    visuals: Pick<VisualSummary, "id" | "content_hash">[],
+  ): Promise<{ conflicts: { id: string; reason: string }[] }> => {
+    const response = await authFetch(`${VISUALS_BASE}/decisions/accept-all`, {
+      method: "POST",
+      body: JSON.stringify({
+        source_id: sourceId,
+        items: visuals.map(({ id, content_hash }) => ({ id, content_hash })),
+      }),
+    });
+    return response.json();
+  },
+
   /** Accepted visuals only; `state` is ignored by the backend here. */
   listLibrary: async (
     params?: Omit<VisualListParams, "state" | "source_id">,

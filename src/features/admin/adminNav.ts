@@ -55,7 +55,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Enrollments", href: "/admin/enrollments", icon: Link2 },
       { label: "Assignments", href: "/admin/assignments", icon: UsersRound },
-      { label: "Ingestions", href: "/admin/ingestions", icon: FileStack },
+      { label: "Chapters", href: "/admin/ingestions", icon: FileStack },
     ],
   },
   {

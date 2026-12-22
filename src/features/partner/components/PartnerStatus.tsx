@@ -5,6 +5,7 @@ import { PencilLine, Square } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import type { Subject } from "../store/usePartnerStore";
 import { StateIcon } from "./StateMark";
+import { sentCount } from "../utils/lessonReview";
 import {
   actionCopy,
   GENED_PROBLEM_COPY,
@@ -38,7 +39,9 @@ export function PartnerStatus({
   const label = PARTNER_STATE_LABELS[working ? "working" : subject.partner_state];
 
   if (working) {
-    const { stage, percent } = workingLine(subject);
+    const { stage, percent } = subject.lesson_status && (subject.state === "invalid" || subject.state === "ready")
+      ? { stage: "Finishing the lesson", percent: null }
+      : workingLine(subject);
     return (
       <div className="flex w-full min-w-0 flex-col gap-1.5" data-partner-state="working">
         <div className="flex min-w-0 items-start justify-between gap-3">
@@ -80,7 +83,11 @@ export function PartnerStatus({
           <StateIcon state="gened_problem" className={mark} />
           <span className="line-clamp-2">{label}</span>
         </p>
-        <p className={bodyClass}>{GENED_PROBLEM_COPY}</p>
+        <p className={bodyClass}>
+          {subject.lesson_status && sentCount(subject.id) > 0
+            ? "Zoovi hasn't managed your changes yet. You can wait, or undo them and go back to the lesson as it was."
+            : GENED_PROBLEM_COPY}
+        </p>
       </div>
     );
   }
@@ -92,7 +99,11 @@ export function PartnerStatus({
           <StateIcon state="live" className={mark} />
           <span className="line-clamp-2">{label}</span>
         </p>
-        <p className={bodyClass}>Students can open this chapter.</p>
+        <p className={bodyClass}>
+          {subject.lesson_status === "published_changes_preparing"
+            ? "Zoovi is checking your changes. Students keep this version until you publish."
+            : "Students can open this chapter."}
+        </p>
       </div>
     );
   }
@@ -102,7 +113,7 @@ export function PartnerStatus({
       <div className="flex min-w-0 flex-col gap-0.5" data-partner-state="ready_to_publish">
         <p className={titleClass}>
           <StateIcon state="ready_to_publish" className={mark} />
-          <span className="line-clamp-2">{label}</span>
+          <span className="line-clamp-2">{subject.lesson_status ? "Ready for review" : label}</span>
         </p>
         <p className={bodyClass}>Nothing reaches students until you publish.</p>
       </div>
@@ -189,10 +200,27 @@ export function ChapterPrimaryAction({
 }) {
   const stop = (e: React.MouseEvent) => e.stopPropagation();
   const grow = fill ? "flex-1" : undefined;
+  // Sent changes can leave a lesson that never passes its checks (a step short of questions): the way back is always here.
+  const undoChanges = subject.lesson_status && sentCount(subject.id) > 0 ? (
+    <Button
+      pill
+      variant="outline"
+      className={grow}
+      loading={busy}
+      onClick={(e) => {
+        stop(e);
+        onAction("undo_changes");
+      }}
+    >
+      Undo changes
+    </Button>
+  ) : null;
   if (isEffectivelyWorking(subject)) {
     // A working chapter with nothing to press except Stop; a needs-you chapter with every action hidden reads as working
     // but has no run of its own to stop.
     if (subject.partner_state !== "working") return null;
+    // A lesson being checked after changes has nothing the server can stop: only a queued or running chapter does.
+    if (subject.lesson_status && !["queued", "running"].includes(subject.state)) return undoChanges;
     return (
       <Button
         iconOnly
@@ -206,6 +234,24 @@ export function ChapterPrimaryAction({
         }}
       >
         <Square size={17} />
+      </Button>
+    );
+  }
+  if (subject.lesson_status && ["live", "ready_to_publish"].includes(subject.partner_state)) {
+    // Changes being checked: nothing to open until they are back.
+    if (subject.lesson_status === "published_changes_preparing") return undoChanges;
+    const live = subject.partner_state === "live";
+    return (
+      <Button
+        pill
+        className={grow}
+        variant={live ? "outline" : "primary"}
+        onClick={(e) => {
+          stop(e);
+          onAction("review_lesson");
+        }}
+      >
+        {live ? "Open lesson" : "Review"}
       </Button>
     );
   }
@@ -224,7 +270,7 @@ export function ChapterPrimaryAction({
         <PencilLine size={19} />
       </Button>
     );
-  if (subject.partner_state === "gened_problem") return null;
+  if (subject.partner_state === "gened_problem") return undoChanges;
   const code = subject.partner_state === "ready_to_publish" ? "publish" : visibleActions(subject)[0];
   if (code === "confirm_pages")
     return (

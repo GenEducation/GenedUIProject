@@ -151,7 +151,7 @@ export function countLabel(state: ChapterState, n: number): string {
     stopped: ["stopped", "stopped"],
     ready_to_publish: ["ready to publish", "ready to publish"],
     working: ["working", "working"],
-    gened_problem: ["GenEd problem", "GenEd problems"],
+    gened_problem: ["taking longer", "taking longer"],
     live: ["live", "live"],
   };
   return `${n} ${words[state][n === 1 ? 0 : 1]}`;

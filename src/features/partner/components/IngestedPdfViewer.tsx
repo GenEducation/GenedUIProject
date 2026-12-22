@@ -67,7 +67,7 @@ export function IngestedPdfViewer() {
                     {viewerTitle || "Document"}
                   </p>
                   <p className="text-[10px] font-black text-[#1D6315]/40 uppercase tracking-widest">
-                    Ingested Curriculum
+                    Uploaded chapter
                   </p>
                 </div>
               </div>

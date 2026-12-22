@@ -5,6 +5,7 @@
  * visual library uses.
  */
 
+import type { LessonStatus } from "./lesson";
 import type { VisualReviewSummary } from "./visuals";
 
 export type SourceState =
@@ -282,6 +283,8 @@ export interface SourceView {
   partner_state: PartnerScreen;
   /** What the partner does now, one code each (see `utils/partnerLifecycle`). */
   partner_actions: string[];
+  /** Set only for a chapter reviewed as one lesson (`LessonReviewModal`); absent on an older server. */
+  partner_status?: LessonStatus | null;
   /** With `approve_questions` after a change: the lesson parts that need the partner again. */
   partner_sections: string[];
   /** Set when automatic retries are used up. Absent on an older server. */

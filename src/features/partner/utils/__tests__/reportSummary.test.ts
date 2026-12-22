@@ -16,7 +16,7 @@ describe("summarizeReport", () => {
     );
     expect(problems[1].text).toMatch(/^3 textbook figures need to be linked/);
     expect(problems[2].text).toMatch(
-      /^1 lesson step needs more practice questions\. GenEd is writing/,
+      /^1 lesson step needs more practice questions\. Zoovi is writing/,
     );
     expect(problems[2].text).not.toMatch(/SYNTHETIC structural detail/);
   });
@@ -26,7 +26,7 @@ describe("summarizeReport", () => {
       "- VIOLATION SYNTHETIC_check node[2c2390d7-58c7]: SYNTHETIC internal detail\n",
     ).problems;
     expect(p.text).toBe(
-      "1 other check needs a fix on GenEd's side. GenEd has been told; the full report has the details.",
+      "1 other check needs a fix on Zoovi's side. You don't need to do anything.",
     );
   });
 });

@@ -109,7 +109,7 @@ export function ChapterCorrectionModal({
         <p className="text-sm text-[#1D6315]/60 leading-relaxed mb-4">
           {titleOnly
             ? "This chapter is live: its book, edition and number stay as they are, and learners keep their progress. Correct the title; the corrected chapter is prepared next and replaces the live one when you publish it."
-            : "Match what Zoovi already has for this book. GenEd continues automatically after you save; it reuses the pages already read."}
+            : "Match what Zoovi already has for this book. Zoovi continues automatically after you save; it reuses the pages already read."}
         </p>
         {refusal && (
           <p
