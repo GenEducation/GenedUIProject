@@ -256,7 +256,7 @@ export interface SourceChapter {
 /**
  * Pages of the upload the server left out because they are the chapter's solutions appendix (the answers to its
  * questions), not lessons. `pending` until the partner confirms the cut or includes the pages
- * (`PUT /v1/sources/{id}/excluded-pages`); publishing waits for an answer.
+ * (`PUT /v1/sources/{id}/excluded-pages`). Only the earlier review waits for an answer; a lesson's review just says so.
  */
 export interface ExcludedPages {
   first_page: number;

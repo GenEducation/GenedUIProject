@@ -8,7 +8,7 @@ import { makeCrop, visualsFixture } from "@/test/msw/handlers/visuals";
 import { lessonServer } from "@/app/dev/partner-ingestion/lessonFixture";
 import { usePartnerStore } from "@/features/partner/store/usePartnerStore";
 import type { LessonStatus } from "@/features/partner/types/lesson";
-import type { PartnerScreen, SourceState } from "@/features/partner/types/sources";
+import type { ExcludedPages, PartnerScreen, SourceState } from "@/features/partner/types/sources";
 import { answerOf, sameHeading, tableRows } from "@/features/partner/utils/lessonReview";
 
 vi.mock("framer-motion", async () =>
@@ -22,7 +22,7 @@ const ID = "synthetic-lesson";
 const TITLE = "SYNTHETIC lesson";
 
 /** The list with one chapter, and that chapter's lesson when it has one. */
-function show(partner_status: LessonStatus, partner_state: PartnerScreen, lesson?: ReturnType<typeof lessonServer>, state: SourceState = "ready") {
+function show(partner_status: LessonStatus, partner_state: PartnerScreen, lesson?: ReturnType<typeof lessonServer>, state: SourceState = "ready", excluded_pages: ExcludedPages | null = null) {
   sourcesFixture.reset(() => [
     makeSource({
       source_id: ID,
@@ -30,6 +30,7 @@ function show(partner_status: LessonStatus, partner_state: PartnerScreen, lesson
       has_report: true,
       chapter: { ordinal: 1, title: TITLE, first_pdf_page: 1, last_pdf_page: 2 },
       partner_status,
+      excluded_pages,
       partner_state,
       partner_actions: partner_state === "ready_to_publish" ? ["publish"] : [],
     }),
@@ -198,6 +199,65 @@ describe("the lesson, over the chapter list", () => {
     expect(await dialog.findByRole("alert")).toHaveTextContent(/changed since you reviewed it/);
     expect(dialog.queryByText("What makes day turn into night?")).toBeNull();
     expect(lesson.status()).toBe("ready_for_review");
+  });
+
+  it("tells the partner which pages were left out, and still lets them publish", async () => {
+    const lesson = lessonServer(ID, "ready", 0);
+    const user = show("ready_for_review", "ready_to_publish", lesson, "ready", {
+      first_page: 14,
+      last_page: 14,
+      reason: "solutions_appendix",
+      status: "pending",
+    });
+    const dialog = await open(user);
+    await finish(user, dialog);
+    expect(dialog.getByRole("note")).toHaveTextContent("Page 14 isn't in this lesson");
+    await user.click(dialog.getByRole("button", { name: "Publish to students" }));
+    expect(await dialog.findByText("It's live")).toBeInTheDocument();
+  });
+
+  it("puts a left-out page back only after the partner agrees to a new lesson", async () => {
+    const user = show("ready_for_review", "ready_to_publish", lessonServer(ID, "ready", 0), "ready", {
+      first_page: 14,
+      last_page: 14,
+      reason: "solutions_appendix",
+      status: "pending",
+    });
+    const asked: unknown[] = [];
+    server.use(
+      http.put(`*/v1/sources/${ID}/excluded-pages`, async ({ request }) => {
+        asked.push(await request.json());
+        return HttpResponse.json(makeSource({ source_id: ID, state: "queued", partner_status: "preparing", partner_state: "working" }));
+      }),
+    );
+    const dialog = await open(user);
+    await finish(user, dialog);
+    await user.click(dialog.getByRole("button", { name: "Put it back" }));
+    expect(asked).toEqual([]);
+    expect(dialog.getByRole("note")).toHaveTextContent("prepares this lesson again");
+    await user.click(dialog.getByRole("button", { name: "Prepare again" }));
+    expect(await dialog.findByText("Zoovi is on it")).toBeInTheDocument();
+    expect(asked).toEqual([{ decision: "include" }]);
+  });
+
+  it("offers no way back once the pages were confirmed as left out", async () => {
+    const user = show("ready_for_review", "ready_to_publish", lessonServer(ID, "ready", 0), "ready", {
+      first_page: 13,
+      last_page: 14,
+      reason: "solutions_appendix",
+      status: "confirmed",
+    });
+    const dialog = await open(user);
+    await finish(user, dialog);
+    expect(dialog.getByRole("note")).toHaveTextContent("Pages 13 to 14 aren't in this lesson");
+    expect(dialog.queryByRole("button", { name: "Put them back" })).toBeNull();
+  });
+
+  it("says nothing about left-out pages when there are none", async () => {
+    const user = show("ready_for_review", "ready_to_publish", lessonServer(ID, "ready", 0));
+    const dialog = await open(user);
+    await finish(user, dialog);
+    expect(dialog.queryByRole("note")).toBeNull();
   });
 
   it("opens a live lesson without a publish button until something changes", async () => {

@@ -207,7 +207,9 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
   const [writing, setWriting] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const [done, setDone] = useState<"sent" | "published" | null>(null);
+  const [done, setDone] = useState<"sent" | "published" | "included" | null>(null);
+  /** The partner asked for the left-out pages back, and has not agreed yet to the lesson being prepared again. */
+  const [puttingBack, setPuttingBack] = useState(false);
   /** Some corrections went through before one was refused: this version can no longer be published. */
   const [partlySent, setPartlySent] = useState(false);
   const digest = useRef("");
@@ -325,10 +327,28 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
     }
   };
 
+  /** The left-out pages were lessons after all: the chapter is prepared again with them, and this lesson goes away. */
+  const putBack = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await sourcesService.decideExcludedPages(subject.id, "include");
+      forgetSent(subject.id);
+      setDone("included");
+    } catch (e) {
+      setError(refusal(e, "Couldn't put the pages back. Please try again."));
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  };
+
   const close = () => (edits.length > 0 && !done ? setLeaving(true) : onClose());
   const steps = view ? stepsOf(view) : [];
   const last = at >= steps.length;
   const step = steps[at];
+  const cut = subject.excluded_pages;
+  const onePage = cut?.first_page === cut?.last_page;
 
   if (done)
     return (
@@ -338,7 +358,9 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
         <p className="max-w-sm text-[15px] leading-relaxed text-[#1D6315]/70">
           {done === "published"
             ? "Students can open this lesson now."
-            : "Zoovi makes your changes and checks the lesson again. You'll see Review on the chapter when it's ready, and you can undo from there."}
+            : done === "included"
+              ? "Zoovi is preparing the lesson again with those pages. You'll see Review on the chapter when it's ready."
+              : "Zoovi makes your changes and checks the lesson again. You'll see Review on the chapter when it's ready, and you can undo from there."}
         </p>
         <Button pill className="mt-2" onClick={onClose}>
           Back to chapters
@@ -426,6 +448,35 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
                     ? "Students get exactly the lesson you just read."
                     : "To change something, go to its step."}
             </p>
+            {cut && cut.status !== "included" && (
+              <div role="note" className={`mt-4 ${card} !p-3 text-sm leading-snug`}>
+                <p>
+                  {puttingBack
+                    ? `Zoovi prepares this lesson again with ${onePage ? "this page" : "these pages"}. It takes a while, and the new lesson replaces this one.`
+                    : onePage
+                      ? `Page ${cut.first_page} isn't in this lesson. It looks like the book's answers page, so Zoovi left it out.`
+                      : `Pages ${cut.first_page} to ${cut.last_page} aren't in this lesson. They look like the book's answers, so Zoovi left them out.`}
+                </p>
+                {cut.status === "pending" && isDraft && !partlySent && edits.length === 0 && (
+                  <div className="-mb-1 -ml-2 mt-2 flex gap-1">
+                    {puttingBack ? (
+                      <>
+                        <Button size="sm" variant="tertiary" loading={busy} onClick={() => void putBack()}>
+                          Prepare again
+                        </Button>
+                        <Button size="sm" variant="tertiary" disabled={busy} onClick={() => setPuttingBack(false)}>
+                          Cancel
+                        </Button>
+                      </>
+                    ) : (
+                      <Button size="sm" variant="tertiary" disabled={busy} onClick={() => setPuttingBack(true)}>
+                        {onePage ? "Put it back" : "Put them back"}
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             <h4 className="mb-2 mt-6 text-sm font-bold">What students learn</h4>
             <ul className="space-y-2">
               {view.coverage.map((c) => (
