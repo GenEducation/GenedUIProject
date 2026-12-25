@@ -180,8 +180,8 @@ interface LessonState {
   confirmContentShown: (portionId: string, channel: "chat" | "voice") => Promise<void>;
   refreshContent: () => Promise<void>;
   /**
-   * A content-led lesson opened for the first time (nothing taught, nothing to come back to, no reply on this step): its one
-   * opening, started by the learner opening the lesson (backend CL 3.4). A step change never starts a reply.
+   * The tutor's one opening of the content-led step on screen, when the server says it is due (backend ADR 0050, 2026-12-22).
+   * Asked again it does nothing: safe to call whenever the step may have become ready.
    */
   openContentLesson: () => void;
   /**
@@ -1361,10 +1361,11 @@ export const useLessonStore = create<LessonState>((set, get) => {
       return next;
     },
     openContentLesson: () => {
-      const { instance, turns, voiceSessionId, status } = get();
+      const { instance, turns, voiceMode, voiceSessionId, status } = get();
       const node = instance?.active_node;
       const progress = instance?.content_progress;
-      if (status !== "ready" || voiceSessionId || !instance?.content_lesson || !node || !progress) return;
+      // In voice mode the voice session opens the step, also while it is still reconnecting to a new one.
+      if (status !== "ready" || voiceMode || voiceSessionId || !instance?.content_lesson || !node || !progress) return;
       // The server says when the tutor speaks first: a step nothing was said on yet, or a return after 30 minutes or more
       // (backend PRD v3 §3.7). An older server without the field: only the first open.
       const due = progress.opening_due ?? (turns.length === 0 && progress.taught === 0 && progress.to_revisit === 0);

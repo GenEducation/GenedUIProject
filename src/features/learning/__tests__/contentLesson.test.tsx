@@ -185,6 +185,30 @@ describe("content-led turns", () => {
     expect(turnRequests).toHaveLength(0);
   });
 
+  it.each([
+    ["at an owed question", { phase: "question_ready", portion_id: null }],
+    ["at its activity", { phase: "consolidating", portion_id: null }],
+    ["at a part already assigned", { phase: "teaching", portion_id: PORTION }],
+  ] as const)("the page, on screen before the lesson has loaded, still opens a step %s", async (_, state) => {
+    lessonFixture.setInstance(stepTwo(state));
+    render(<Lesson />);
+    await act(() => store().load(LESSON_ID));
+    await waitFor(() => expect(turnRequests.map((r) => [r.kind, r.instance_node_id])).toEqual([["opening", NODE_2]]));
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(turnRequests).toHaveLength(1);
+  });
+
+  it("in voice mode a new step is left to the voice session, and opened in chat once the learner leaves voice", async () => {
+    lessonFixture.setInstance(stepTwo({ phase: "consolidating", portion_id: null }));
+    await store().load(LESSON_ID);
+    act(() => store().setVoiceMode(true)); // no session yet: a new step reconnects the microphone first
+    render(<Lesson />);
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(turnRequests).toHaveLength(0);
+    act(() => store().setVoiceMode(false));
+    await waitFor(() => expect(turnRequests.map((r) => r.kind)).toEqual(["opening"]));
+  });
+
   it("asks for the next portion once although voice starts meanwhile", async () => {
     lessonFixture.setInstance(contentInstance());
     await store().load(LESSON_ID);

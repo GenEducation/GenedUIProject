@@ -16,6 +16,9 @@ export function useContentPortion(instanceId: string) {
   const refresh = useLessonStore((state) => state.refreshContent);
   const openContentLesson = useLessonStore((state) => state.openContentLesson);
   const setContentSource = useLessonStore((state) => state.setContentSource);
+  const sourcePortion = useLessonStore((state) => state.contentSource?.portionId);
+  const ready = useLessonStore((state) => state.status === "ready");
+  const voiceMode = useLessonStore((state) => state.voiceMode);
   const content = instance?.id === instanceId ? instance.content_lesson : null;
   const revision = instance?.revision;
   const portion = content?.portion_id;
@@ -45,16 +48,18 @@ export function useContentPortion(instanceId: string) {
       if (!active) return;
       if (assignment.lesson.portion_id) setContentSource({ portionId: assignment.lesson.portion_id, lines: assignment.source });
       if (assignment.revision !== revision) await refresh();
-      if (assignment.lesson.portion_id) openContentLesson();
     };
     void load().catch(() => { if (active) void refresh(); });
     return () => { active = false; };
-  }, [instanceId, phase, portion, revision, refresh, voiceSessionId, openContentLesson, setContentSource]);
+  }, [instanceId, phase, portion, revision, refresh, voiceSessionId, setContentSource]);
 
-  // A step that starts with an owed question or at its activity has no portion to read first: the tutor opens it at once.
+  // The tutor opens the step once its assigned part is read. One that starts with an owed question or at its activity has none
+  // and is opened at once. The lesson's state arrives before the page is ready, and leaving voice mode hands the step to chat:
+  // each asks again.
+  const openable = phase === "question_ready" || phase === "consolidating" || (phase === "teaching" && !!portion && sourcePortion === portion);
   useEffect(() => {
-    if ((phase === "question_ready" || phase === "consolidating") && stepId) openContentLesson();
-  }, [phase, stepId, openContentLesson]);
+    if (openable && ready && !voiceMode && stepId) openContentLesson();
+  }, [openable, ready, voiceMode, stepId, openContentLesson]);
 
   // The book marks only the portion being taught now.
   useEffect(() => {
