@@ -189,7 +189,7 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
      * whose audio began and played to its end confirms the check (backend ADR 0035 decision 5); a barge-in, a mute, a failed
      * or cancelled reply and a reconnect confirm nothing.
      */
-    const replies = new Map<number, { mark: SpokenCheckMark | null; began: boolean; cut: boolean; drained?: boolean; completed?: boolean }>();
+    const replies = new Map<number, { mark: SpokenCheckMark | null; began: boolean; cut: boolean; recorded: boolean; drained?: boolean; completed?: boolean }>();
     let currentReply: number | null = null;
     /** Per reply, the seq of the last sentence the learner heard to its end: a cut reply keeps only those in the chat. */
     const heardThrough = new Map<number, number>();
@@ -226,7 +226,7 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
               reply.drained = e.ev === "drained" && reply.began && !reply.cut;
               const turnId = turnByResponse.get(no);
               if (reply.drained && reply.completed && turnId) {
-                void store.contentPlaybackEnded(turnId).catch(() => {});
+                if (reply.recorded) void store.contentPlaybackEnded(turnId).catch(() => {});
                 replies.delete(no);
               } else if (!reply.drained) replies.delete(no);
               // `drained`: the audio played to its end. `stopped`: it was cut off (barge-in, mute, cancel): nothing is confirmed.
@@ -288,7 +288,7 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
             screenFallback = null;
             setAwaitingReply(false);
             turnByResponse.set(m.response_no, m.turn_id);
-            replies.set(m.response_no, { mark: store.spokenCheckAtStart(), began: false, cut: false });
+            replies.set(m.response_no, { mark: store.spokenCheckAtStart(), began: false, cut: false, recorded: m.recorded !== false });
             currentReply = m.response_no;
             store.voiceTurnStarted(m.turn_id, pendingLearnerText);
             pendingLearnerText = null;
@@ -306,7 +306,7 @@ export function useVoiceSession(active: boolean, language: string | null): Voice
             if (playback) {
               playback.completed = m.reason === "completed";
               if (playback.completed && playback.drained && !playback.cut && turnId) {
-                void store.contentPlaybackEnded(turnId).catch(() => {});
+                if (playback.recorded) void store.contentPlaybackEnded(turnId).catch(() => {});
                 replies.delete(m.response_no);
               } else if (!playback.completed) replies.delete(m.response_no);
             }

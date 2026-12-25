@@ -139,6 +139,20 @@ describe("voice mode", () => {
     expect(store().turns.at(-1)).toMatchObject({ learnerText: "SYNTHETIC what is this", status: "completed" });
   });
 
+  it.each([[false, 0], [undefined, 1]])("reports a reply heard only when it is a recorded turn (recorded: %s)", async (recorded, reports) => {
+    const heard = vi.spyOn(useLessonStore.getState(), "contentPlaybackEnded").mockResolvedValue(undefined);
+    await openVoice();
+    await server({ type: "ready", session_id: "s", degraded: [] });
+    const turn_id = "aaaaaaaa-0000-4000-8000-000000000007";
+    await server({ type: "response_started", response_no: 7, turn_id, ...(recorded === undefined ? {} : { recorded }) });
+    await server({ type: "teacher_event", response_no: 7, event: { v: 3, turn_id, seq: 1, type: "text_delta", text: "SYNTHETIC line." } });
+    await emit({ t: "ui", ev: "first_sample", responseNo: 7 });
+    await server({ type: "response_ended", response_no: 7, reason: "completed" });
+    await emit({ t: "ui", ev: "drained", responseNo: 7 });
+    expect(heard).toHaveBeenCalledTimes(reports);
+    heard.mockRestore();
+  });
+
   it("keeps the source-node socket until its final feedback audio drains", async () => {
     await openVoice();
     await server({ type: "ready", session_id: "s-1", degraded: [] });

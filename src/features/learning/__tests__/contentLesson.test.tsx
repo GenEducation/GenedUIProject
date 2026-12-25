@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, waitFor, act, fireEvent } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { server } from "@/test/msw/server";
-import { LESSON_ID, lessonFixture, makeLessonInstance, turnRequests } from "@/test/msw/handlers/lesson";
+import { LESSON_ID, NODE_2, lessonFixture, makeLessonInstance, turnRequests } from "@/test/msw/handlers/lesson";
 import type { ContentLessonState, InstanceState } from "@/features/student/learner/types";
 import { BoardPanel } from "../components/BoardPanel";
 import { useContentPortion } from "../reading/useContentPortion";
@@ -136,7 +136,66 @@ describe("content-led turns", () => {
     expect(turnRequests).toHaveLength(1);
   });
 
-  it("a lesson already under way opens nothing: a step change is folded into the learner's next action", async () => {
+  const stepTwo = (over: Partial<ContentLessonState> = {}): InstanceState => {
+    const next = contentInstance({ portion_id: PORTION, ...over }, { unit_position: 4, unit_count: 13, taught: 3, to_revisit: 0 });
+    return {
+      ...next,
+      active_node: { ...next.active_node!, instance_node_id: NODE_2 },
+      content_progress: { ...next.content_progress!, opening_due: true },
+    };
+  };
+
+  it("the tutor opens each new step once, without the page being loaded again", async () => {
+    lessonFixture.setInstance(contentInstance());
+    await store().load(LESSON_ID);
+    render(<Lesson />);
+    await waitFor(() => expect(turnRequests).toHaveLength(1));
+    await waitFor(() => expect(store().turns.at(-1)?.status).toBe("completed"));
+    lessonFixture.setInstance({ ...stepTwo(), revision: 12 });
+    await act(() => store().refreshContent());
+    await waitFor(() => expect(turnRequests.map((r) => [r.kind, r.instance_node_id])).toEqual([["opening", expect.any(String)], ["opening", NODE_2]]));
+    await act(() => store().refreshContent());
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(turnRequests).toHaveLength(2);
+  });
+
+  it("a new step that starts with an owed question is opened too, with no portion to read", async () => {
+    lessonFixture.setInstance(stepTwo({ phase: "question_ready", portion_id: null }));
+    await store().load(LESSON_ID);
+    render(<Lesson />);
+    await waitFor(() => expect(turnRequests.map((r) => r.kind)).toEqual(["opening"]));
+  });
+
+  it("a new step that starts at its activity is opened too, with no portion to read", async () => {
+    lessonFixture.setInstance(stepTwo({ phase: "consolidating", portion_id: null }));
+    await store().load(LESSON_ID);
+    render(<Lesson />);
+    await waitFor(() => expect(turnRequests.map((r) => [r.kind, r.instance_node_id])).toEqual([["opening", NODE_2]]));
+    await act(() => store().refreshContent());
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(turnRequests).toHaveLength(1);
+  });
+
+  it("a step under way at its activity is not opened again when the page is loaded", async () => {
+    const under = stepTwo({ phase: "consolidating", portion_id: null });
+    lessonFixture.setInstance({ ...under, content_progress: { ...under.content_progress!, opening_due: false } });
+    await store().load(LESSON_ID);
+    render(<Lesson />);
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(turnRequests).toHaveLength(0);
+  });
+
+  it("asks for the next portion once although voice starts meanwhile", async () => {
+    lessonFixture.setInstance(contentInstance());
+    await store().load(LESSON_ID);
+    render(<Lesson />);
+    act(() => store().setVoiceSession("voice-synthetic"));
+    await screen.findByTestId("now-reading");
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(assignments.filter(Boolean)).toHaveLength(1);
+  });
+
+  it("a lesson already under way opens nothing: the server says this step was opened before", async () => {
     lessonFixture.setInstance(contentInstance({ portion_id: PORTION }, { unit_position: 4, unit_count: 13, taught: 3, to_revisit: 0 }));
     await store().load(LESSON_ID);
     render(<Lesson />);
