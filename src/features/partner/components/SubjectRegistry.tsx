@@ -47,6 +47,7 @@ import { useMediaQuery } from "@/features/admin/components/ui/useMediaQuery";
 import { ChapterMenu } from "./RegenerateMenu";
 import { deleteBlockedReason } from "../types/sources";
 import { isEffectivelyWorking, pollIntervalMs } from "../utils/partnerLifecycle";
+import { LessonReviewModal } from "./LessonReviewModal";
 import { ChapterCorrectionModal } from "./ChapterCorrectionModal";
 import { OutcomesCorrectionModal } from "./OutcomesCorrectionModal";
 import { LiveChapterCorrectionModal } from "./LiveChapterCorrectionModal";
@@ -94,6 +95,7 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
   const subjectFilters = usePartnerStore((state) => state.subjectFilters);
   const subjectPagination = usePartnerStore((state) => state.subjectPagination);
 
+  const undoLessonChanges = usePartnerStore((state) => state.undoLessonChanges);
   const [deleteFor, setDeleteFor] = React.useState<Subject | null>(null);
   const [isDeleting, setIsDeleting] = React.useState(false);
   const [deleteError, setDeleteError] = React.useState<string | null>(null);
@@ -112,6 +114,7 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
   );
   const [outcomeCheckFor, setOutcomeCheckFor] = useState<Subject | null>(null);
   const [releaseFor, setReleaseFor] = useState<Subject | null>(null);
+  const [lessonFor, setLessonFor] = useState<Subject | null>(null);
   const [pathOpen, setPathOpen] = useState<ReadonlySet<string>>(new Set());
   const togglePath = (id: string) =>
     setPathOpen((open) => {
@@ -129,7 +132,8 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
       return;
     const id = justUploadedId;
     clearJustUploaded();
-    setPathOpen((open) => new Set(open).add(id));
+    if (!subjects.find((s) => s.id === id)?.lesson_status)
+      setPathOpen((open) => new Set(open).add(id));
     setFreshId(id);
     requestAnimationFrame(() =>
       document
@@ -175,7 +179,9 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
   // Working and GenEd-problem chapters move on their own, so the list re-reads itself (the contract's pace: 4 s for
   // Working, backing off to 15 s after 2 min; a slow look for a GenEd problem). A chapter that needs the partner,
   // is ready or is live does not change by itself: those refetch after every action and when the tab regains focus.
-  const anyWorking = subjects.some((s) => isEffectivelyWorking(s));
+  const anyWorking = subjects.some(
+    (s) => isEffectivelyWorking(s) || s.lesson_status === "published_changes_preparing",
+  );
   const anyProblem = subjects.some((s) => s.partner_state === "gened_problem");
   /** A phone: one layout chosen here rather than two rendered and one hidden, so nothing is read out twice. */
   const phone = useMediaQuery("(max-width: 639px)", false);
@@ -258,6 +264,10 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
   /** One `partner_actions` button: open its screen, or call its endpoint. 409 means the chapter moved on: refetch. */
   const handleAction = (subject: Subject, code: string) => {
     switch (code) {
+      case "undo_changes":
+        return void runAction(subject, undoLessonChanges);
+      case "review_lesson":
+        return setLessonFor(subject);
       case "approve_questions":
         return setAuthoringFor(subject);
       case "outcome_check":
@@ -394,7 +404,7 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
             <Plus size={18} />
           </div>
           <span className="text-sm font-bold tracking-tight">
-            Upload<span className="hidden sm:inline"> Curriculum</span>
+            Upload<span className="hidden sm:inline"> chapter</span>
           </span>
         </button>
       </div>
@@ -672,6 +682,8 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
             {ordered.map((subject, i) => {
               const visualCounts = visualsIndex.countsFor(subject);
               const hasVisuals =
+                // A lesson's pictures are reviewed inside the lesson.
+                !subject.lesson_status &&
                 !!visualCounts &&
                 visualCounts.pending +
                   visualCounts.accepted +
@@ -725,7 +737,7 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                               {subject.book_title} · Ch{" "}
                               {subject.chapter_ordinal} · Grade {subject.grade} · {subject.subject}
                             </p>
-                            {!phone && (
+                            {!phone && !subject.lesson_status && (
                             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                                 <Button
                                   size="sm"
@@ -739,7 +751,7 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                                     togglePath(subject.id);
                                   }}
                                 >
-                                  {showPath ? "Hide run details" : "Run details"}
+                                  {showPath ? "Hide progress" : "Progress"}
                                   <ChevronDown
                                     size={14}
                                     aria-hidden
@@ -786,12 +798,12 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
                               onCorrect={() => setLiveCorrectionFor(subject)}
                             />
                             {/* On a phone the run details and report sit here as icons, so the row needs no line of its own for them. */}
-                            {phone && (
+                            {phone && !subject.lesson_status && (
                               <>
                                 <Button
                                   iconOnly
                                   variant="outline"
-                                  aria-label={showPath ? "Hide run details" : "Run details"}
+                                  aria-label={showPath ? "Hide progress" : "Progress"}
                                   aria-expanded={showPath}
                                   aria-controls={`path-${subject.id}`}
                                   onClick={(e) => {
@@ -946,7 +958,7 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
         }}
         onConfirm={handleDelete}
         title="Delete this chapter?"
-        message={`"${deleteFor?.title ?? ""}" will be removed from your registry, with its uploaded PDF and saved work.${deleteFor?.partner_state === "working" ? " It is being worked on now: deleting stops it first." : ""} This can't be undone.`}
+        message={`"${deleteFor?.title ?? ""}" will be removed from your chapters, with its uploaded PDF and saved work.${deleteFor?.partner_state === "working" ? " It is being worked on now: deleting stops it first." : ""} This can't be undone.`}
         isLoading={isDeleting}
         error={deleteError}
       />
@@ -988,6 +1000,13 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
           setAuthoringStep(null);
         }}
         onSaved={() => void fetchSubjects()}
+      />
+
+      {/* The whole lesson, reviewed, corrected and published over this list */}
+      <LessonReviewModal
+        subject={lessonFor}
+        onClose={() => setLessonFor(null)}
+        onChanged={() => void fetchSubjects({ background: true })}
       />
 
       {/* Review & publish popup */}

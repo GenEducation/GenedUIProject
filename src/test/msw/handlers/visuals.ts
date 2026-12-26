@@ -139,6 +139,7 @@ function summary(v: VisualDetail): VisualSummary {
     subject: v.subject,
     grade: v.grade,
     chapter: v.chapter,
+    node_title: v.node_title,
     title: v.title,
     caption: v.spec?.caption ?? null,
     image_sha256: v.image_sha256,

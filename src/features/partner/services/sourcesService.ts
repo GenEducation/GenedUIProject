@@ -25,6 +25,7 @@ import type {
   OutcomeCheck,
   OutcomeCheckDecisions,
 } from "../types/sources";
+import type { LessonEdit, LessonView, RevisionStatus } from "../types/lesson";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "";
 
@@ -115,6 +116,48 @@ export const sourcesService = {
       method: "POST",
     });
     return response.json();
+  },
+
+  /** Which version of the chapter's lesson is live and which is the open draft. */
+  revisionStatus: async (id: string): Promise<RevisionStatus> =>
+    (await authFetch(`${sourcePath(id)}/revision`)).json(),
+
+  /** One version of the lesson, in teaching order. */
+  lesson: async (id: string, revisionId: string): Promise<LessonView> =>
+    (
+      await authFetch(
+        `${sourcePath(id)}/revisions/${encodeURIComponent(revisionId)}`,
+      )
+    ).json(),
+
+  /** One correction, made on a new draft of the version `digest` names (409 when that is no longer the latest). */
+  editLesson: async (
+    id: string,
+    digest: string,
+    edit: LessonEdit,
+  ): Promise<{ revision_id: string }> =>
+    (
+      await authFetch(`${sourcePath(id)}/draft`, {
+        method: "PATCH",
+        headers: { "If-Match": digest },
+        body: JSON.stringify(edit),
+      })
+    ).json(),
+
+  /** Publish exactly the version reviewed; repeating the same `key` returns the same result. */
+  publishLesson: async (
+    id: string,
+    view: Pick<LessonView, "revision_id" | "digest">,
+    key: string,
+  ): Promise<void> => {
+    await authFetch(`${sourcePath(id)}/revisions/publish`, {
+      method: "POST",
+      headers: { "Idempotency-Key": key },
+      body: JSON.stringify({
+        revision_id: view.revision_id,
+        artifact_hash: view.digest,
+      }),
+    });
   },
 
   /** Correct the chapter's book, edition, number or title; GenEd then continues by itself. */

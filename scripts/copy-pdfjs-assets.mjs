@@ -9,7 +9,10 @@
  *     (usePdfDocument.ts passes "/pdfjs-wasm/"). Without them it skips those images silently: textbook scans
  *     (NCERT's are JPEG 2000) then show text with every picture missing.
  *
- * Runs as a `postinstall` step. Idempotent.
+ * The copies are committed to git (like the worker), so a pull or a deploy that skips install scripts still has
+ * them: they used to be gitignored, and any checkout that had not re-run `npm install` lost every textbook picture.
+ * This still runs as a `postinstall` step so a pdfjs-dist upgrade refreshes them; commit the changed files with it.
+ * Idempotent.
  */
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";

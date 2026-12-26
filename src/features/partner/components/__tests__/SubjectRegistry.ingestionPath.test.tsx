@@ -67,13 +67,13 @@ describe("SubjectRegistry — ingestion path", () => {
   it("opens what it needs, the run, what it found and where it goes", async () => {
     render(<SubjectRegistry onUploadClick={vi.fn()} />);
     await screen.findByText("SYNTHETIC path chapter");
-    expect(screen.queryByRole("region", { name: /ingestion path/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: /: progress$/ })).toBeNull();
 
-    const toggle = screen.getByRole("button", { name: /Run details/ });
+    const toggle = screen.getByRole("button", { name: /^Progress$/ });
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     const panel = screen.getByRole("region", {
-      name: "SYNTHETIC path chapter: ingestion path",
+      name: "SYNTHETIC path chapter: progress",
     });
 
     // The run in phases with what each produced, and the upload in one line.
@@ -94,17 +94,15 @@ describe("SubjectRegistry — ingestion path", () => {
 
     // Every stage, who does it and what it produced, one click away.
     expect(
-      within(panel).queryByRole("group", { name: "Ingestion steps" }),
+      within(panel).queryByRole("group", { name: "Preparation steps" }),
     ).toBeNull();
     fireEvent.click(
       within(panel).getByRole("button", { name: /Show all 9 steps/ }),
     );
-    const steps = within(panel).getByRole("group", { name: "Ingestion steps" });
+    const steps = within(panel).getByRole("group", { name: "Preparation steps" });
     expect(within(steps).getByText("1 unreadable")).toBeInTheDocument();
     expect(within(steps).getByText("41 questions")).toBeInTheDocument();
-    expect(
-      within(panel).getByText(/120 AI requests so far/),
-    ).toBeInTheDocument();
+    expect(within(panel).queryByText(/AI requests/)).toBeNull();
     expect(within(panel).getByText(/Took 38 min/)).toBeInTheDocument();
     const where = within(panel).getByRole("list", {
       name: "Where the result goes",
@@ -113,7 +111,7 @@ describe("SubjectRegistry — ingestion path", () => {
       within(where).getByText(/Waiting for your review/),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Hide run details/ }));
-    expect(screen.queryByRole("region", { name: /ingestion path/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Hide progress/ }));
+    expect(screen.queryByRole("region", { name: /: progress$/ })).toBeNull();
   });
 });

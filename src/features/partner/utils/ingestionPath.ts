@@ -42,8 +42,6 @@ export const STAGE_DETAILS: Record<
       "questions",
       "questions_computed",
       "question_variants",
-      "questions_skipped",
-      "questions_removed",
       "misconceptions",
     ],
   },
@@ -59,8 +57,6 @@ export const STAGE_DETAILS: Record<
       "lesson_nodes",
       "plan_steps",
       "questions_held",
-      "violations",
-      "warnings",
     ],
   },
   visuals: {
@@ -101,7 +97,6 @@ export const COUNT_LABELS: Record<IngestionCount, string> = {
 export const ATTENTION_COUNTS: ReadonlySet<IngestionCount> = new Set([
   "unreadable_pages",
   "questions_held",
-  "violations",
 ]);
 
 export type StepStatus =
@@ -246,7 +241,7 @@ export function milestones(input: {
     staging: "Being saved for review",
     ready:
       "Waiting for your review — nothing reaches students until you publish",
-    blocked: "Did not pass the server's checks; see the report",
+    blocked: "Didn't pass Zoovi's final checks; see the report",
     published: "Published",
     abandoned: "Replaced by a later run",
   };

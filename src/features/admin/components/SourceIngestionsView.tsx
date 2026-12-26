@@ -6,6 +6,21 @@ import type { SourceIngestion } from "../adminService";
 import { fetchAllIngestions, INGESTIONS_FETCH_CAP } from "../fetchAllIngestions";
 import { DataTable, Column } from "./DataTable";
 import { StatusPill, statusTone } from "./ui/StatusPill";
+import { INGESTION_STAGES } from "@/features/partner/types/sources";
+
+/**
+ * Each chapter state in the words the partner portal uses, so GenEd and the partner describe a chapter the same
+ * way. The raw state stays in the tooltip for anyone debugging.
+ */
+export const STATE_WORDS: Record<SourceIngestion["state"], string> = {
+  registered: "Not started",
+  queued: "Waiting in line",
+  running: "Preparing",
+  review_needed: "Waiting on the partner",
+  invalid: "Needs a fix",
+  ready: "Ready for review",
+  failed: "Taking longer than expected",
+};
 
 /**
  * Ingestions as the new backend has them: a partner's chapter and the run that
@@ -24,7 +39,8 @@ import { StatusPill, statusTone } from "./ui/StatusPill";
 export function progressText(row: Pick<SourceIngestion, "state" | "progress">): string {
   if (!row.progress) return row.state === "registered" ? "Not started" : "—";
   const { stage, percent, step, steps } = row.progress;
-  const where = `${stage.replace(/_/g, " ")} (${step}/${steps})`;
+  const label = (INGESTION_STAGES as Record<string, { label: string } | undefined>)[stage]?.label;
+  const where = `${label ?? stage.replace(/_/g, " ")} (${step}/${steps})`;
   return row.state === "running" ? `${Math.round(percent)}% · ${where}` : where;
 }
 
@@ -54,9 +70,9 @@ const columns: Column<SourceIngestion>[] = [
   { key: "page_count", header: "Pages", accessor: (s) => s.page_count, align: "right", minWidth: "lg" },
   {
     key: "questions",
-    header: "Decisions",
-    // Reconciliation questions waiting on a human. The one number on this
-    // screen that is a call to action rather than a status.
+    header: "Questions for the partner",
+    // Reconciliation questions (which key ideas are the same) waiting on the
+    // partner. The one number on this screen that is a call to action.
     accessor: (s) => s.questions,
     align: "right",
     render: (s) =>
@@ -71,11 +87,12 @@ const columns: Column<SourceIngestion>[] = [
   {
     key: "state",
     header: "State",
+    accessor: (s) => STATE_WORDS[s.state] ?? s.state,
     filterable: true,
     // Tone from the shared map, so every state has a colour and none is guessed here.
     render: (s) => (
-      <StatusPill tone={statusTone(s.state)} dot title={s.detail ?? undefined}>
-        {s.state.replace(/_/g, " ")}
+      <StatusPill tone={statusTone(s.state)} dot title={[s.state, s.detail].filter(Boolean).join(" · ")}>
+        {STATE_WORDS[s.state] ?? s.state.replace(/_/g, " ")}
       </StatusPill>
     ),
   },
@@ -127,8 +144,8 @@ export function SourceIngestionsView() {
 
   return (
     <DataTable
-      title="Ingestions"
-      subtitle="Partner chapters and the runs that ingest them."
+      title="Chapters"
+      subtitle="Every partner chapter and how far Zoovi has got with it."
       noun="chapters"
       rows={rows}
       columns={columns}

@@ -198,7 +198,7 @@ function CheckBody({
           </div>
           <p className="mt-1 text-[12.5px] text-[#1D6315]/60">
             The learning outcomes you chose, against what these pages teach. Answer what&rsquo;s below and confirm:
-            GenEd carries on by itself.
+            Zoovi carries on by itself.
           </p>
         </div>
         <Button iconOnly variant="tertiary" aria-label="Close" onClick={onClose} disabled={busy}>
@@ -245,7 +245,7 @@ function CheckBody({
                   <div>
                     <h3 className={heading}>Not found in these pages</h3>
                     <p className="text-[12.5px] text-[#1D6315]/60">
-                      Remove each from the chapter, or tell GenEd the pages where it is taught.
+                      Remove each from the chapter, or tell Zoovi the pages where it is taught.
                     </p>
                   </div>
                   <Button size="sm" variant="outline" onClick={removeAllNotFound}>
@@ -397,8 +397,8 @@ function CheckBody({
                   <CheckCircle2 size={13} aria-hidden /> All answered.
                 </span>{" "}
                 {willReread
-                  ? "GenEd re-reads the pages with your answers, then carries on. Nothing to run."
-                  : "GenEd goes straight on to writing the questions."}
+                  ? "Zoovi re-reads the pages with your answers, then carries on."
+                  : "Zoovi goes straight on to writing the questions."}
               </>
             )}
           </p>

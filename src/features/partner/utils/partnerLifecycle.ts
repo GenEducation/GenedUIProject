@@ -26,11 +26,11 @@ export const PARTNER_STATE_LABELS: Record<PartnerScreen, string> = {
   needs_you: "Needs you",
   ready_to_publish: "Ready to publish",
   live: "Live",
-  gened_problem: "GenEd problem",
+  gened_problem: "Taking longer than expected",
 };
 
 export const GENED_PROBLEM_COPY =
-  "GenEd is fixing this automatically; your work is saved.";
+  "Zoovi needs a little longer. Your work is saved; you don't need to do anything.";
 
 export interface ActionCopy {
   /** The card's title. */
@@ -44,7 +44,7 @@ export interface ActionCopy {
 export const ACTION_COPY: Record<string, ActionCopy> = {
   approve_questions: {
     title: "Review the questions",
-    body: "Check the questions GenEd wrote, then approve.",
+    body: "Check the questions Zoovi wrote, then approve.",
     button: "Review questions",
   },
   outcome_check: {
@@ -54,7 +54,7 @@ export const ACTION_COPY: Record<string, ActionCopy> = {
   },
   review_pictures: {
     title: "Review the pictures",
-    body: "Decide on the figures GenEd found.",
+    body: "Decide on the pictures Zoovi found.",
     button: "Review pictures",
   },
   confirm_pages: {

@@ -12,7 +12,7 @@ export type PipelineEvent =
 export type VoiceServerMessage =
   | { type: "ready"; session_id: string; degraded: string[]; features?: string[] }
   | { type: "transcript"; utterance_no: number; kind: "partial" | "stable" | "final"; text: string }
-  | { type: "response_started"; response_no: number; turn_id: string }
+  | { type: "response_started"; response_no: number; turn_id: string; /** False: a line said with no turn on record, never reported heard. */ recorded?: boolean }
   | { type: "teacher_event"; response_no: number; event: SequencedTurnEvent }
   | { type: "response_ended"; response_no: number; reason: "completed" | "failed" | "interrupted" | "cancelled" }
   | { type: "state"; state: string }

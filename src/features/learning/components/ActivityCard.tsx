@@ -15,7 +15,8 @@ import { useLessonStore } from "../useLessonStore";
 
 const titles = { write: "Writing", speak: "Speaking", read_aloud: "Read aloud", listen: "Listening" };
 
-export function ActivityCard({ nodeId, activity }: { nodeId: string; activity: LessonActivity }) {
+/** ``setAside``: the learner could not do it after the tutor's help, so the step went on without it; it stays open to try. */
+export function ActivityCard({ nodeId, activity, setAside = false }: { nodeId: string; activity: LessonActivity; setAside?: boolean }) {
   const instanceId = useLessonStore((state) => state.instanceId);
   const submit = useLessonStore((state) => state.submitActivity);
   const afterActivity = useLessonStore((state) => state.afterActivity);
@@ -116,18 +117,19 @@ export function ActivityCard({ nodeId, activity }: { nodeId: string; activity: L
     return () => voiceLink.hold(false);
   }, [holdsMic, voiceLink]);
   const listening = activity.mode === "listen";
-  const showInput = !activity.attempted || practising;
+  const later = setAside && !activity.attempted;
+  const showInput = (!activity.attempted && !later) || practising;
   const canAnswer = !listening || heardPassage;
   // Done: a slim row, so the step's question beside it keeps the dock's room. The whole prompt stays one tap away.
   if (!showInput)
     return (
       <section
-        aria-label={`${titles[activity.mode]} activity, done`}
+        aria-label={`${titles[activity.mode]} activity, ${later ? t("activityLater") : "done"}`}
         className="lesson-sketch-sm mb-3 flex items-center gap-3 bg-[var(--ls-sage)] px-3 py-2 text-[var(--ls-ink)]"
       >
-        <CircleCheck size={20} className="shrink-0 text-[var(--ls-primary)]" aria-hidden />
+        {!later && <CircleCheck size={20} className="shrink-0 text-[var(--ls-primary)]" aria-hidden />}
         <div className="min-w-0 flex-1">
-          <p className="text-[12px] font-semibold text-[var(--ls-ink-mid)]">{titles[activity.mode]} · done</p>
+          <p className="text-[12px] font-semibold text-[var(--ls-ink-mid)]">{titles[activity.mode]} · {later ? t("activityLater") : "done"}</p>
           <p className="truncate text-[14px] leading-snug" title={activity.prompt}>{activity.prompt}</p>
         </div>
         <SketchButton
@@ -140,7 +142,7 @@ export function ActivityCard({ nodeId, activity }: { nodeId: string; activity: L
             setPractising(true);
           }}
         >
-          <RotateCcw size={14} aria-hidden /> Practice again
+          {later ? t("activityTryIt") : <><RotateCcw size={14} aria-hidden /> Practice again</>}
         </SketchButton>
       </section>
     );
@@ -173,13 +175,13 @@ export function ActivityCard({ nodeId, activity }: { nodeId: string; activity: L
               <Button size="sm" type="submit" disabled={sending || busy || !text.trim()}>Send answer</Button>
             </form>
           )}
-          {canAnswer && activity.mode !== "write" && (
+          {canAnswer && (
             <div className="flex flex-wrap items-center gap-2">
               {voice.phase === "recording" ? (
                 <Button size="sm" type="button" onClick={() => oral.current?.finish()}>{t("spokenDone")}</Button>
               ) : (
                 <Button size="sm" type="button" disabled={busy || sending || !canCaptureAudio() || audio.phase === "playing" || (!!voiceLink && tutorBusy)}
-                  onClick={startSpeaking}>{listening ? "Answer aloud" : t("spokenStart")}</Button>
+                  onClick={startSpeaking}>{listening ? "Answer aloud" : activity.mode === "write" ? t("activitySayIt") : t("spokenStart")}</Button>
               )}
               {busy && <Button size="sm" type="button" onClick={() => oral.current?.cancel()}>Cancel</Button>}
               <span role="status">
@@ -187,7 +189,7 @@ export function ActivityCard({ nodeId, activity }: { nodeId: string; activity: L
                   : voice.phase === "sending" ? "Sending answer…" : null}
               </span>
               {voice.phase === "failed" && <p role="alert">The spoken answer could not be sent. Try again.</p>}
-              {!canCaptureAudio() && !listening && <p role="status">{t("spokenNoMic")}</p>}
+              {!canCaptureAudio() && !listening && activity.mode !== "write" && <p role="status">{t(activity.mode === "speak" ? "activityNoMic" : "spokenNoMic")}</p>}
               {voice.activityResult && reported.current === null && (
                 <Button size="sm" type="button" onClick={() => {
                   const result = voice.activityResult;
@@ -236,12 +238,13 @@ export function FoldedActivity({ children }: { children: React.ReactNode }) {
   );
 }
 
-type Placement = Array<{ item_id: string; status: "open" | "done" | "not_yet" | "unrelated" }> | null | undefined;
+type Placement = Array<{ item_id: string; status: "open" | "done" | "set_aside" | "not_yet" | "unrelated" }> | null | undefined;
 
-/** How each activity of the step is drawn now: shown, folded (attempted) or not at all (not yet taught, or unrelated). */
+/** How each activity of the step is drawn now: shown, folded (attempted, or set aside) or not at all (not yet taught, or unrelated). */
 export function placeActivities<T extends { item_id: string }>(activities: T[] | undefined, placement: Placement) {
   return (activities ?? []).flatMap((activity) => {
     const status = placement?.find((p) => p.item_id === activity.item_id)?.status ?? "open";
-    return status === "open" ? [{ activity, folded: false }] : status === "done" ? [{ activity, folded: true }] : [];
+    if (status === "not_yet" || status === "unrelated") return [];
+    return [{ activity, folded: status !== "open", setAside: status === "set_aside" }];
   });
 }

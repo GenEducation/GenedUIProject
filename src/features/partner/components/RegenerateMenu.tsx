@@ -52,7 +52,7 @@ export function ChapterMenu({
   const [picked, setPicked] = useState<string[]>([]);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const canRedo = !isEffectivelyWorking(subject) && subject.partner_state !== "live";
+  const canRedo = !subject.lesson_status && !isEffectivelyWorking(subject) && subject.partner_state !== "live";
 
   // The chapter's sections, read when the menu opens; with none, the concepts option is hidden.
   useEffect(() => {
@@ -240,7 +240,7 @@ export function ChapterMenu({
         onClose={() => setStage(null)}
         onConfirm={() => void confirm()}
         title="Redo this part?"
-        message={`GenEd will redo "${label ?? ""}" for "${subject.title}". It uses AI and replaces what was saved for this part.${needsSections ? " Accepted questions under the sections you choose will need re-approval." : ""}`}
+        message={`Zoovi will redo "${label ?? ""}" for "${subject.title}". It uses AI and replaces what was saved for this part.${needsSections ? " Accepted questions under the sections you choose will need re-approval." : ""}`}
         confirmDisabled={needsSections && picked.length === 0}
         confirmLabel="Redo this part"
         cancelLabel="Cancel"

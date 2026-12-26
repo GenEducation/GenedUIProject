@@ -42,7 +42,7 @@ describe("GenEd problem", () => {
     unmount();
     render(<AuthoringProblemNotice />);
     expect(screen.getByRole("status").textContent).toBe(full);
-    expect(full).toContain("GenEd problem");
+    expect(full).toContain("Taking longer than expected");
     expect(full).toContain(GENED_PROBLEM_COPY);
   });
 });
@@ -77,6 +77,6 @@ describe("orderForAttention and stateCounts", () => {
     expect(stateCounts([s("live")])).toEqual([{ state: "live", count: 1 }]);
     expect(countLabel("needs_you", 2)).toBe("2 need you");
     expect(countLabel("needs_you", 1)).toBe("1 needs you");
-    expect(countLabel("gened_problem", 1)).toBe("1 GenEd problem");
+    expect(countLabel("gened_problem", 1)).toBe("1 taking longer");
   });
 });

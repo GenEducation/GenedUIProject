@@ -86,14 +86,14 @@ describe("SubjectRegistry — the next step after a run", () => {
   it("shows plain check names, never a finding code, in the run details", async () => {
     render(<SubjectRegistry onUploadClick={vi.fn()} />);
     await screen.findByText("SYNTHETIC no questions");
-    fireEvent.click(screen.getByRole("button", { name: /Run details/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Progress$/ }));
     const panel = screen.getByRole("region", {
-      name: "SYNTHETIC no questions: ingestion path",
+      name: "SYNTHETIC no questions: progress",
     });
     expect(panel).not.toHaveTextContent(/single_component_share|plan_gate_order/);
     expect(panel).not.toHaveTextContent(/\b(invalid|failed)\b/i);
     fireEvent.click(screen.getByRole("button", { name: /Show all \d steps/ }));
-    const steps = screen.getByRole("group", { name: "Ingestion steps" });
+    const steps = screen.getByRole("group", { name: "Preparation steps" });
     expect(
       within(steps).getByText(/Skipped: the chapter did not pass its checks/),
     ).toBeInTheDocument();
@@ -178,15 +178,15 @@ describe("SubjectRegistry — a published chapter", () => {
     sourcesFixture.reset(() => [problem]);
     render(<SubjectRegistry onUploadClick={vi.fn()} />);
     await screen.findByText("SYNTHETIC gened problem");
-    expect(screen.getByText("GenEd problem")).toBeInTheDocument();
+    expect(screen.getByText("Taking longer than expected")).toBeInTheDocument();
     expect(
-      screen.getByText("GenEd is fixing this automatically; your work is saved."),
+      screen.getByText("Zoovi needs a little longer. Your work is saved; you don't need to do anything."),
     ).toBeInTheDocument();
     expect(screen.queryByText(/^(failed|invalid)$/i)).toBeNull();
     expect(
       screen.queryByRole("button", { name: /run again|run ingestion again|start again|retry|re-run|rerun|try again/i }),
     ).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Run details/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Progress$/ }));
     expect(
       screen.queryByRole("button", { name: /run again|run ingestion again|start again|retry|re-run|rerun|try again/i }),
     ).toBeNull();

@@ -71,7 +71,7 @@ export function LearningOutcomePicker({
         const err = asError(e);
         setError(
           err.status === 404
-            ? "This server doesn't support chapter uploads yet. The backend needs updating."
+            ? "Chapter uploads aren't available yet. Please try again later."
             : err.message || "Couldn't load learning outcomes.",
         );
       });

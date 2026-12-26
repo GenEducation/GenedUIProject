@@ -5,6 +5,7 @@
  * visual library uses.
  */
 
+import type { LessonStatus } from "./lesson";
 import type { VisualReviewSummary } from "./visuals";
 
 export type SourceState =
@@ -255,7 +256,7 @@ export interface SourceChapter {
 /**
  * Pages of the upload the server left out because they are the chapter's solutions appendix (the answers to its
  * questions), not lessons. `pending` until the partner confirms the cut or includes the pages
- * (`PUT /v1/sources/{id}/excluded-pages`); publishing waits for an answer.
+ * (`PUT /v1/sources/{id}/excluded-pages`). Only the earlier review waits for an answer; a lesson's review just says so.
  */
 export interface ExcludedPages {
   first_page: number;
@@ -282,6 +283,8 @@ export interface SourceView {
   partner_state: PartnerScreen;
   /** What the partner does now, one code each (see `utils/partnerLifecycle`). */
   partner_actions: string[];
+  /** Set only for a chapter reviewed as one lesson (`LessonReviewModal`); absent on an older server. */
+  partner_status?: LessonStatus | null;
   /** With `approve_questions` after a change: the lesson parts that need the partner again. */
   partner_sections: string[];
   /** Set when automatic retries are used up. Absent on an older server. */

@@ -68,6 +68,8 @@ export interface VisualSummary {
   subject: string;
   grade: number;
   chapter: string;
+  /** The lesson step the picture belongs to; null for the chapter's cover and opening. Absent on an older backend. */
+  node_title?: string | null;
   title: string;
   caption: string | null;
   image_sha256: string;

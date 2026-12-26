@@ -128,7 +128,7 @@ export function PageWisePreview({ file, onPageCount }: PageWisePreviewProps) {
               >
                 <div className="w-8 h-8 border-4 border-[#1D6315]/10 border-t-[#1D6315] rounded-full animate-spin mb-2" />
                 <p className="text-[10px] font-black text-[#1D6315]/40 uppercase tracking-[0.2em]">
-                  Syncing Page {currentPage}...
+                  Showing page {currentPage}…
                 </p>
               </motion.div>
             )}

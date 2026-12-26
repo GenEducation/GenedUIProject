@@ -18,6 +18,8 @@ import type {
   SourceView,
   OutcomeCheckDecisions,
 } from "../types/sources";
+import type { LessonStatus } from "../types/lesson";
+import { forgetSent, sentCount } from "../utils/lessonReview";
 
 export interface Student {
   id: string;
@@ -46,6 +48,8 @@ export interface Subject {
   /** What the partner sees: working, needs_you, ready_to_publish, live or gened_problem. */
   partner_state: PartnerScreen;
   partner_actions: string[];
+  /** Set only for a chapter reviewed as one lesson; null keeps the earlier review screens. */
+  lesson_status?: LessonStatus | null;
   partner_sections: string[];
   state: SourceState;
   /** Why a run failed or needs review, in plain words. */
@@ -81,6 +85,9 @@ export interface Subject {
 }
 
 export function toSubject(source: SourceView): Subject {
+  // A lesson uploaded but never started reads "preparing" on the server, with nothing going on: the partner can start it.
+  const unstarted =
+    source.partner_status === "preparing" && source.state === "registered";
   return {
     id: source.source_id,
     source_id: source.source_id,
@@ -91,8 +98,15 @@ export function toSubject(source: SourceView): Subject {
     grade: source.grade,
     board: source.board,
     publisher: source.publisher,
-    partner_state: source.partner_state,
-    partner_actions: source.partner_actions ?? [],
+    // The server calls a slow lesson "working"; the partner sees the calm "taking longer" it also uses elsewhere.
+    partner_state:
+      source.partner_status === "taking_longer"
+        ? "gened_problem"
+        : unstarted
+          ? "needs_you"
+          : source.partner_state,
+    lesson_status: source.partner_status ?? null,
+    partner_actions: unstarted ? ["start"] : (source.partner_actions ?? []),
     partner_sections: source.partner_sections ?? [],
     state: source.state,
     detail: source.detail,
@@ -193,6 +207,8 @@ interface PartnerState {
     sourceId: string,
     decisions: OutcomeCheckDecisions,
   ) => Promise<void>;
+  /** Take back every change last sent for a lesson, newest first; the version before them is ready again. */
+  undoLessonChanges: (sourceId: string) => Promise<void>;
   /** Halt a working chapter at the next unit boundary; committed work is kept (409 when it is not working). */
   stopIngestion: (sourceId: string) => Promise<void>;
   /** Redo one stage of a chapter (optionally only some units); spends model calls, so callers confirm first. */
@@ -531,6 +547,37 @@ export const usePartnerStore = create<PartnerState>((set, get) => ({
   startIngestion: async (sourceId) => {
     const source = await sourcesService.start(sourceId);
     replaceSubject(set, source);
+  },
+
+  undoLessonChanges: async (sourceId) => {
+    try {
+      for (let left = sentCount(sourceId); left > 0; left -= 1) {
+        const { draft_revision_id } =
+          await sourcesService.revisionStatus(sourceId);
+        if (!draft_revision_id) break;
+        const { digest } = await sourcesService.lesson(
+          sourceId,
+          draft_revision_id,
+        );
+        await sourcesService.editLesson(sourceId, digest, {
+          resource_id: "chapter",
+          target: "chapter",
+          scope: "shared",
+          operation: "undo",
+        });
+      }
+    } catch (error) {
+      // Zoovi has already made the change part of the lesson: it is corrected in the lesson from here on.
+      if (asError(error).status !== 422) throw error;
+      forgetSent(sourceId);
+      // An earlier try got part of the way: with nothing left to take back, it is done.
+      if (asError(error).message !== "nothing_to_undo")
+        throw new Error(
+          "These changes are already in the lesson. Change it again once it's ready.",
+        );
+    }
+    forgetSent(sourceId);
+    replaceSubject(set, await sourcesService.get(sourceId));
   },
 
   stopIngestion: async (sourceId) => {

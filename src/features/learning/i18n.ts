@@ -158,6 +158,12 @@ const EN = {
   ideasProgress: "{n} of {total} ideas",
   owedIdeas: "{n} we'll come back to",
   activityDone: "Activity done ✓",
+  /** The tutor names this button by these words (backend prompts, "The waiting activity"). */
+  activitySayIt: "Say it instead",
+  activityLater: "for later, if you like",
+  activityTryIt: "Try it",
+  /** Only for a speaking activity: a typed chat answer counts for it, never for reading aloud. */
+  activityNoMic: "This browser can't use the microphone. You can type your answer to the tutor in the chat instead.",
   activityTryAgain: "Try again",
   comeBackLater: "You've finished this chapter, except for a few ideas. Come back later and we'll try them again.",
   fromYourBook: "From your book",

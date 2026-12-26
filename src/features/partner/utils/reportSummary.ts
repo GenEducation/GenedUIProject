@@ -45,7 +45,7 @@ const plural = (n: number, one: string, many: string) =>
 const drafting =
   (what: (n: number) => string): Explainer =>
   (n) => ({
-    text: `${what(n)} GenEd is writing practice questions for this; you review them before anything reaches students.`,
+    text: `${what(n)} Zoovi is writing practice questions for this; you review them before anything reaches students.`,
     fixedBy: "admin",
   });
 
@@ -123,7 +123,7 @@ const EXPLAIN: Record<string, Explainer> = {
 
 const otherProblem: Explainer = (n) => ({
   // the check's own detail is written for operators (it can quote internal ids): the full report keeps it
-  text: `${plural(n, "other check needs", "other checks need")} a fix on GenEd's side. GenEd has been told; the full report has the details.`,
+  text: `${plural(n, "other check needs", "other checks need")} a fix on Zoovi's side. You don't need to do anything.`,
   fixedBy: "admin",
 });
 

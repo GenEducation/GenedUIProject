@@ -180,8 +180,8 @@ interface LessonState {
   confirmContentShown: (portionId: string, channel: "chat" | "voice") => Promise<void>;
   refreshContent: () => Promise<void>;
   /**
-   * A content-led lesson opened for the first time (nothing taught, nothing to come back to, no reply on this step): its one
-   * opening, started by the learner opening the lesson (backend CL 3.4). A step change never starts a reply.
+   * The tutor's one opening of the content-led step on screen, when the server says it is due (backend ADR 0050, 2026-12-22).
+   * Asked again it does nothing: safe to call whenever the step may have become ready.
    */
   openContentLesson: () => void;
   /**
@@ -728,7 +728,8 @@ export const useLessonStore = create<LessonState>((set, get) => {
    * question then appears after the reply, never over it. Nothing the learner does presents it, and nothing here ends a step.
    */
   const contentBindings = new Map<string, { revision: number; requestId: string }>();
-  let contentOpened = false;
+  /** The step whose opening this page has asked for: the tutor opens each step once (backend ADR 0050, 2026-12-22). */
+  let openedStep: string | null = null;
   // Receipts go out one at a time, in the order the replies finished (the server settles them in admission order), each at the
   // lesson's current revision: a learner who replied before an earlier receipt landed loses neither (R1). A receipt the server
   // refuses because the lesson moved on is dropped after one fresh read; a reply cut off was never completed and is never sent.
@@ -896,7 +897,7 @@ export const useLessonStore = create<LessonState>((set, get) => {
       ledger.clear();
       figureChecks.clear();
       openingDue = null;
-      contentOpened = false;
+      openedStep = null;
       closeGap();
       set({ ...initial, instanceId, pageSessionId: uuid(), status: "loading" });
       try {
@@ -1360,15 +1361,16 @@ export const useLessonStore = create<LessonState>((set, get) => {
       return next;
     },
     openContentLesson: () => {
-      const { instance, turns, voiceSessionId, status } = get();
+      const { instance, turns, voiceMode, voiceSessionId, status } = get();
       const node = instance?.active_node;
       const progress = instance?.content_progress;
-      if (status !== "ready" || voiceSessionId || !instance?.content_lesson || !node || !progress) return;
-      // The server says when opening the lesson starts a reply: the first open, or a return after 30 minutes or more (backend
-      // PRD v3 §3.7). An older server without the field: only the first open.
+      // In voice mode the voice session opens the step, also while it is still reconnecting to a new one.
+      if (status !== "ready" || voiceMode || voiceSessionId || !instance?.content_lesson || !node || !progress) return;
+      // The server says when the tutor speaks first: a step nothing was said on yet, or a return after 30 minutes or more
+      // (backend PRD v3 §3.7). An older server without the field: only the first open.
       const due = progress.opening_due ?? (turns.length === 0 && progress.taught === 0 && progress.to_revisit === 0);
-      if (contentOpened || !due) return;
-      contentOpened = true;
+      if (openedStep === node.instance_node_id || !due) return;
+      openedStep = node.instance_node_id;
       void runTurn({ turn_id: uuid(), kind: "opening", instance_node_id: node.instance_node_id }, null);
     },
 

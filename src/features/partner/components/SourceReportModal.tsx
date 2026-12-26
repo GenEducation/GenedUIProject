@@ -1,8 +1,6 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
-import remarkGfm from "remark-gfm";
 import {
   BookOpen,
   CheckCircle2,
@@ -14,7 +12,6 @@ import {
   ShieldCheck,
   Upload,
   UserRound,
-  Wrench,
   X,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
@@ -43,74 +40,6 @@ interface SourceReportModalProps {
   onUploadAgain?: (subject: Subject) => void;
   onReviewRelease?: (subject: Subject) => void;
 }
-
-/** react-markdown hands each component its AST `node`; it must not reach the DOM. */
-type Passed<T> = T & { node?: unknown };
-const dom = <T extends object>(props: Passed<T>): T => {
-  const rest = { ...props };
-  delete rest.node;
-  return rest;
-};
-
-/** The raw report, for Zoovi, styled to sit inside the portal. */
-const MARKDOWN: Components = {
-  h1: (p) => (
-    <h3 className="text-sm font-black text-[#1D6315] mt-2 mb-2" {...dom(p)} />
-  ),
-  h2: (p) => (
-    <h4
-      className="text-[11px] font-black uppercase tracking-widest text-[#1D6315]/60 mt-5 mb-2"
-      {...dom(p)}
-    />
-  ),
-  h3: (p) => (
-    <h5
-      className="text-xs font-black text-[#1D6315]/70 mt-4 mb-1"
-      {...dom(p)}
-    />
-  ),
-  p: (p) => (
-    <p
-      className="text-xs leading-relaxed text-[#1D6315]/75 my-1.5"
-      {...dom(p)}
-    />
-  ),
-  ul: (p) => (
-    <ul
-      className="list-disc pl-5 space-y-0.5 text-xs text-[#1D6315]/75"
-      {...dom(p)}
-    />
-  ),
-  ol: (p) => (
-    <ol
-      className="list-decimal pl-5 space-y-0.5 text-xs text-[#1D6315]/75"
-      {...dom(p)}
-    />
-  ),
-  li: (p) => <li className="break-words" {...dom(p)} />,
-  code: (p) => (
-    <code
-      className="font-mono text-[11px] bg-[#287624]/5 rounded px-1 py-px break-all"
-      {...dom(p)}
-    />
-  ),
-  pre: (p) => (
-    <pre
-      className="text-[11px] bg-[#287624]/5 rounded-xl p-3 overflow-x-auto"
-      {...dom(p)}
-    />
-  ),
-  table: (p) => <table className="text-xs border-collapse my-2" {...dom(p)} />,
-  th: (p) => (
-    <th
-      className="border border-[#1D6315]/10 px-2 py-1 text-left"
-      {...dom(p)}
-    />
-  ),
-  td: (p) => (
-    <td className="border border-[#1D6315]/10 px-2 py-1" {...dom(p)} />
-  ),
-};
 
 const sectionTitle =
   "flex items-center gap-2 text-[11px] lg:text-xs font-black uppercase tracking-widest text-[#1D6315]/50 mb-2";
@@ -251,7 +180,7 @@ function Problem({ problem }: { problem: ReportProblem }) {
       <div className="min-w-0">
         <p className="text-sm text-[#1D6315] leading-snug">{problem.text}</p>
         <p className="mt-1 text-[10px] font-black uppercase tracking-widest text-[#1D6315]/40">
-          {yours ? "You can fix this" : "GenEd is handling this"}
+          You can fix this
           {problem.count > 1 ? ` · ${problem.count} times` : ""}
         </p>
       </div>
@@ -352,7 +281,6 @@ function ReportBody(props: SourceReportModalProps & { subject: Subject }) {
   const { subject, onClose } = props;
   const [report, setReport] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [technical, setTechnical] = useState(false);
   const sourceId = subject.source_id;
 
   useEffect(() => {
@@ -382,6 +310,8 @@ function ReportBody(props: SourceReportModalProps & { subject: Subject }) {
     [report, findings],
   );
   const parsed = useMemo(() => (report ? parseReport(report) : null), [report]);
+  // Only what the partner can fix is shown; Zoovi's own checks and repairs stay internal.
+  const yourProblems = (summary?.problems ?? []).filter((p) => p.fixedBy === "you");
   const fresh =
     parsed?.concepts.filter((c) => c.resolution === "novel").length ?? 0;
   const known = (parsed?.concepts.length ?? 0) - fresh;
@@ -394,7 +324,7 @@ function ReportBody(props: SourceReportModalProps & { subject: Subject }) {
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-[10px] lg:text-[11px] font-black uppercase tracking-widest text-[#1D6315]/40">
-            Ingestion report
+            Chapter report
           </p>
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
             <h2 className="min-w-0 text-lg md:text-xl lg:text-2xl font-black text-[#1D6315] tracking-tight truncate">
@@ -465,12 +395,12 @@ function ReportBody(props: SourceReportModalProps & { subject: Subject }) {
               <h3 className={sectionTitle}>
                 <ShieldCheck size={14} aria-hidden /> Checks
               </h3>
-              {summary && summary.problems.length > 0 ? (
+              {yourProblems.length > 0 ? (
                 <ul
                   className="flex flex-col gap-2"
                   aria-label="What needs attention"
                 >
-                  {summary.problems.map((p) => (
+                  {yourProblems.map((p) => (
                     <Problem key={p.code} problem={p} />
                   ))}
                 </ul>
@@ -482,18 +412,10 @@ function ReportBody(props: SourceReportModalProps & { subject: Subject }) {
                     className="shrink-0 text-emerald-600"
                   />
                   Every check passed.
-                  {parsed.warnings > 0 && (
-                    <span className="text-[#1D6315]/55">
-                      {" "}
-                      {parsed.warnings} minor{" "}
-                      {parsed.warnings === 1 ? "note" : "notes"} for Zoovi.
-                    </span>
-                  )}
                 </p>
               ) : (
-                // A report without a validation result says nothing about the checks, so neither does this.
-                <p className={`${card} px-4 py-3 text-sm text-[#1D6315]/60`}>
-                  This report doesn&apos;t include the checks&apos; result.
+                <p className={`${card} px-4 py-3 text-sm text-[#1D6315]/70`}>
+                  Nothing here needs you.
                 </p>
               )}
             </section>
@@ -517,7 +439,7 @@ function ReportBody(props: SourceReportModalProps & { subject: Subject }) {
                         and {parsed.unreadablePages.length === 1
                           ? "is"
                           : "are"}{" "}
-                        missing from this run. Check{" "}
+                        missing from this chapter. Check{" "}
                         {parsed.unreadablePages.length === 1 ? "it" : "them"}{" "}
                         before you publish.
                       </span>
@@ -552,11 +474,11 @@ function ReportBody(props: SourceReportModalProps & { subject: Subject }) {
             )}
 
             <section
-              aria-label="What the run made"
+              aria-label="What Zoovi made"
               className="flex flex-col gap-2"
             >
               <h3 className={sectionTitle}>
-                <BookOpen size={14} aria-hidden /> What the run made
+                <BookOpen size={14} aria-hidden /> What Zoovi made
               </h3>
               <Disclosure
                 title="Concepts"
@@ -603,34 +525,7 @@ function ReportBody(props: SourceReportModalProps & { subject: Subject }) {
               >
                 <QuestionList items={parsed.variants} />
               </Disclosure>
-              <Disclosure
-                title="Removed by the answer check"
-                count={parsed.removed.length}
-                hint="A second, independent check didn't get the same answer"
-              >
-                <QuestionList items={parsed.removed} />
-              </Disclosure>
-              <Disclosure
-                title="Skipped questions"
-                count={parsed.skipped.length}
-                hint="Questions Zoovi can't mark on its own"
-              >
-                <ul className="flex flex-col gap-2">
-                  {parsed.skipped.map((q, i) => (
-                    <li
-                      key={i}
-                      className="text-[13px] leading-snug text-[#1D6315]"
-                    >
-                      {q.prompt}
-                      {q.reason && (
-                        <span className="ml-2 text-[11px] text-[#1D6315]/50">
-                          {q.reason}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </Disclosure>
+              {/* Questions Zoovi removed or skipped are its own repairs and exclusions: they stay internal. */}
               <Disclosure
                 title="Waiting for a picture"
                 count={parsed.held.length}
@@ -668,35 +563,7 @@ function ReportBody(props: SourceReportModalProps & { subject: Subject }) {
               </Disclosure>
             </section>
 
-            <section aria-label="Technical details">
-              <Button
-                size="sm"
-                variant="outline"
-                pill
-                aria-expanded={technical}
-                leadingIcon={<Wrench size={14} aria-hidden />}
-                onClick={() => setTechnical((v) => !v)}
-              >
-                {technical
-                  ? "Hide technical details"
-                  : "Technical details for GenEd"}
-                <ChevronDown
-                  size={14}
-                  aria-hidden
-                  className={`transition-transform ${technical ? "rotate-180" : ""}`}
-                />
-              </Button>
-              {technical && (
-                <div className={`${card} mt-2 overflow-x-auto px-4 py-3`}>
-                  <ReactMarkdown
-                    remarkPlugins={[remarkGfm]}
-                    components={MARKDOWN}
-                  >
-                    {report}
-                  </ReactMarkdown>
-                </div>
-              )}
-            </section>
+
           </>
         )}
       </div>

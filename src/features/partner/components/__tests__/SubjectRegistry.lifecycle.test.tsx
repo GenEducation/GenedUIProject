@@ -162,7 +162,7 @@ describe("partner screens", () => {
         ...({ action: "try_again" } as object),
       },
     });
-    expect(within(rowFor()).getByText("GenEd problem")).toBeInTheDocument();
+    expect(within(rowFor()).getByText("Taking longer than expected")).toBeInTheDocument();
     expect(within(rowFor()).getByText(GENED_PROBLEM_COPY)).toBeInTheDocument();
     expect(within(rowFor()).queryByText(/^(failed|invalid)$/i)).toBeNull();
     expect(within(rowFor()).queryByRole("button", { name: RUN_AGAIN })).toBeNull();
@@ -265,8 +265,8 @@ describe("keyboard and phone", () => {
       await renderWith({ partner_state: "needs_you", partner_actions: ["fix_outcomes"], has_report: true });
       const row = within(rowFor());
       // One copy of each: chosen for the screen, not two rendered with one hidden.
-      expect(row.getAllByRole("button", { name: "Run details" })).toHaveLength(1);
-      expect(row.getByRole("button", { name: "Run details" }).textContent).toBe("");
+      expect(row.getAllByRole("button", { name: "Progress" })).toHaveLength(1);
+      expect(row.getByRole("button", { name: "Progress" }).textContent).toBe("");
       expect(row.getAllByRole("button", { name: "Report" })).toHaveLength(1);
       expect(row.getByRole("button", { name: ACTION_COPY.fix_outcomes.button })).toHaveClass("flex-1");
     } finally {
@@ -510,7 +510,7 @@ describe("polling and the approval flow", () => {
   it("a GenEd problem resumes by itself: the slow poll flips it to Working", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await renderWith({ partner_state: "gened_problem", partner_actions: [], state: "failed" });
-    expect(within(rowFor()).getByText("GenEd problem")).toBeInTheDocument();
+    expect(within(rowFor()).getByText("Taking longer than expected")).toBeInTheDocument();
     sourcesFixture.setPartner(SID, { partner_state: "working", partner_actions: [] });
     await act(() => vi.advanceTimersByTimeAsync(PROBLEM_POLL_MS));
     await waitFor(() => expect(rowFor().querySelector("[data-partner-state]")).toHaveTextContent("Working"));

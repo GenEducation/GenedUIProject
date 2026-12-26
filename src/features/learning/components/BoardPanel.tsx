@@ -213,8 +213,8 @@ export function BoardPanel({ subject = null }: { subject?: string | null }) {
               <ActivityCard key={`${node.instance_node_id}:${activity.item_id}`} nodeId={node.instance_node_id} activity={activity} />
             ))}
             <StepCard subject={subject} />
-            {node && placed.filter((p) => p.folded).map(({ activity }) => (
-              <ActivityCard key={`${node.instance_node_id}:${activity.item_id}`} nodeId={node.instance_node_id} activity={{ ...activity, attempted: true }} />
+            {node && placed.filter((p) => p.folded).map(({ activity, setAside }) => (
+              <ActivityCard key={`${node.instance_node_id}:${activity.item_id}`} nodeId={node.instance_node_id} activity={setAside ? activity : { ...activity, attempted: true }} setAside={setAside} />
             ))}
             {!finished && <CompletedActivities />}
           </div>

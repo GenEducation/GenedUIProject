@@ -82,6 +82,12 @@ describe("lesson activities", () => {
     await waitFor(() => expect(hold).toHaveBeenLastCalledWith(false));
   });
 
+  it("offers the microphone for a writing activity beside the text box (the tutor names this button)", () => {
+    render(<ActivityCard nodeId="step-1" activity={activity} />);
+    expect(screen.getByRole("textbox", { name: "Your answer" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Say it instead" })).toBeVisible();
+  });
+
   it("shows the text to read aloud and uses the microphone entry for speaking", () => {
     const { rerender } = render(<ActivityCard nodeId="step-1" activity={{ ...activity, mode: "read_aloud", passage: "SYNTHETIC reading passage" }} />);
     expect(screen.getByText("SYNTHETIC reading passage")).toBeVisible();
@@ -89,5 +95,13 @@ describe("lesson activities", () => {
     rerender(<ActivityCard nodeId="step-1" activity={{ ...activity, mode: "speak" }} />);
     expect(screen.queryByText("SYNTHETIC reading passage")).toBeNull();
     expect(screen.getByRole("button", { name: "Start answering" })).toBeVisible();
+  });
+
+  it("tells a learner with no microphone that a speaking activity can be answered in the chat", () => {
+    const { rerender } = render(<ActivityCard nodeId="step-1" activity={{ ...activity, mode: "speak" }} />);
+    expect(screen.getByText("This browser can't use the microphone. You can type your answer to the tutor in the chat instead.")).toBeVisible();
+    rerender(<ActivityCard nodeId="step-1" activity={{ ...activity, mode: "read_aloud", passage: "SYNTHETIC reading passage" }} />);
+    expect(screen.queryByText(/type your answer to the tutor/)).toBeNull();
+    expect(screen.getByText(/can't use the microphone/)).toBeVisible();
   });
 });

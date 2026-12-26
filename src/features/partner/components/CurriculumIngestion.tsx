@@ -3,7 +3,7 @@ import { Upload, X, FileText, RotateCcw, AlertCircle } from "lucide-react";
 import { useState, useRef } from "react";
 import { usePartnerStore, type Subject } from "../store/usePartnerStore";
 import { PageWisePreview } from "./PageWisePreview";
-import { LearningOutcomePicker } from "./LearningOutcomePicker";
+import { strandCodeFrom } from "./LearningOutcomePicker";
 import { BookPicker } from "./BookPicker";
 import { usePartnerBooks } from "../hooks/usePartnerBooks";
 import { MAX_UPLOAD_BYTES } from "../types/sources";
@@ -47,8 +47,8 @@ const selectButtonMissing: React.CSSProperties = {
 
 /**
  * Upload a chapter as a partner source (ADR 0014): the PDF, what it is (board,
- * publisher, subject, grade, book, edition, chapter and its pages) and which
- * learning outcomes and strand it maps to. Submitting registers it and queues
+ * publisher, subject, grade, book, edition, chapter and its pages). Zoovi finds the
+ * learning outcomes it teaches. Submitting registers it and queues
  * its first ingestion run; errors from the server stay on the form.
  */
 export function CurriculumIngestion({
@@ -70,8 +70,6 @@ export function CurriculumIngestion({
   const [firstPage, setFirstPage] = useState("1");
   const [lastPage, setLastPage] = useState("");
   const [pageCount, setPageCount] = useState<number | null>(null);
-  const [loCodes, setLoCodes] = useState<string[]>(prefill?.lo_codes ?? []);
-  const [strand, setStrand] = useState(prefill?.strand ?? "");
 
   const gradeNum = parseInt(grade, 10);
   // The partner's own books for what the form has picked so far: the Book Title offers them.
@@ -145,11 +143,6 @@ export function CurriculumIngestion({
       label: "First Page",
     },
     !(last >= 1) && { id: "src-last-page", label: "Last Page" },
-    loCodes.length === 0 && {
-      id: "src-outcomes",
-      label: "at least one learning outcome",
-    },
-    !strand && { id: "src-outcomes", label: "a strand" },
   ].filter((field): field is { id: string; label: string } => !!field);
   const canSubmit = missing.length === 0;
   // Set by the first premature submit; from then on every still-missing field is marked.
@@ -192,8 +185,11 @@ export function CurriculumIngestion({
         chapter_title: chapterTitle.trim(),
         first_pdf_page: first,
         last_pdf_page: last,
-        strand,
-        lo_codes: loCodes,
+        // An internal topic label, never shown. The subject keeps the same title in two subjects apart.
+        strand:
+          prefill?.strand || strandCodeFrom(`${subjectName} ${chapterTitle}`),
+        // None on purpose: Zoovi keeps the outcomes the chapter teaches. Any sent here would all be required.
+        lo_codes: [],
       });
       onClose();
     } catch (error) {
@@ -244,10 +240,10 @@ export function CurriculumIngestion({
               {/* Header */}
               <div>
                 <h3 className="text-xl md:text-2xl font-black text-[#1D6315] tracking-tight">
-                  Curriculum Upload
+                  Upload a chapter
                 </h3>
                 <p className="text-[10px] font-black text-[#1D6315]/40 uppercase tracking-widest mt-1">
-                  Registry Ingestion
+                  Zoovi turns it into a lesson for your review
                 </p>
                 {prefill && (
                   <p className="mt-2 text-[11px] font-semibold text-[#287624]">
@@ -289,7 +285,7 @@ export function CurriculumIngestion({
                       <p
                         className={`text-lg font-bold ${fileError ? "text-rose-600" : "text-[#1D6315]"}`}
                       >
-                        Drag and Drop Curriculum
+                        Drop the chapter PDF here, or choose a file
                       </p>
                       <p className="text-[11px] font-black text-[#1D6315]/30 uppercase tracking-widest leading-relaxed">
                         Supported formats: PDF only.
@@ -314,7 +310,7 @@ export function CurriculumIngestion({
                         {file.name}
                       </p>
                       <p className="text-[9px] font-black text-[#1D6315]/40 uppercase tracking-widest">
-                        Ready to process
+                        Ready to upload
                       </p>
                     </div>
                   </div>
@@ -348,7 +344,6 @@ export function CurriculumIngestion({
                       value={grade}
                       onChange={(next) => {
                         setGrade(next);
-                        setLoCodes([]);
                         if (
                           subjectName &&
                           !subjectsForGrade(parseInt(next, 10), catalog).some(
@@ -392,7 +387,6 @@ export function CurriculumIngestion({
                     value={subjectName}
                     onChange={(next) => {
                       setSubjectName(next);
-                      setLoCodes([]);
                     }}
                     options={subjectOptions.map((subject) => ({
                       value: subject,
@@ -514,21 +508,6 @@ export function CurriculumIngestion({
                   </p>
                 </div>
 
-                <div
-                  id="src-outcomes"
-                  tabIndex={-1}
-                  className={`outline-none rounded-2xl transition-shadow ${isMissing("src-outcomes") ? "ring-1 ring-red-400 ring-offset-8" : ""}`}
-                >
-                  <LearningOutcomePicker
-                    board={board}
-                    subject={subjectName}
-                    grade={Number.isInteger(gradeNum) ? gradeNum : null}
-                    selected={loCodes}
-                    onSelectedChange={setLoCodes}
-                    strand={strand}
-                    onStrandChange={setStrand}
-                  />
-                </div>
               </div>
             </div>
 

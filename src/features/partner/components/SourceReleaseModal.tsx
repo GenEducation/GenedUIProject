@@ -233,9 +233,9 @@ function ReleaseBody({
             <StateChip subject={subject} />
           </div>
           <p className="text-xs text-[#1D6315]/60 mt-1 max-w-xl">
-            Check what the run made from your chapter. Everything needs your
+            Check what Zoovi made from your chapter. Everything needs your
             accept before students can open it; a part you reject stops the
-            chapter from being published until GenEd prepares a new release.
+            chapter from being published until Zoovi prepares a new version.
           </p>
         </div>
         <Button
@@ -281,8 +281,9 @@ function ReleaseBody({
                 role="status"
                 className="flex items-center gap-2 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-bold text-amber-800"
               >
-                <AlertCircle size={16} aria-hidden /> Core&apos;s checks blocked
-                this release. Run the chapter again.
+                <AlertCircle size={16} aria-hidden /> This version didn&apos;t pass
+                Zoovi&apos;s final checks. Zoovi will prepare a new one; you
+                don&apos;t need to do anything.
               </p>
             ) : null}
 
@@ -405,7 +406,7 @@ function ReleaseBody({
             <div className="flex flex-col sm:flex-row sm:items-center gap-3">
               <p className="flex-1 text-xs font-bold text-[#1D6315]/55">
                 {rejected.length
-                  ? "A rejected part stops publishing until GenEd prepares a new release."
+                  ? "A rejected part stops publishing until Zoovi prepares a new version."
                   : pending.length
                     ? `${pending.length} part${pending.length === 1 ? "" : "s"} left to review`
                     : "Everything is accepted."}

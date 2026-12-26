@@ -78,23 +78,17 @@ async function fillValidForm() {
   fireEvent.change(screen.getByLabelText("Chapter Title"), {
     target: { value: "SYNTHETIC chapter" },
   });
-  fireEvent.click(await screen.findByText("SYNTHETIC outcome two"));
 }
 
 const submit = () => screen.getByRole("button", { name: "Upload & Start" });
 
 describe("CurriculumIngestion — upload a chapter source", () => {
-  it("maps the chapter to learning outcomes and a strand, uploads it and queues the run", async () => {
+  it("uploads the chapter without asking for learning outcomes and queues the run", async () => {
     const onClose = vi.fn();
     render(<CurriculumIngestion onClose={onClose} />);
     await fillValidForm();
 
-    // The first outcome's competency suggests a new strand; existing strands are offered too.
-    await waitFor(() =>
-      expect(
-        screen.getByRole("combobox", { name: "Strand" }),
-      ).toHaveTextContent("New: fractions_decimals"),
-    );
+    expect(screen.queryByText(/learning outcome|strand/i)).toBeNull();
     expect(submit()).toBeEnabled();
     fireEvent.click(submit());
 
@@ -110,8 +104,8 @@ describe("CurriculumIngestion — upload a chapter source", () => {
       chapter_title: "SYNTHETIC chapter",
       first_pdf_page: "1",
       last_pdf_page: "3",
-      strand: "fractions_decimals",
-      lo_codes: ["G6-MATH-LO1.2.1"],
+      strand: "mathematics_synthetic_chapter",
+      lo_codes: [],
     });
     expect(usePartnerStore.getState().subjects[0]).toMatchObject({
       title: "SYNTHETIC chapter",
