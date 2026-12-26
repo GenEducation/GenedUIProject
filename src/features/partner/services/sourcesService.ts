@@ -2,6 +2,7 @@ import { authFetch } from "@/utils/authFetch";
 import type {
   AuthoredQuestions,
   AuthoringResponse,
+  AddedQuestion,
   BankPackage,
   BankQuestionContent,
   ShortenSuggestion,
@@ -25,7 +26,7 @@ import type {
   OutcomeCheck,
   OutcomeCheckDecisions,
 } from "../types/sources";
-import type { LessonEdit, LessonView, RevisionStatus } from "../types/lesson";
+import type { LessonEdit, LessonView, RevisionStatus, StepQuestion } from "../types/lesson";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "";
 
@@ -141,6 +142,31 @@ export const sourcesService = {
         method: "PATCH",
         headers: { "If-Match": digest },
         body: JSON.stringify(edit),
+      })
+    ).json(),
+
+  /** One complete question for a step, from Zoovi; nothing is stored until it is accepted (`editLesson`). */
+  suggestQuestion: async (
+    id: string,
+    ask: { node_id: string; idea?: string; declined: string[]; removed: string[] },
+  ): Promise<StepQuestion> =>
+    (
+      await authFetch(`${sourcePath(id)}/draft/questions/suggest`, {
+        method: "POST",
+        body: JSON.stringify(ask),
+      })
+    ).json(),
+
+  /** The partner's own question back, with why the device couldn't show it. Refused when it isn't complete. */
+  checkQuestion: async (
+    id: string,
+    stepId: string,
+    question: AddedQuestion,
+  ): Promise<StepQuestion> =>
+    (
+      await authFetch(`${sourcePath(id)}/draft/questions/check`, {
+        method: "POST",
+        body: JSON.stringify({ node_id: stepId, question }),
       })
     ).json(),
 

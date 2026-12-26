@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { blankPieces } from "@/features/learning/check/blankText";
+import { toNumber } from "@/features/learning/check/lineMath";
 import type {
   ActivityMode,
   AddedAnswerKind,
@@ -52,6 +53,35 @@ const sides = (s: string) => {
     ? null
     : ([s.slice(0, at).trim(), s.slice(at + 1).trim()] as const);
 };
+/** Two sides of a pair are kept apart by a tab, so either may hold an `=` ("2 + 1 = ?"); a pair typed as `left = right` is read too. */
+const pairs = (s: string) =>
+  s
+    .split("\n")
+    .filter((l) => l.trim())
+    .map((l) => {
+      const at = l.indexOf("\t");
+      return at < 0
+        ? sides(l)
+        : ([l.slice(0, at).trim(), l.slice(at + 1).trim()] as const);
+    });
+/** An entry and its group, `entry = group`: the group is what follows the last `=`. */
+const sortedSides = (s: string) => {
+  const at = s.lastIndexOf("=");
+  return at < 0
+    ? null
+    : ([s.slice(0, at).trim(), s.slice(at + 1).trim()] as const);
+};
+/**
+ * Which choices are right after the list was edited: a mark stays with its own words, or with its line while only that line is
+ * being changed. Anything else loses the mark, so a wrong answer is never marked right by a moved line.
+ */
+export function keepMarks(before: string[], after: string[], right: number[]): number[] {
+  const oneLineChanged =
+    before.length === after.length && before.filter((o, i) => o !== after[i]).length <= 1;
+  return right
+    .map((i) => (oneLineChanged ? i : after.indexOf(before[i])))
+    .filter((i) => i >= 0);
+}
 const label =
   "text-[11px] font-black uppercase tracking-widest text-[#1D6315]/50";
 const field =
@@ -67,9 +97,11 @@ interface Texts {
   groups: string;
   sorted: string;
   blanks: string;
+  /** Every wording accepted for a blank, by the first one, which is the one shown and edited. */
+  wordings?: string[][];
   bank: string;
   number: string;
-  line: { min: string; max: string; step: string; on: boolean };
+  line: { min: string; max: string; step: string; on: boolean; mode?: "number_line" | "slider" };
   mode: ActivityMode;
   rubric: string;
   example: string;
@@ -81,9 +113,9 @@ export function textsOf(q: AddedQuestion): Texts {
     q.sequence_entries && q.correct_order
       ? q.correct_order.map((i) => q.sequence_entries![i])
       : [];
-  const pairs = (q.match_pairs ?? []).map(
+  const matched = (q.match_pairs ?? []).map(
     (p) =>
-      `${q.match_left?.[p.left] ?? ""} = ${q.match_right?.[p.right] ?? ""}`,
+      `${q.match_left?.[p.left] ?? ""}\t${q.match_right?.[p.right] ?? ""}`,
   );
   const sorted = (q.group_entries ?? []).map(
     (e, i) => `${e} = ${q.group_names?.[q.group_of?.[i] ?? 0] ?? ""}`,
@@ -99,16 +131,18 @@ export function textsOf(q: AddedQuestion): Texts {
         : (q.correct_option_indexes ?? []),
     accepted: (q.accepted_answers ?? []).join("\n"),
     order: order.join("\n"),
-    pairs: pairs.join("\n"),
+    pairs: matched.join("\n"),
     groups: (q.group_names ?? []).join("\n"),
     sorted: sorted.join("\n"),
     blanks: answers.join("\n"),
+    wordings: q.blank_answers ?? [],
     bank: (q.word_bank ?? []).filter((w) => !answers.includes(w)).join("\n"),
     number: q.expected_numeric ?? "",
     line: {
       min: q.entry?.min ?? "0",
       max: q.entry?.max ?? "1",
       step: q.entry?.step ?? "1/4",
+      ...(q.entry ? { mode: q.entry.mode } : {}),
       on: q.answer_kind !== "numeric" || !!q.entry || !q.expected_numeric,
     },
     mode: q.activity_mode ?? "write",
@@ -140,19 +174,19 @@ export function keyFields(
       };
     }
     case "matching": {
-      const pairs = lines(t.pairs)
-        .map(sides)
-        .filter((p): p is readonly [string, string] => !!p && !!p[0] && !!p[1]);
+      const matched = pairs(t.pairs).filter(
+        (p): p is readonly [string, string] => !!p && !!p[0] && !!p[1],
+      );
       return {
-        match_left: pairs.map((p) => p[0]),
-        match_right: pairs.map((p) => p[1]),
-        match_pairs: pairs.map((_, i) => ({ left: i, right: i })),
+        match_left: matched.map((p) => p[0]),
+        match_right: matched.map((p) => p[1]),
+        match_pairs: matched.map((_, i) => ({ left: i, right: i })),
       };
     }
     case "grouping": {
       const names = lines(t.groups);
       const sorted = lines(t.sorted)
-        .map(sides)
+        .map(sortedSides)
         .filter((p): p is readonly [string, string] => !!p && !!p[0]);
       return {
         group_names: names,
@@ -163,7 +197,7 @@ export function keyFields(
     case "blanks": {
       const answers = lines(t.blanks);
       return {
-        blank_answers: answers.map((a) => [a]),
+        blank_answers: answers.map((a) => t.wordings?.find((w) => w[0] === a) ?? [a]),
         word_bank: [...answers, ...lines(t.bank)],
       };
     }
@@ -173,7 +207,7 @@ export function keyFields(
         ...(t.line.on
           ? {
               entry: {
-                mode: "number_line" as const,
+                mode: t.line.mode ?? ("number_line" as const),
                 min: t.line.min.trim(),
                 max: t.line.max.trim(),
                 step: t.line.step.trim(),
@@ -214,8 +248,8 @@ export function formatProblem(q: AddedQuestion): string | null {
       if (options.length < 3 || new Set(options).size !== options.length)
         return "Give at least three different choices.";
       const right = q.correct_option_indexes ?? [];
-      if (!right.length || right.length === options.length)
-        return "Mark the correct choices: at least one, and not all of them.";
+      if (right.length < 2 || right.length === options.length)
+        return "Mark the correct choices: at least two, and not all of them.";
       return null;
     }
     case "sequence":
@@ -223,8 +257,12 @@ export function formatProblem(q: AddedQuestion): string | null {
         ? "Write at least three entries, in the right order."
         : null;
     case "matching":
-      return (q.match_pairs ?? []).length < 3
-        ? "Fill in at least three pairs, each with both sides."
+      if ((q.match_pairs ?? []).length < 3)
+        return "Fill in at least three pairs, each with both sides.";
+      return [q.match_left ?? [], q.match_right ?? []].some(
+        (side) => new Set(side).size !== side.length,
+      )
+        ? "Each side of the pairs must be different from the others."
         : null;
     case "grouping": {
       if ((q.group_names ?? []).length < 2) return "Name at least two groups.";
@@ -258,6 +296,12 @@ export function formatProblem(q: AddedQuestion): string | null {
         return "Give the number that answers it.";
       if (q.entry && !(q.entry.min && q.entry.max && q.entry.step))
         return "Give the line's start, end and step.";
+      if (q.entry) {
+        const [at, min, max, step] = [q.expected_numeric, q.entry.min, q.entry.max, q.entry.step].map(toNumber);
+        const steps = (at - min) / step;
+        if (!(at >= min && at <= max && Math.abs(steps - Math.round(steps)) < 1e-6))
+          return `The answer isn't a point on the line from ${q.entry.min} to ${q.entry.max}. Change where it starts, ends or its step.`;
+      }
       return null;
     case "string_set":
       return (q.accepted_answers ?? []).length
@@ -284,8 +328,8 @@ function PairRows({
 }) {
   const parsed = value
     .split("\n")
-    .filter((l) => l.trim())
-    .map((l) => sides(l) ?? ([l.trim(), ""] as const));
+    .filter((l) => l !== "")
+    .map((l) => (l.includes("\t") ? (l.split("\t", 2) as [string, string]) : (sides(l) ?? ([l.trim(), ""] as const))));
   const rows: (readonly [string, string])[] = parsed.length
     ? parsed
     : [
@@ -294,7 +338,7 @@ function PairRows({
         ["", ""],
       ];
   const write = (next: (readonly [string, string])[]) =>
-    onChange(next.map(([l, r]) => `${l} = ${r}`).join("\n"));
+    onChange(next.map(([l, r]) => `${l}\t${r}`).join("\n"));
   const set = (i: number, side: 0 | 1, text: string) =>
     write(
       rows.map((row, k) =>
@@ -319,7 +363,7 @@ function PairRows({
             className={field}
             aria-label={`Pair ${i + 1}, left`}
             value={left}
-            onChange={(e) => set(i, 0, e.target.value.replace(/=/g, ""))}
+            onChange={(e) => set(i, 0, e.target.value.replace(/\t/g, " "))}
           />
           <span aria-hidden className="text-[#1D6315]/40">
             ↔
@@ -328,7 +372,7 @@ function PairRows({
             className={field}
             aria-label={`Pair ${i + 1}, right`}
             value={right}
-            onChange={(e) => set(i, 1, e.target.value.replace(/=/g, ""))}
+            onChange={(e) => set(i, 1, e.target.value.replace(/\t/g, " "))}
           />
           {rows.length > 1 && (
             <Button
@@ -380,7 +424,12 @@ export function FormatFields({
         className={field}
         rows={rows}
         value={t[name] as string}
-        onChange={(e) => change({ [name]: e.target.value } as Partial<Texts>)}
+        onChange={(e) =>
+          change({
+            [name]: e.target.value,
+            ...(name === "options" ? { correct: keepMarks(options, lines(e.target.value), t.correct) } : {}),
+          } as Partial<Texts>)
+        }
       />
     </label>
   );

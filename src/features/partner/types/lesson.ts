@@ -2,6 +2,7 @@
  * A chapter's lesson as the partner reviews it (backend ADR 0055): one draft or live revision, its steps in teaching order,
  * corrected and published as a whole. Only chapters whose `SourceView.partner_status` is set have one.
  */
+import type { AddedQuestion } from "./sources";
 
 /** What the partner sees for such a chapter; null or absent for a chapter on the earlier review. */
 export type LessonStatus =
@@ -74,9 +75,15 @@ export interface LessonEdit {
   scope: "shared";
   /** `undo` takes back the draft's latest correction, whatever it was. */
   operation: "add" | "remove" | "regenerate" | "undo";
-  value?: { kind: "question"; prompt?: string };
+  /** The question the partner accepted; only with `add`. */
+  value?: { kind: "question"; question: AddedQuestion };
   /** What to do differently; only with `regenerate`. */
   guidance?: string;
 }
-/** The server's limit on `LessonEdit.guidance`. */
+/** A question for a step that is not in the lesson yet. `device_note`: why the device couldn't show it; null when it can. */
+export interface StepQuestion {
+  question: AddedQuestion;
+  device_note: string | null;
+}
+/** The server's limit on `LessonEdit.guidance` and on the idea for a new question. */
 export const MAX_GUIDANCE = 300;
