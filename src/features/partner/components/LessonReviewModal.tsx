@@ -10,9 +10,9 @@ import { sourcesService } from "../services/sourcesService";
 import { visualsService } from "../services/visualsService";
 import type { Subject } from "../store/usePartnerStore";
 import type { VisualSummary } from "../types/visuals";
+import type { AddedQuestion } from "../types/sources";
 import { MAX_GUIDANCE, type LessonEdit, type LessonMaterial, type LessonView } from "../types/lesson";
 import {
-  answerOf,
   forgetSent,
   newPrompts,
   picturesFor,
@@ -25,6 +25,8 @@ import {
   tableRows,
   type ReviewStep,
 } from "../utils/lessonReview";
+import { AddQuestion } from "./review/AddQuestion";
+import { LessonQuestionText } from "./review/LessonQuestionText";
 
 const card = "rounded-2xl border border-[#1D6315]/10 bg-white p-4";
 const note = "text-[13px] leading-relaxed text-[#1D6315]/65";
@@ -110,7 +112,7 @@ function BookText({ paragraphs }: { paragraphs: string[] }) {
   );
 }
 
-/** What to do differently (or, for a new question, what to ask), typed in place. */
+/** What to do differently, typed in place. */
 function NoteBox({
   label,
   placeholder,
@@ -153,7 +155,7 @@ function Pending({ edit, onUndo, disabled }: { edit: LessonEdit; onUndo: () => v
     undo: "",
     remove: "Will be removed",
     regenerate: `Zoovi will change this${edit.guidance ? `: “${edit.guidance}”` : ""}`,
-    add: `Zoovi will add a question${edit.value?.prompt ? `: “${edit.value.prompt}”` : ""}`,
+    add: "",
   }[edit.operation];
   return (
     <div className="mt-3 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-1.5 text-[13px] font-semibold text-amber-900">
@@ -207,9 +209,13 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
   const [writing, setWriting] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  /** A question the partner is writing: leaving its step would lose it. */
+  const [unsaved, setUnsaved] = useState(false);
   const [done, setDone] = useState<"sent" | "published" | "included" | null>(null);
   /** The partner asked for the left-out pages back, and has not agreed yet to the lesson being prepared again. */
   const [puttingBack, setPuttingBack] = useState(false);
+  /** Something was already sent since the lesson was opened: what is new is told apart from what it asked before that. */
+  const sentHere = useRef(false);
   /** Some corrections went through before one was refused: this version can no longer be published. */
   const [partlySent, setPartlySent] = useState(false);
   const digest = useRef("");
@@ -261,7 +267,8 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
       for (const edit of edits) {
         const { revision_id } = await sourcesService.editLesson(subject.id, digest.current, edit);
         sent += 1;
-        rememberSent(view, sent === 1 && !partlySent);
+        rememberSent(view, !sentHere.current);
+        sentHere.current = true;
         drop(edit.resource_id);
         if (sent < edits.length) digest.current = (await sourcesService.lesson(subject.id, revision_id)).digest;
       }
@@ -288,6 +295,33 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
       );
       if (asError(e).status === 422 && where >= 0) setAt(where);
       setError(sent > 0 ? `${sent} sent, the rest are still here. ${why}` : why);
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  };
+
+  /** Into the step at once: nothing is prepared again, and changes not sent yet stay here. Null when it is in, or why not. */
+  const accept = async (stepId: string, question: AddedQuestion): Promise<string | null> => {
+    if (!view) return null;
+    setBusy(true);
+    try {
+      await sourcesService.editLesson(subject.id, digest.current, {
+        resource_id: stepId,
+        target: "node",
+        scope: "shared",
+        operation: "add",
+        value: { kind: "question", question },
+      });
+      rememberSent(view, !sentHere.current);
+      sentHere.current = true;
+      await load();
+      setWriting(null);
+      return null;
+    } catch (e) {
+      // The lesson moved on: show the latest, with the question still here to accept again.
+      if (asError(e).status === 409 && !partlySent) await load();
+      return refusal(e, "Couldn't add the question. Please try again.");
     } finally {
       setBusy(false);
       onChanged();
@@ -343,7 +377,7 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
     }
   };
 
-  const close = () => (edits.length > 0 && !done ? setLeaving(true) : onClose());
+  const close = () => ((edits.length > 0 || unsaved) && !done ? setLeaving(true) : onClose());
   const steps = view ? stepsOf(view) : [];
   const last = at >= steps.length;
   const step = steps[at];
@@ -381,6 +415,7 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
           <div className="w-40 sm:w-56">
             <Select
               aria-label="Go to step"
+              disabled={busy || unsaved}
               value={String(at)}
               onChange={(v) => {
                 setWriting(null);
@@ -426,6 +461,10 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
             add={add}
             drop={drop}
             busy={busy}
+            sourceId={subject.id}
+            removed={edits.filter((e) => e.operation === "remove" && e.target === "item").map((e) => e.resource_id)}
+            onWriting={setUnsaved}
+            onAccept={(question) => accept(step.node_id, question)}
           />
         )}
         {view && last && (
@@ -507,7 +546,7 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
 
       {leaving ? (
         <footer role="alertdialog" aria-label="Changes not sent" className="flex flex-wrap items-center gap-2 border-t border-amber-200 bg-amber-50 px-5 py-3.5">
-          <p className="min-w-0 flex-1 text-sm font-bold text-amber-900">Leave without sending your changes?</p>
+          <p className="min-w-0 flex-1 text-sm font-bold text-amber-900">{unsaved ? "Leave without adding your question?" : "Leave without sending your changes?"}</p>
           <Button variant="tertiary" onClick={onClose}>
             Leave
           </Button>
@@ -518,14 +557,14 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
       ) : (
         view && (
           <footer className="flex items-center gap-3 border-t border-[#1D6315]/8 px-5 py-3.5">
-            <Button variant="tertiary" disabled={at === 0 || busy} onClick={() => { setWriting(null); setAt(at - 1); }}>
+            <Button variant="tertiary" disabled={at === 0 || busy || unsaved} onClick={() => { setWriting(null); setAt(at - 1); }}>
               Back
             </Button>
             <p className="flex-1 text-center text-[13px] font-semibold text-[#1D6315]/60" aria-live="polite">
-              {edits.length > 0 ? `${edits.length} ${edits.length === 1 ? "change" : "changes"} to send` : last ? "" : `Step ${at + 1} of ${steps.length}`}
+              {unsaved ? "Add or cancel your question first" : edits.length > 0 ? `${edits.length} ${edits.length === 1 ? "change" : "changes"} to send` : last ? "" : `Step ${at + 1} of ${steps.length}`}
             </p>
             {!last ? (
-              <Button pill disabled={busy} onClick={() => { setWriting(null); setAt(at + 1); }}>
+              <Button pill disabled={busy || unsaved} onClick={() => { setWriting(null); setAt(at + 1); }}>
                 Next
               </Button>
             ) : edits.length > 0 ? (
@@ -561,6 +600,10 @@ function StepBody({
   add,
   drop,
   busy,
+  sourceId,
+  removed,
+  onWriting,
+  onAccept,
 }: {
   step: ReviewStep;
   number: number;
@@ -574,11 +617,14 @@ function StepBody({
   add: (edit: Omit<LessonEdit, "scope">) => void;
   drop: (id: string) => void;
   busy: boolean;
+  sourceId: string;
+  removed: string[];
+  onWriting: (open: boolean) => void;
+  onAccept: (question: AddedQuestion) => Promise<string | null>;
 }) {
   const teaching = step.materials.find((m) => m.kind === "teaching");
   const pictures = step.materials.filter((m) => m.kind === "visual");
   const questions = questionsOf(step);
-  const adding = editOf(step.node_id);
   /** Change and Remove for one question or picture, or what was asked of it. */
   const controls = (m: LessonMaterial, what: string) => {
     const edit = editOf(m.resource_id);
@@ -665,7 +711,6 @@ function StepBody({
       </h4>
       <ol className="space-y-3">
         {questions.map((m, i) => {
-          const { choices, lines } = answerOf(m.content);
           const webOnly = m.profiles.some((p) => p.profile === "device" && !p.available);
           const removed = editOf(m.resource_id)?.operation === "remove";
           return (
@@ -678,30 +723,7 @@ function StepBody({
                     {webOnly && <span className="text-[#1D6315]/55">Web only</span>}
                   </p>
                 )}
-                <p className="whitespace-pre-line text-[15.5px] font-semibold leading-snug">{m.content.prompt}</p>
-                {choices && (
-                  <ul className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
-                    {choices.map((c, k) => (
-                      <li
-                        key={k}
-                        className={`flex items-start gap-2 rounded-lg px-2.5 py-1.5 text-sm leading-snug ${c.right ? "bg-[#E8F0CC] font-bold" : "text-[#1D6315]/75"}`}
-                      >
-                        <Check size={15} className={`mt-0.5 shrink-0 ${c.right ? "" : "invisible"}`} aria-hidden />
-                        <span>
-                          {c.text}
-                          {c.right && <span className="sr-only"> (right answer)</span>}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {lines && lines.length > 0 && (
-                  <ul className="mt-2.5 space-y-0.5 rounded-lg bg-[#E8F0CC] px-3 py-2 text-sm font-semibold" aria-label="Answer">
-                    {lines.map((l, k) => (
-                      <li key={k}>{l}</li>
-                    ))}
-                  </ul>
-                )}
+                <LessonQuestionText question={m.content} />
               </div>
               {controls(m, `question ${i + 1} of step ${number}`)}
             </li>
@@ -709,21 +731,15 @@ function StepBody({
         })}
       </ol>
 
-      {adding ? (
-        <Pending edit={adding} disabled={busy} onUndo={() => drop(step.node_id)} />
-      ) : writing === step.node_id ? (
-        <NoteBox
-          label="What should the new question ask?"
-          placeholder="What should it ask? Leave empty to let Zoovi choose."
-          onCancel={() => setWriting(null)}
-          onSave={(prompt) =>
-            add({
-              resource_id: step.node_id,
-              target: "node",
-              operation: "add",
-              value: { kind: "question", ...(prompt ? { prompt } : {}) },
-            })
-          }
+      {writing === step.node_id ? (
+        <AddQuestion
+          sourceId={sourceId}
+          stepId={step.node_id}
+          removed={removed}
+          onWriting={onWriting}
+          busy={busy}
+          onAccept={onAccept}
+          onClose={() => setWriting(null)}
         />
       ) : (
         <Button

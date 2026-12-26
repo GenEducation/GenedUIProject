@@ -1,5 +1,6 @@
 import { asError } from "@/utils/errors";
-import type { LessonQuestion, LessonStep, LessonView } from "../types/lesson";
+import type { LessonQuestion, LessonRule, LessonStep, LessonView } from "../types/lesson";
+import type { AddedQuestion } from "../types/sources";
 
 /** A step with the book heading it sits under, in teaching order. */
 export type ReviewStep = LessonStep & { section: string };
@@ -32,9 +33,11 @@ export const picturesFor = <T extends { node_title?: string | null }>(pictures: 
 export const questionsOf = (step: LessonStep) =>
   step.materials.flatMap((m) => (m.kind === "question" || m.kind === "activity" ? [m] : []));
 
-/** A question's answer as the partner reads it: the choices with the right ones marked, or the answer in lines. */
+/** A question's answer as the partner reads it: the choices with the right ones marked, or the answer in lines, with the words a
+ * fill-in-the-blank offers. */
 export function answerOf({ options = [], rule }: LessonQuestion): {
   choices?: { text: string; right: boolean }[];
+  words?: string[];
   lines?: string[];
 } {
   switch (rule.kind) {
@@ -57,12 +60,49 @@ export function answerOf({ options = [], rule }: LessonQuestion): {
     case "grouping":
       return { lines: rule.groups.map((g) => `${g.name}: ${g.members.join(", ")}`) };
     case "blanks":
-      return { lines: rule.blanks.map((b, i) => `Blank ${i + 1}: ${b.accepted.join(" or ")}`) };
+      return { words: options.map((o) => o.text), lines: rule.blanks.map((b, i) => `Blank ${i + 1}: ${b.accepted.join(" or ")}`) };
     case "activity":
       return { lines: [rule.example_answer || rule.rubric || ""].filter(Boolean) };
     default:
       return {};
   }
+}
+
+/** A question not in the lesson yet, in the shape the lesson's own questions are read in. */
+export function asLessonQuestion(q: AddedQuestion): LessonQuestion {
+  const options = ((q.answer_kind === "blanks" ? q.word_bank : q.options) ?? []).map((text, i) => ({ id: String(i), text }));
+  const rule = ((): LessonRule => {
+    switch (q.answer_kind) {
+      case "mcq":
+        return { kind: "mcq", correct_option_id: String(q.correct_option_index) };
+      case "multi_select":
+        return { kind: "mcq", mode: "set_equality", correct_option_ids: (q.correct_option_indexes ?? []).map(String) };
+      case "sequence":
+        return { kind: "sequence", expected_order: (q.correct_order ?? []).map((i) => q.sequence_entries?.[i] ?? "") };
+      case "matching":
+        return {
+          kind: "matching",
+          pairs: (q.match_pairs ?? []).map((p) => ({ left: q.match_left?.[p.left] ?? "", right: q.match_right?.[p.right] ?? "" })),
+        };
+      case "grouping":
+        return {
+          kind: "grouping",
+          groups: (q.group_names ?? []).map((name, g) => ({
+            name,
+            members: (q.group_entries ?? []).filter((_, i) => q.group_of?.[i] === g),
+          })),
+        };
+      case "blanks":
+        return { kind: "blanks", blanks: (q.blank_answers ?? []).map((accepted) => ({ accepted })) };
+      case "numeric":
+        return { kind: "numeric", expected: q.expected_numeric ?? "" };
+      case "string_set":
+        return { kind: "string_set", accepted: q.accepted_answers ?? [] };
+      case "activity":
+        return { kind: "activity", mode: q.activity_mode ?? "write", rubric: q.rubric, example_answer: q.example_answer };
+    }
+  })();
+  return { prompt: q.prompt, options, rule };
 }
 
 /** Why a correction was refused, in words: the server sends some refusals as bare codes. */

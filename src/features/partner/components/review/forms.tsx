@@ -342,6 +342,7 @@ export function QuestionForm({
   onCancel,
   submitLabel,
   lockPlace = false,
+  kinds = Object.keys(KIND_LABEL) as AddedAnswerKind[],
 }: {
   initial: AddedQuestion;
   /** The question's step and concept are already decided (a goal's own question, or one of Zoovi's): don't ask again. */
@@ -352,6 +353,8 @@ export function QuestionForm({
   /** The submit button's text; by default it says what saving does for a new or AI-drafted question. */
   submitLabel?: string;
   onCancel: () => void;
+  /** The answer types offered; all of them by default. */
+  kinds?: AddedAnswerKind[];
 }) {
   const [q, setQ] = useState(initial);
   const [texts, setTexts] = useState(() => textsOf(initial));
@@ -451,7 +454,7 @@ export function QuestionForm({
             setQ({ ...q, answer_kind: e.target.value as AddedAnswerKind })
           }
         >
-          {(Object.keys(KIND_LABEL) as AddedAnswerKind[]).map((k) => (
+          {kinds.map((k) => (
             <option key={k} value={k}>
               {KIND_LABEL[k]}
             </option>

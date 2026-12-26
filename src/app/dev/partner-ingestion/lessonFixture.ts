@@ -1,4 +1,6 @@
 /** SYNTHETIC lessons for the dev harness and the tests, answering the lesson endpoints as the backend does (ADR 0055). */
+import type { AddedQuestion } from "@/features/partner/types/sources";
+import { asLessonQuestion } from "@/features/partner/utils/lessonReview";
 import type { LessonEdit, LessonMaterial, LessonQuestion, LessonStatus, LessonView, RevisionStatus } from "@/features/partner/types/lesson";
 
 const profiles = (device = true) => [
@@ -49,6 +51,7 @@ const sections = (): LessonView["sections"] => [
         materials: [
           teach("step-3", "Seasons", "Seasons follow the same order every year."),
           ask("q-4", { prompt: "How many seasons does the Indian calendar name?", rule: { kind: "numeric", expected: "6", unit: "none" } }),
+          ask("q-5", { prompt: "The [1] comes after summer.", options: ["monsoon", "night", "sunrise"].map((text, i) => ({ id: `o${i}`, text })), rule: { kind: "blanks", blanks: [{ accepted: ["monsoon"] }] } }),
         ],
       },
     ],
@@ -63,6 +66,8 @@ export function lessonServer(sourceId: string, start: "ready" | "live", checkMs:
   let content = sections();
   let checkingUntil = 0;
   const edits: LessonEdit[] = [];
+  /** What Zoovi was asked for, one per suggestion. */
+  const asked: { idea?: string; declined: string[] }[] = [];
   /** The lesson before each correction, for undo. */
   const before: LessonView["sections"][] = [];
   const digestOf = (rev: string) => rev.replace(/\D/g, "").padStart(64, "0");
@@ -88,7 +93,7 @@ export function lessonServer(sourceId: string, start: "ready" | "live", checkMs:
         if (edit.operation === "regenerate")
           materials = materials.map((m) => m.resource_id === edit.resource_id && m.kind === "question" ? ask(`${m.resource_id}-new-${n}`, mcq("Why does your town have night?", 0, "It faces away from the Sun", "The Sun goes out", "It is winter")) : m);
         if (edit.operation === "add" && edit.resource_id === node.node_id)
-          materials = [...materials, ask(`added-${n}`, mcq(edit.value?.prompt ?? "Which of these repeats every year?", 0, "The seasons", "A power cut", "A new shop opening"))];
+          materials = [...materials, ask(`added-${n}`, asLessonQuestion(edit.value!.question))];
         return { ...node, materials };
       }),
     }));
@@ -96,6 +101,7 @@ export function lessonServer(sourceId: string, start: "ready" | "live", checkMs:
 
   return {
     edits,
+    asked,
     status: (): LessonStatus =>
       draft && !checking() ? "ready_for_review" : live ? (draft ? "published_changes_preparing" : "published") : "preparing",
     /** `[http status, body]` for a lesson path of this chapter, or null when the path is not one. */
@@ -123,8 +129,24 @@ export function lessonServer(sourceId: string, start: "ready" | "live", checkMs:
         }
         n += 1;
         draft = `rev-${n}`;
-        checkingUntil = before.length > 0 ? Date.now() + checkMs : 0;
+        // An accepted question goes straight in; every other change is prepared and checked again.
+        checkingUntil = before.length > 0 && edit.operation !== "add" ? Date.now() + checkMs : 0;
         return [202, { revision_id: draft, affected_resources: [edit.resource_id] }];
+      }
+      if (path.endsWith("/draft/questions/suggest") && method === "POST") {
+        const ask = body as { idea?: string; declined: string[] };
+        asked.push(ask);
+        const question: AddedQuestion = {
+          id: `s-${asked.length}`, section_key: "step", concept_key: "step", origin: "ai_assisted", answer_kind: "mcq",
+          prompt: `${ask.idea ?? "Which of these repeats every year?"}${ask.declined.length ? ` (${ask.declined.length + 1})` : ""}`,
+          options: ["The seasons", "A power cut", "A new shop opening"], correct_option_index: 0,
+        }; // prettier-ignore
+        return [200, { question, device_note: null }];
+      }
+      if (path.endsWith("/draft/questions/check") && method === "POST") {
+        const { question } = body as { question: AddedQuestion };
+        const long = question.options?.findIndex((o) => o.length > 60) ?? -1;
+        return [200, { question, device_note: long < 0 ? null : `Option ${long + 1} is too long for the device.` }];
       }
       if (path.endsWith("/revisions/publish") && method === "POST") {
         const { revision_id, artifact_hash } = body as { revision_id: string; artifact_hash: string };

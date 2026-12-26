@@ -9,7 +9,8 @@ import { lessonServer } from "@/app/dev/partner-ingestion/lessonFixture";
 import { usePartnerStore } from "@/features/partner/store/usePartnerStore";
 import type { LessonStatus } from "@/features/partner/types/lesson";
 import type { ExcludedPages, PartnerScreen, SourceState } from "@/features/partner/types/sources";
-import { answerOf, sameHeading, tableRows } from "@/features/partner/utils/lessonReview";
+import { LessonQuestionText } from "../review/LessonQuestionText";
+import { answerOf, asLessonQuestion, sameHeading, tableRows } from "@/features/partner/utils/lessonReview";
 
 vi.mock("framer-motion", async () =>
   (await import("../visuals/__tests__/framerPassthrough")).framerPassthrough(),
@@ -17,6 +18,8 @@ vi.mock("framer-motion", async () =>
 vi.mock("../IngestedPdfViewer", () => ({ IngestedPdfViewer: () => null }));
 
 import { SubjectRegistry } from "../SubjectRegistry";
+import { formatProblem, keepMarks, keyFields, textsOf } from "../QuestionFormats";
+import type { AddedQuestion } from "@/features/partner/types/sources";
 
 const ID = "synthetic-lesson";
 const TITLE = "SYNTHETIC lesson";
@@ -268,12 +271,11 @@ describe("the lesson, over the chapter list", () => {
     expect(dialog.getByText("This lesson is live")).toBeInTheDocument();
     expect(dialog.queryByRole("button", { name: "Publish to students" })).toBeNull();
     await user.click(dialog.getByRole("button", { name: "Back" }));
-    await user.click(dialog.getByRole("button", { name: "Add a question" }));
-    await user.click(dialog.getByRole("button", { name: "Done" }));
+    await user.click(dialog.getByRole("button", { name: "Remove question 1 of step 3" }));
     await finish(user, dialog);
     await user.click(dialog.getByRole("button", { name: "Send to Zoovi" }));
     await dialog.findByText("Zoovi is on it");
-    expect(lesson.edits[0]).toMatchObject({ resource_id: "step-3", target: "node", operation: "add", value: { kind: "question" } });
+    expect(lesson.edits[0]).toMatchObject({ resource_id: "q-4", operation: "remove" });
     expect(lesson.status()).toBe("published_changes_preparing");
   });
 });
@@ -380,5 +382,164 @@ describe("answers in words", () => {
     expect(lines({ kind: "grouping", groups: [{ name: "Hot", members: ["Sun", "Fire"] }] })).toEqual(["Hot: Sun, Fire"]);
     expect(lines({ kind: "blanks", blanks: [{ accepted: ["east"] }] })).toEqual(["Blank 1: east"]);
     expect(lines({ kind: "judge" })).toBeUndefined();
+  });
+});
+
+describe("adding a question to a step", () => {
+  const start = async () => {
+    const lesson = lessonServer(ID, "ready", 60_000);
+    const user = show("ready_for_review", "ready_to_publish", lesson);
+    const dialog = await open(user);
+    await user.click(dialog.getByRole("button", { name: "Add a question" }));
+    return { lesson, user, dialog };
+  };
+  const card = (dialog: ReturnType<typeof within>) => dialog.findByRole("region", { name: "Suggested question" });
+
+  it("shows a whole question first, and puts it in the step at once when accepted", async () => {
+    const { lesson, user, dialog } = await start();
+    await user.click(dialog.getByRole("button", { name: "Suggest a question" }));
+    const shown = within(await card(dialog));
+    expect(shown.getByText("The seasons")).toBeInTheDocument();
+    expect(shown.getByText("(right answer)")).toBeInTheDocument();
+    expect(lesson.edits).toEqual([]);
+    await user.click(shown.getByRole("button", { name: "Accept" }));
+    expect(await dialog.findByText("3 questions")).toBeInTheDocument();
+    expect(dialog.getByText("New")).toBeInTheDocument();
+    expect(dialog.queryByRole("region", { name: "Suggested question" })).toBeNull();
+    expect(lesson.edits).toMatchObject([{ resource_id: "step-1", target: "node", operation: "add" }]);
+    await finish(user, dialog);
+    await user.click(dialog.getByRole("button", { name: "Publish to students" }));
+    expect(await dialog.findByText("It's live")).toBeInTheDocument();
+  });
+
+  it("asks about the partner's idea, and for another without repeating what was turned down", async () => {
+    const { lesson, user, dialog } = await start();
+    await user.type(dialog.getByRole("textbox", { name: "What should the new question ask?" }), "Why is noon bright?");
+    await user.click(dialog.getByRole("button", { name: "Suggest a question" }));
+    await user.click(within(await card(dialog)).getByRole("button", { name: "Try another" }));
+    expect(await dialog.findByText("Why is noon bright? (2)")).toBeInTheDocument();
+    expect(lesson.asked).toMatchObject([
+      { idea: "Why is noon bright?", declined: [] },
+      { idea: "Why is noon bright?", declined: ["Why is noon bright?"] },
+    ]);
+  });
+
+  it("says why the device can't show an edited question before it is added", async () => {
+    const { lesson, user, dialog } = await start();
+    await user.click(dialog.getByRole("button", { name: "Suggest a question" }));
+    await user.click(within(await card(dialog)).getByRole("button", { name: "Edit" }));
+    const choices = dialog.getByDisplayValue(/A power cut/);
+    await user.clear(choices);
+    await user.type(choices, `The seasons\n${"long ".repeat(20)}`);
+    await user.click(dialog.getByRole("button", { name: "Add to this step" }));
+    expect(dialog.getByText("Mark the correct choice.")).toBeInTheDocument();
+    await user.click(dialog.getByRole("radio", { name: "The seasons" }));
+    await user.click(dialog.getByRole("button", { name: "Add to this step" }));
+    expect(await dialog.findByText(/Option 2 is too long for the device/)).toBeInTheDocument();
+    expect(lesson.edits).toEqual([]);
+    await user.click(dialog.getByRole("button", { name: "Add for web only" }));
+    expect(await dialog.findByText("3 questions")).toBeInTheDocument();
+  });
+
+  it("takes a question the partner wrote, and offers no answer type a child would type", async () => {
+    const { lesson, user, dialog } = await start();
+    await user.click(dialog.getByRole("button", { name: "Write it myself" }));
+    const types = within(dialog.getByRole("combobox", { name: "Answer type" })).getAllByRole("option").map((o) => o.textContent);
+    expect(types).not.toContain("Short typed answer");
+    expect(types).not.toContain("Activity (free answer)");
+    await user.type(dialog.getByRole("textbox", { name: "Question" }), "Is it day now?");
+    await user.click(dialog.getByRole("button", { name: "Add to this step" }));
+    expect(await dialog.findByText(/at least two different choices/)).toBeInTheDocument();
+    expect(lesson.edits).toEqual([]);
+  });
+
+  it("keeps the suggestion and says why when it is refused", async () => {
+    const { user, dialog } = await start();
+    await user.click(dialog.getByRole("button", { name: "Suggest a question" }));
+    await card(dialog);
+    server.use(http.patch(`*/v1/sources/${ID}/draft`, () => HttpResponse.json({ message: "This step already has 16 questions." }, { status: 422 })));
+    await user.click(dialog.getByRole("button", { name: "Accept" }));
+    expect(await dialog.findByText("This step already has 16 questions.")).toBeInTheDocument();
+    expect(dialog.getByRole("region", { name: "Suggested question" })).toBeInTheDocument();
+  });
+
+  it("keeps changes that were not sent when a question is accepted", async () => {
+    const lesson = lessonServer(ID, "ready", 60_000);
+    const user = show("ready_for_review", "ready_to_publish", lesson);
+    const dialog = await open(user);
+    await user.click(dialog.getByRole("button", { name: "Remove question 1 of step 1" }));
+    await user.click(dialog.getByRole("button", { name: "Add a question" }));
+    await user.click(dialog.getByRole("button", { name: "Suggest a question" }));
+    await user.click(within(await card(dialog)).getByRole("button", { name: "Accept" }));
+    expect(await dialog.findByText("3 questions")).toBeInTheDocument();
+    expect(lesson.asked[0]).toMatchObject({ removed: ["q-1"] });
+    expect(dialog.getByText("Will be removed")).toBeInTheDocument();
+    await finish(user, dialog);
+    await user.click(dialog.getByRole("button", { name: "Send to Zoovi" }));
+    await dialog.findByText("Zoovi is on it");
+    expect(lesson.edits.map((e) => e.operation)).toEqual(["add", "remove"]);
+  });
+
+  it("keeps the partner's own question until it is added or cancelled", async () => {
+    const { user, dialog } = await start();
+    await user.click(dialog.getByRole("button", { name: "Write it myself" }));
+    expect(dialog.getByText("Add or cancel your question first")).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Next" })).toBeDisabled();
+    await user.click(dialog.getByRole("button", { name: "Close" }));
+    expect(dialog.getByText("Leave without adding your question?")).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Stay" }));
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+    expect(dialog.getByRole("button", { name: "Next" })).toBeEnabled();
+  });
+});
+
+describe("editing a question's answer", () => {
+  const base: AddedQuestion = { id: "q", section_key: "s", concept_key: "c", prompt: "SYNTHETIC?", origin: "ai_assisted", answer_kind: "mcq" };
+  const same = (q: Partial<AddedQuestion>) => {
+    const whole = { ...base, ...q };
+    return keyFields(whole.answer_kind, textsOf(whole));
+  };
+
+  it("keeps the right answer with its own words when lines move", () => {
+    const before = ["Rock", "Table", "Mango", "Shoe"];
+    expect(keepMarks(before, ["Table", "Mango", "Shoe"], [2])).toEqual([1]);
+    expect(keepMarks(before, ["Rock", "Table", "Mangoes", "Shoe"], [2])).toEqual([2]);
+    expect(keepMarks(before, ["Rock", "Table", "Shoe"], [2])).toEqual([]);
+    expect(keepMarks(before, ["Pen", "Cup", "Hat", "Bag"], [2])).toEqual([]);
+  });
+
+  it("opens and saves a question without changing it", () => {
+    const slider = { answer_kind: "numeric" as const, expected_numeric: "4", entry: { mode: "slider" as const, min: "0", max: "10", step: "1" } };
+    expect(same(slider)).toEqual({ expected_numeric: "4", entry: slider.entry });
+    expect(same({ answer_kind: "blanks", blank_answers: [["big", "large"]], word_bank: ["big", "red", "hot"] })).toEqual({
+      blank_answers: [["big", "large"]],
+      word_bank: ["big", "red", "hot"],
+    });
+    const sums = { match_left: ["2 + 1 = ?", "b", "c"], match_right: ["3", "y", "z"], match_pairs: [0, 1, 2].map((i) => ({ left: i, right: i })) };
+    expect(same({ answer_kind: "matching", ...sums })).toEqual(sums);
+  });
+
+  it("says what is wrong before the server would refuse it", () => {
+    const line = { mode: "number_line" as const, min: "0", max: "1", step: "1/4" };
+    expect(formatProblem({ ...base, answer_kind: "numeric", expected_numeric: "7", entry: line })).toMatch(/isn't a point on the line/);
+    expect(formatProblem({ ...base, answer_kind: "numeric", expected_numeric: "3/4", entry: line })).toBeNull();
+    expect(formatProblem({ ...base, answer_kind: "multi_select", options: ["a", "b", "c"], correct_option_indexes: [1] })).toMatch(/at least two/);
+    const twice = { match_left: ["a", "b", "c"], match_right: ["x", "x", "z"], match_pairs: [0, 1, 2].map((i) => ({ left: i, right: i })) };
+    expect(formatProblem({ ...base, answer_kind: "matching", ...twice })).toMatch(/different from the others/);
+  });
+
+  it("shows the words a fill-in-the-blank offers, in the lesson and in a suggestion", () => {
+    const words = ["after", "never", "before"];
+    const rule = { kind: "blanks" as const, blanks: [{ accepted: ["before"] }] };
+    const suggested = asLessonQuestion({ ...base, answer_kind: "blanks", blank_answers: [["before"]], word_bank: words });
+    for (const question of [{ prompt: "SYNTHETIC [1].", options: words.map((text, i) => ({ id: `${i}`, text })), rule }, suggested]) {
+      const { unmount } = render(<LessonQuestionText question={question} />);
+      const shown = within(screen.getByRole("list", { name: "Words to choose from" })).getAllByRole("listitem");
+      expect(shown.map((w) => w.textContent)).toEqual(words);
+      expect(screen.getByText("Blank 1: before")).toBeInTheDocument();
+      unmount();
+    }
+    render(<LessonQuestionText question={{ prompt: "SYNTHETIC [1].", rule }} />);
+    expect(screen.queryByRole("list", { name: "Words to choose from" })).toBeNull();
   });
 });
