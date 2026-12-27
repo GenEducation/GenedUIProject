@@ -159,6 +159,8 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
   const redrawSummary = useRedrawSummary(subjects);
   const openRedraws = (subject: Subject) => {
     redrawSummary.dismissReady(subject.source_id);
+    // A lesson's pictures are reviewed inside the lesson.
+    if (subject.lesson_status) return setLessonFor(subject);
     setVisualsTab("redraws");
     setVisualsFor(subject);
   };
@@ -1006,7 +1008,10 @@ export function SubjectRegistry({ onUploadClick }: SubjectRegistryProps) {
       <LessonReviewModal
         subject={lessonFor}
         onClose={() => setLessonFor(null)}
-        onChanged={() => void fetchSubjects({ background: true })}
+        onChanged={() => {
+          void fetchSubjects({ background: true });
+          void redrawSummary.refresh();
+        }}
       />
 
       {/* Review & publish popup */}

@@ -124,6 +124,15 @@ export const visualsFixture = {
   set: (v: VisualDetail) => void store.set(v.id, v),
   all: () => [...store.values()],
   setRegenOutcome: (outcome: "done" | "failed") => void (regenOutcome = outcome),
+  /** The redraw asked for this visual ends now, without anyone reading its detail. */
+  finishRedraw(id: string, outcome: "done" | "failed" = "done") {
+    const v = store.get(id);
+    if (!v?.regeneration) throw new Error(`no redraw was asked for ${id}`);
+    v.regeneration.state = "claimed";
+    regenOutcome = outcome;
+    advanceRegeneration(v);
+    return v.regeneration.result_candidate_id;
+  },
 };
 
 visualsFixture.reset();
@@ -205,7 +214,8 @@ function advanceRegeneration(v: VisualDetail) {
       r.state = "failed";
       r.error = "SYNTHETIC: the drawing could not be rendered.";
     } else {
-      const next = makeVisual({ parent_id: v.id, concept: { ...v.concept, feedback: null } });
+      // As the backend: the new visual is the same target's, so it belongs to the same chapter and step.
+      const next = makeVisual({ parent_id: v.id, source_id: v.source_id, kind: v.kind, node_title: v.node_title, concept: { ...v.concept, feedback: null } });
       store.set(next.id, next);
       r.state = "done";
       r.result_candidate_id = next.id;

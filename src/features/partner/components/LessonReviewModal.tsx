@@ -8,8 +8,9 @@ import { Select } from "@/components/ui/Select";
 import { asError } from "@/utils/errors";
 import { sourcesService } from "../services/sourcesService";
 import { visualsService } from "../services/visualsService";
+import { useLessonPictures, type LessonPicture } from "../hooks/useLessonPictures";
 import type { Subject } from "../store/usePartnerStore";
-import type { VisualSummary } from "../types/visuals";
+import type { ReasonCode } from "../types/visuals";
 import type { AddedQuestion } from "../types/sources";
 import { MAX_GUIDANCE, type LessonEdit, type LessonMaterial, type LessonView } from "../types/lesson";
 import {
@@ -25,8 +26,10 @@ import {
   tableRows,
   type ReviewStep,
 } from "../utils/lessonReview";
+import { redrawFailureText } from "../utils/redrawTally";
 import { AddQuestion } from "./review/AddQuestion";
 import { LessonQuestionText } from "./review/LessonQuestionText";
+import { RedrawForm } from "./review/RedrawForm";
 
 const card = "rounded-2xl border border-[#1D6315]/10 bg-white p-4";
 const note = "text-[13px] leading-relaxed text-[#1D6315]/65";
@@ -200,7 +203,10 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
   const [isDraft, setIsDraft] = useState(false);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   /** The chapter's pictures: publishing accepts the waiting ones shown here, except those left out. */
-  const [pictures, setPictures] = useState<VisualSummary[]>([]);
+  const { pictures, reload: loadPictures } = useLessonPictures(subject.id);
+  /** New versions the partner has had in front of them: publishing never accepts one unseen without saying so. */
+  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
+  const onSeen = useCallback((id: string) => setSeen((now) => (now.has(id) ? now : new Set(now).add(id))), []);
   const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [at, setAt] = useState(0);
@@ -229,12 +235,7 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
       const draft = status.actions.includes("publish") ? status.draft_revision_id : null;
       const id = draft ?? status.live_revision_id;
       if (!id) return setError("This lesson isn't ready to open yet.");
-      const [next, waiting, accepted] = await Promise.all([
-        sourcesService.lesson(subject.id, id),
-        visualsService.listCandidates({ source_id: subject.id, state: "pending", limit: 200 }),
-        visualsService.listCandidates({ source_id: subject.id, state: "accepted", limit: 200 }),
-      ]);
-      setPictures([...accepted, ...waiting]);
+      const [next] = await Promise.all([sourcesService.lesson(subject.id, id), loadPictures()]);
       digest.current = next.digest;
       setIsDraft(draft !== null);
       setFresh(newPrompts(next));
@@ -242,7 +243,7 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
     } catch (e) {
       setError(refusal(e, "Couldn't open the lesson. Please try again."));
     }
-  }, [subject.id]);
+  }, [subject.id, loadPictures]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -328,6 +329,32 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
     }
   };
 
+  /** Send a picture back for a new one, or ask again after a failed try. The step keeps its place for it meanwhile. */
+  const redraw = async (picture: LessonPicture, reasons: ReasonCode[], text: string | null) => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (picture.redraw) await visualsService.regenerate(picture.id, { reason_codes: reasons, note: text });
+      else
+        await visualsService.decide(picture.id, {
+          content_hash: picture.content_hash,
+          decision: "reject",
+          reason_codes: reasons,
+          note: text,
+          regenerate: true,
+        });
+      setWriting(null);
+      await loadPictures();
+    } catch (e) {
+      // The picture moved on: show the latest, with what was written still here to send again.
+      if (asError(e).status === 409) await loadPictures().catch(() => {});
+      setError(refusal(e, "Couldn't ask for a new picture. Please try again."));
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  };
+
   const publish = async () => {
     if (!view) return;
     if (publishKey.current?.digest !== view.digest) publishKey.current = { digest: view.digest, key: crypto.randomUUID() };
@@ -383,6 +410,10 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
   const step = steps[at];
   const cut = subject.excluded_pages;
   const onePage = cut?.first_page === cut?.last_page;
+  const drawing = pictures.filter((p) => p.redraw?.state === "drawing").length;
+  const unseen = steps.findIndex((_, i) =>
+    picturesFor(pictures, steps, i).some((p) => p.parent_id && p.state === "pending" && !leftOut.has(p.id) && !seen.has(p.id)),
+  );
 
   if (done)
     return (
@@ -445,7 +476,9 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
             step={step}
             number={at + 1}
             fresh={fresh}
-            pictures={picturesFor(pictures, steps, at)}
+            pictures={picturesFor(pictures, steps, at).filter((p) => isDraft || !p.redraw)}
+            onRedraw={isDraft ? redraw : null}
+            onSeen={onSeen}
             leftOut={leftOut}
             onLeaveOut={(id, out) =>
               setLeftOut((now) => {
@@ -487,6 +520,20 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
                     ? "Students get exactly the lesson you just read."
                     : "To change something, go to its step."}
             </p>
+            {isDraft && unseen >= 0 && (
+              <div role="note" className={`mt-4 ${card} !p-3 text-sm leading-snug`}>
+                <p>A new picture is ready. Have a look before you publish.</p>
+                <Button size="sm" variant="tertiary" className="-mb-1 -ml-2 mt-2" disabled={busy} onClick={() => setAt(unseen)}>
+                  {`See the new picture in step ${unseen + 1}`}
+                </Button>
+              </div>
+            )}
+            {isDraft && drawing > 0 && (
+              <p role="note" className={`mt-4 ${card} !p-3 text-sm leading-snug`}>
+                {drawing === 1 ? "1 picture is" : `${drawing} pictures are`} still being drawn. If you publish now, the lesson goes live
+                without {drawing === 1 ? "it" : "them"}.
+              </p>
+            )}
             {cut && cut.status !== "included" && (
               <div role="note" className={`mt-4 ${card} !p-3 text-sm leading-snug`}>
                 <p>
@@ -587,11 +634,89 @@ function LessonReview({ subject, onClose, onChanged }: { subject: Subject; onClo
   );
 }
 
+/** One of the step's pictures: leave it out, have it drawn again, or wait for the new one in its place. */
+function LibraryPicture({
+  picture: p,
+  out,
+  busy,
+  writing,
+  setWriting,
+  onLeaveOut,
+  onRedraw,
+  onSeen,
+}: {
+  picture: LessonPicture;
+  out: boolean;
+  busy: boolean;
+  writing: boolean;
+  setWriting: (id: string | null) => void;
+  onLeaveOut: (id: string, out: boolean) => void;
+  onRedraw: ((picture: LessonPicture, reasons: ReasonCode[], note: string | null) => Promise<void>) | null;
+  onSeen: (id: string) => void;
+}) {
+  useEffect(() => onSeen(p.id), [p.id, onSeen]);
+  const drawing = p.redraw?.state === "drawing";
+  const failed = p.redraw?.state === "failed";
+  return (
+    <li className={`${card} ${writing ? "sm:col-span-2" : ""}`}>
+      {p.parent_id && p.state === "pending" && <p className="mb-2 text-xs font-bold text-[#287624]">New picture</p>}
+      <div className={out || p.redraw ? "opacity-45" : undefined}>
+        <Picture id={p.id} />
+      </div>
+      {drawing && (
+        <div role="status" className="mt-3 flex items-start gap-2 text-[13px] leading-snug">
+          <Loader2 size={15} className="mt-0.5 shrink-0 motion-safe:animate-spin" aria-hidden />
+          <div>
+            <p className="font-semibold">Drawing a new picture…</p>
+            <p className="text-[#1D6315]/65">It takes a minute or two and shows up here. You can carry on.</p>
+          </div>
+        </div>
+      )}
+      {failed && <p className="mt-3 text-[13px] font-semibold leading-snug text-red-700">{redrawFailureText(p.redraw?.failure ?? null)}</p>}
+      {writing && onRedraw && !drawing ? (
+        <RedrawForm
+          picture={p}
+          busy={busy}
+          onCancel={() => setWriting(null)}
+          onSend={(reasons, text) => void onRedraw(p, reasons, text)}
+        />
+      ) : (
+        <div className="-mb-1 -ml-2 mt-2 flex gap-1 empty:hidden">
+          {onRedraw && !out && (p.state === "pending" || failed) && (
+            <Button
+              size="sm"
+              variant="tertiary"
+              aria-label={failed ? `Try again: ${p.title}` : `Redraw picture: ${p.title}`}
+              disabled={busy}
+              onClick={() => setWriting(p.id)}
+            >
+              {failed ? "Try again" : "Redraw"}
+            </Button>
+          )}
+          {p.state === "pending" && (
+            <Button
+              size="sm"
+              variant="tertiary"
+              aria-label={`${out ? "Put back" : "Leave out"} picture: ${p.title}`}
+              disabled={busy}
+              onClick={() => onLeaveOut(p.id, !out)}
+            >
+              {out ? "Left out · Put back" : "Leave out"}
+            </Button>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
 function StepBody({
   step,
   number,
   fresh,
   pictures: library,
+  onRedraw,
+  onSeen,
   leftOut,
   onLeaveOut,
   writing,
@@ -608,7 +733,10 @@ function StepBody({
   step: ReviewStep;
   number: number;
   fresh: Set<string>;
-  pictures: VisualSummary[];
+  pictures: LessonPicture[];
+  /** Null when the lesson is live: a new picture could no longer go into it. */
+  onRedraw: ((picture: LessonPicture, reasons: ReasonCode[], note: string | null) => Promise<void>) | null;
+  onSeen: (id: string) => void;
   leftOut: ReadonlySet<string>;
   onLeaveOut: (id: string, out: boolean) => void;
   writing: string | null;
@@ -643,7 +771,7 @@ function StepBody({
       );
     return (
       <div className="-mb-1 -ml-2 mt-2 flex gap-1">
-        {/* A picture can only be removed: the server has no way to redraw one for a lesson yet. */}
+        {/* A figure that is part of the lesson itself can only be removed: only the step's own pictures can be redrawn. */}
         {target === "item" && (
           <Button size="sm" variant="tertiary" aria-label={`Change ${what}`} disabled={busy} onClick={() => setWriting(m.resource_id)}>
             Change
@@ -674,28 +802,19 @@ function StepBody({
 
       {library.length > 0 && (
         <ul className="mt-4 grid gap-3 sm:grid-cols-2" aria-label="Pictures">
-          {library.map((p) => {
-            const out = leftOut.has(p.id);
-            return (
-              <li key={p.id} className={card}>
-                <div className={out ? "opacity-45" : undefined}>
-                  <Picture id={p.id} />
-                </div>
-                {p.state === "pending" && (
-                  <Button
-                    size="sm"
-                    variant="tertiary"
-                    className="-mb-1 -ml-2 mt-2"
-                    aria-label={`${out ? "Put back" : "Leave out"} picture: ${p.title}`}
-                    disabled={busy}
-                    onClick={() => onLeaveOut(p.id, !out)}
-                  >
-                    {out ? "Left out · Put back" : "Leave out"}
-                  </Button>
-                )}
-              </li>
-            );
-          })}
+          {library.map((p) => (
+            <LibraryPicture
+              key={p.id}
+              picture={p}
+              out={leftOut.has(p.id)}
+              busy={busy}
+              writing={writing === p.id}
+              setWriting={setWriting}
+              onLeaveOut={onLeaveOut}
+              onRedraw={onRedraw}
+              onSeen={onSeen}
+            />
+          ))}
         </ul>
       )}
 
